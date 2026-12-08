@@ -5,14 +5,15 @@
 </script>
 
 {#if $saveStatus !== 'idle'}
-    <Tooltip text={`${$saveStatus === 'saving' ? 'Saving' : 'Saved'} to local storage`}>
-        <span 
-            class="save-status" 
+    <Tooltip text={$saveStatus === 'saving' ? 'Saving…' : $saveStatus === 'error' ? 'Save failed — retrying on next edit' : 'Saved'}>
+        <span
+            class="save-status"
             class:saving={$saveStatus === 'saving'}
             class:saved={$saveStatus === 'saved'}
+            class:error={$saveStatus === 'error'}
             transition:fade={{ duration: 200 }}
         >
-            {$saveStatus === 'saving' ? 'Saving' : 'Saved'}
+            {$saveStatus === 'saving' ? 'Saving' : $saveStatus === 'error' ? 'Save failed' : 'Saved'}
         </span>
     </Tooltip>
 {/if}
@@ -28,5 +29,8 @@
     }
     .saved {
         color: var(--color-text-secondary);
+    }
+    .error {
+        color: var(--color-error, #e53935);
     }
 </style>

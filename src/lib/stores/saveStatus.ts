@@ -1,6 +1,6 @@
 import { writable } from 'svelte/store';
 
-export type SaveStatus = 'idle' | 'saving' | 'saved';
+export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 export const saveStatus = writable<SaveStatus>('idle');
 
