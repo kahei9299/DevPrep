@@ -803,6 +803,12 @@
                             ...prev,
                             [problem.id]: true,
                         }));
+                        // Schedule for spaced repetition review
+                        fetch('/api/reviews', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ slug: problem.id, action: 'schedule' })
+                        }).catch(() => {});
                         if (gameMode && !gameFinished) {
                             const timeSpent = Math.floor((submitTime - gameStartTime) / 1000);
                             dispatch('gameSubmitSuccess', { runCount: gameRunCount, submitCount: gameSubmitCount, timeSpent });
