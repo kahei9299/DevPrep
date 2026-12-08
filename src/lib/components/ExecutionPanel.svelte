@@ -702,7 +702,7 @@
                         language,
                         code,
                         startTcNo: tcNo,
-                        submitNonce: tcNo === 0 ? submitNonce : undefined,
+                        submitNonce,
                     }),
                 });
                 const startBody = await startRes.json();

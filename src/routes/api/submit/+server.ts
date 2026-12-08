@@ -51,6 +51,29 @@ function isJavaLanguage(language: string): boolean {
     return language === 'java';
 }
 
+// Tracks cumulative state for a multi-batch submission attempt
+type SubmitAttempt = {
+    slug: string;
+    language: string;
+    code: string;
+    totalTc: number;
+    passedTc: number;
+    executionTimeMs: number;
+    memoryKB: number;
+    persisted: boolean;
+};
+
+const submitAttempts = new Map<string, SubmitAttempt>();
+
+function getOrCreateAttempt(nonce: string, slug: string, language: string, code: string): SubmitAttempt {
+    let attempt = submitAttempts.get(nonce);
+    if (!attempt) {
+        attempt = { slug, language, code, totalTc: 0, passedTc: 0, executionTimeMs: 0, memoryKB: 0, persisted: false };
+        submitAttempts.set(nonce, attempt);
+    }
+    return attempt;
+}
+
 function deriveVerdict(job: SubmitJob): string {
     if (job.timeout) return 'timeout';
     if (job.status === 'error') {
@@ -61,8 +84,57 @@ function deriveVerdict(job: SubmitJob): string {
     return 'wrong_answer';
 }
 
+function isTerminal(job: SubmitJob): boolean {
+    if (job.timeout || job.status === 'error') return true;
+    if (job.result?.allAccepted) return true;
+    if (job.result && !job.result.accepted) return true;
+    return false;
+}
+
 function persistSubmission(job: SubmitJob): void {
     if (!job._problemId || !job._language || !job._code) return;
+
+    const nonce = job._submitNonce;
+    if (nonce) {
+        const attempt = getOrCreateAttempt(nonce, job._problemId, job._language, job._code);
+        if (attempt.persisted) return;
+
+        // Accumulate batch metrics
+        if (job.result?.totalTc) attempt.totalTc = job.result.totalTc;
+        attempt.passedTc = job.result?.passedTc ?? attempt.passedTc;
+        attempt.executionTimeMs += job.executionTimeMs ?? 0;
+        attempt.memoryKB = Math.max(attempt.memoryKB, job.memoryKB ?? 0);
+
+        // Only persist at a true terminal state for the whole submission
+        if (!isTerminal(job)) return;
+
+        attempt.persisted = true;
+        const verdict = deriveVerdict(job);
+        try {
+            recordSubmission({
+                slug: attempt.slug,
+                language: attempt.language,
+                code: attempt.code,
+                is_run: false,
+                verdict,
+                total_tests: attempt.totalTc || null,
+                passed_tests: attempt.passedTc || null,
+                execution_ms: attempt.executionTimeMs || null,
+                memory_kb: attempt.memoryKB || null,
+                submit_nonce: nonce,
+            });
+            if (verdict === 'accepted') {
+                setSolved(attempt.slug, attempt.language, true);
+            }
+        } catch (e) {
+            console.error('[M3] Failed to persist submission:', e);
+        }
+        // shortcut: attempts map grows unbounded, clean up after 10 min
+        setTimeout(() => submitAttempts.delete(nonce), 10 * 60 * 1000);
+        return;
+    }
+
+    // No nonce — legacy path, persist immediately
     try {
         const verdict = deriveVerdict(job);
         recordSubmission({
@@ -75,12 +147,14 @@ function persistSubmission(job: SubmitJob): void {
             passed_tests: job.result?.passedTc ?? null,
             execution_ms: job.executionTimeMs ?? null,
             memory_kb: job.memoryKB ?? null,
-            submit_nonce: job._submitNonce ?? null,
+            submit_nonce: null,
         });
         if (verdict === 'accepted') {
             setSolved(job._problemId, job._language, true);
         }
-    } catch {}
+    } catch (e) {
+        console.error('[M3] Failed to persist submission:', e);
+    }
 }
 
 async function executeSubmit(problemId: string, language: string, code: string, startTcNo: number, job: SubmitJob) {
