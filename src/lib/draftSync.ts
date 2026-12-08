@@ -52,22 +52,11 @@ export function saveDraft(slug: string, language: string, code: string): void {
         if (data.revision) knownRevisions.set(key, data.revision)
         saveStatus.set('saved')
       } else if (res.status === 409) {
-        // Conflict — accept server revision and retry without revision check
+        // Conflict — do NOT retry. Local code is preserved in localStorage.
+        // Next edit will re-attempt with the updated revision.
         const data = await res.json()
         if (data.revision) knownRevisions.set(key, data.revision)
-        const retry = await fetch('/api/drafts', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ slug, language, code }),
-          signal: controller.signal,
-        })
-        if (retry.ok) {
-          const retryData = await retry.json()
-          if (retryData.revision) knownRevisions.set(key, retryData.revision)
-          saveStatus.set('saved')
-        } else {
-          saveStatus.set('error')
-        }
+        saveStatus.set('conflict')
       } else {
         saveStatus.set('error')
       }
@@ -127,16 +116,21 @@ export async function flushDraft(slug: string, language: string, code: string): 
   }
 
   try {
+    const expectedRevision = knownRevisions.get(key)
     const res = await fetch('/api/drafts', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ slug, language, code }),
+      body: JSON.stringify({ slug, language, code, expectedRevision }),
     })
+    const data = await res.json()
     if (res.ok) {
-      const data = await res.json()
       if (data.revision) knownRevisions.set(key, data.revision)
+      return true
     }
-    return res.ok
+    if (res.status === 409 && data.revision) {
+      knownRevisions.set(key, data.revision)
+    }
+    return false
   } catch {
     return false
   }

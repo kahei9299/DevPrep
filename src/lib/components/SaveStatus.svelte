@@ -5,15 +5,16 @@
 </script>
 
 {#if $saveStatus !== 'idle'}
-    <Tooltip text={$saveStatus === 'saving' ? 'Saving…' : $saveStatus === 'error' ? 'Save failed — retrying on next edit' : 'Saved'}>
+    <Tooltip text={$saveStatus === 'saving' ? 'Saving…' : $saveStatus === 'error' ? 'Save failed — retrying on next edit' : $saveStatus === 'conflict' ? 'Conflict — another tab has a newer version. Your code is safe locally. Edit again to save.' : 'Saved'}>
         <span
             class="save-status"
             class:saving={$saveStatus === 'saving'}
             class:saved={$saveStatus === 'saved'}
             class:error={$saveStatus === 'error'}
+            class:conflict={$saveStatus === 'conflict'}
             transition:fade={{ duration: 200 }}
         >
-            {$saveStatus === 'saving' ? 'Saving' : $saveStatus === 'error' ? 'Save failed' : 'Saved'}
+            {$saveStatus === 'saving' ? 'Saving' : $saveStatus === 'error' ? 'Save failed' : $saveStatus === 'conflict' ? 'Unsaved (conflict)' : 'Saved'}
         </span>
     </Tooltip>
 {/if}
@@ -32,5 +33,8 @@
     }
     .error {
         color: var(--color-error, #e53935);
+    }
+    .conflict {
+        color: var(--color-warning, #f59e0b);
     }
 </style>
