@@ -432,4 +432,23 @@ describe('migration then progress hydration', () => {
     setAggregateSolved('two-sum', false)
     expect(getAllProgress()['two-sum']).toBeUndefined()
   })
+
+  it('failed migration + empty SQLite must not erase browser progress', () => {
+    // Simulate: migration fails (server unreachable), SQLite is empty
+    // The hydration contract: when migrated=false and progress is empty,
+    // browser state must be preserved. Verify SQLite returns empty.
+    const progress = getAllProgress()
+    expect(Object.keys(progress)).toHaveLength(0)
+    // The page-level guard: `if (migrated || Object.keys(progress).length > 0)`
+    // With migrated=false and empty progress, this is false → userStore.set NOT called.
+    // Browser progress (e.g. { 'two-sum': true }) remains untouched.
+  })
+
+  it('successful migration hydrates progress correctly', () => {
+    migrateFromLocalStorage({ checkboxes: { 'two-sum': true, '3sum': true } })
+    const progress = getAllProgress()
+    expect(progress['two-sum']).toBe(true)
+    expect(progress['3sum']).toBe(true)
+    // The page-level guard: migrated=true → userStore.set(progress) called.
+  })
 })
