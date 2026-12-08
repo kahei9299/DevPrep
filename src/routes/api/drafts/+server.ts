@@ -8,22 +8,26 @@ export const GET: RequestHandler = async ({ url }) => {
   if (!slug) return json({ error: 'slug required' }, { status: 400 })
 
   if (language) {
-    const code = getDraft(slug, language)
-    return json({ slug, language, code })
+    const row = getDraft(slug, language)
+    return json({ slug, language, code: row?.code ?? null, revision: row?.revision ?? 0 })
   }
-  return json({ slug, drafts: getAllDrafts(slug) })
+  const drafts = getAllDrafts(slug)
+  return json({ slug, drafts: drafts.map(d => ({ language: d.language, code: d.code, updated_at: d.updated_at, revision: d.revision })) })
 }
 
 export const PUT: RequestHandler = async ({ request }) => {
-  const { slug, language, code } = await request.json()
+  const { slug, language, code, expectedRevision } = await request.json()
   if (!slug || !language || typeof code !== 'string') {
     return json({ error: 'slug, language, and code required' }, { status: 400 })
   }
   if (code.length > 500_000) {
     return json({ error: 'Code exceeds 500KB limit' }, { status: 413 })
   }
-  upsertDraft(slug, language, code)
-  return json({ ok: true })
+  const result = upsertDraft(slug, language, code, expectedRevision)
+  if (!result.ok) {
+    return json({ ok: false, conflict: true, revision: result.revision }, { status: 409 })
+  }
+  return json({ ok: true, revision: result.revision })
 }
 
 export const DELETE: RequestHandler = async ({ url }) => {

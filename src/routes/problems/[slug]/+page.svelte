@@ -23,7 +23,7 @@
     import userStore from '$lib/stores/userStore';
     import bookmarkStore, { toggleBookmarkId } from '$lib/stores/bookmarkStore';
     import { getDifficultyClass, type ProgrammingLanguage } from '$lib/utils/util.js';
-    import { saveDraft, loadDraft } from '$lib/draftSync';
+    import { saveDraft, loadDraft, invalidateLoads } from '$lib/draftSync';
     import { doc, setDoc } from 'firebase/firestore/lite';
     import { browser } from '$app/environment';
     import { renderMarkdown } from '$lib/utils/markdown';
@@ -205,6 +205,7 @@
     let viewMode: 'statement' | 'solution' | 'notes' | 'history' | 'reflections' = 'statement';
     let noteContent = '';
     let noteSaving = false;
+    let noteSaveError = false;
     let noteLoaded = false;
     let submissionHistory: any[] = [];
     let historyLoaded = false;
@@ -228,6 +229,7 @@
     function handleNoteInput() {
         if (noteSaveTimer) clearTimeout(noteSaveTimer);
         noteSaving = true;
+        noteSaveError = false;
         noteSaveTimer = setTimeout(async () => {
             try {
                 const res = await fetch('/api/notes', {
@@ -235,9 +237,11 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ slug: problemId, content: noteContent }),
                 });
-                noteSaving = !res.ok;
+                noteSaving = false;
+                noteSaveError = !res.ok;
             } catch {
                 noteSaving = false;
+                noteSaveError = true;
             }
         }, 1000);
     }
@@ -560,6 +564,7 @@
 
     $: if (language) {
         debugBreakpoints = [];
+        invalidateLoads();
         loadOrInitFile(language);
     }
 
@@ -1155,7 +1160,7 @@
                         class="note-textarea"
                     ></textarea>
                     <div class="note-status">
-                        {#if noteSaving}Saving…{:else if noteLoaded}Saved{/if}
+                        {#if noteSaving}Saving…{:else if noteSaveError}<span class="error">Save failed — will retry on next edit</span>{:else if noteLoaded}Saved{/if}
                     </div>
                     {#if noteContent}
                         <div class="note-preview markdown-body">
