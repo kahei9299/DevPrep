@@ -4,6 +4,7 @@
 	import AppDialog from '$lib/components/AppDialog.svelte';
 	import { startCloudSync, stopCloudSync } from '$lib/cloudSync';
 	import { isDesktopRuntime } from '$lib/firebaseSettings';
+	import { triggerMigrationIfNeeded } from '$lib/migrationClient';
 	import favicon from '$lib/assets/favicon.svg';
 	import '../app.css';
 
@@ -40,6 +41,7 @@
 
 	onMount(() => {
 		void startCloudSync();
+		void triggerMigrationIfNeeded();
 		return stopCloudSync;
 	});
 

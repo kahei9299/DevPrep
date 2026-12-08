@@ -161,6 +161,28 @@
 		}
 	}
 
+	async function downloadSqliteBackup() {
+		try {
+			setNotice('Creating SQLite backup…');
+			const res = await fetch('/api/backup');
+			if (!res.ok) {
+				const err = await res.json().catch(() => ({ error: 'Unknown error' }));
+				throw new Error(err.error || `HTTP ${res.status}`);
+			}
+			const blob = await res.blob();
+			const url = URL.createObjectURL(blob);
+			const a = document.createElement('a');
+			a.href = url;
+			a.download = `devprep-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.sqlite`;
+			document.body.appendChild(a);
+			a.click();
+			setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 0);
+			setNotice('SQLite backup download started.');
+		} catch (error) {
+			setNotice(`SQLite backup failed: ${error instanceof Error ? error.message : String(error)}`, true);
+		}
+	}
+
 	async function downloadBackup() {
 		try {
 			const data = collectProgressData(localStorage);
@@ -246,7 +268,8 @@
 		<p>Loading…</p>
 	{:else}
 		<div class="actions">
-			<button class="btn" onclick={downloadBackup} title="Download the full backup in the app (no server round-trip)">Download backup</button>
+			<button class="btn" onclick={downloadSqliteBackup} title="Download a consistent SQLite database backup (drafts, progress, submissions, notes, reflections)">Download SQLite backup</button>
+			<button class="btn" onclick={downloadBackup} title="Download localStorage backup as JSON (legacy format)">Download localStorage backup</button>
 			{#if isDesktop}
 				<button class="btn" onclick={savePartsToDownloads} title="Save files + images as two small files in Downloads via the desktop backend">Save parts to Downloads</button>
 			{/if}
