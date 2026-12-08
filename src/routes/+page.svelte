@@ -161,11 +161,26 @@
     let historyProblem: { id: string; title: string } | null = null;
 
     let searchQuery = "";
+    let filterDifficulty = "";
+    let filterCategory = "";
+    let filterStatus: "" | "solved" | "unsolved" = "";
     let searchCollapsedGroups = new Set<string>();
 
     $: if (!searchQuery.trim()) {
         searchCollapsedGroups.clear();
         searchCollapsedGroups = new Set();
+    }
+
+    $: availableDifficulties = [...new Set(baseProblems.map(p => (p.difficulty || '').toLowerCase()).filter(Boolean))].sort((a, b) => (difficultyRank[a] ?? 99) - (difficultyRank[b] ?? 99));
+    $: availableCategories = [...new Set(baseProblems.map(p => p.category?.trim()).filter((c): c is string => !!c))].sort();
+    $: filterResultCount = filteredProblems.length;
+    $: hasActiveFilters = !!filterDifficulty || !!filterCategory || !!filterStatus;
+
+    function clearFilters() {
+        filterDifficulty = "";
+        filterCategory = "";
+        filterStatus = "";
+        searchQuery = "";
     }
 
     let showBookmarks = false;
@@ -206,18 +221,29 @@
     }
     $: if (browser && searchQuery.trim() && selectedCourseId) void ensureStatementIndex(selectedCourseId);
     $: {
-        if (!searchQuery.trim()) {
-            filteredProblems = baseProblems;
-        } else {
+        let result = baseProblems;
+        if (searchQuery.trim()) {
             const query = searchQuery.toLowerCase().trim();
             const statementIndex = statementIndexByCourse[selectedCourseId ?? ''] ?? {};
-            filteredProblems = baseProblems.filter((p) => {
+            result = result.filter((p) => {
                 const titleMatch = (p.title || "").toLowerCase().includes(query);
                 const slugMatch = (p.id || "").toLowerCase().includes(query);
                 const statementMatch = ((p.statement || statementIndex[p.id] || "").toLowerCase().includes(query));
                 return titleMatch || slugMatch || statementMatch;
             });
         }
+        if (filterDifficulty) {
+            result = result.filter(p => (p.difficulty || '').toLowerCase() === filterDifficulty);
+        }
+        if (filterCategory) {
+            result = result.filter(p => p.category === filterCategory);
+        }
+        if (filterStatus === 'solved') {
+            result = result.filter(p => checkMap[p.id]);
+        } else if (filterStatus === 'unsolved') {
+            result = result.filter(p => !checkMap[p.id]);
+        }
+        filteredProblems = result;
     }
 
     let isGroupOpenMap: Record<string, boolean> = {};
@@ -2178,6 +2204,11 @@
             >Bookmarks ({bookmarkCount})</button>
         {/if}
     </nav>
+    <nav class="feature-nav" aria-label="Features">
+        <a href="/practice" class="feature-link">Practice</a>
+        <a href="/reviews" class="feature-link">Reviews</a>
+        <a href="/cheatsheets" class="feature-link">Cheatsheets</a>
+    </nav>
     {#if hasCustomContent || hasModifiedContent}
         <div class="source-legend" aria-label="Legend for custom content labels">
             {#if hasCustomContent}
@@ -2241,6 +2272,32 @@
                 </svg>
             </button>
         {/if}
+    </div>
+
+    <div class="filter-bar" class:stale={isCourseNavigating}>
+        <select bind:value={filterDifficulty} aria-label="Filter by difficulty" class="filter-select">
+            <option value="">All difficulties</option>
+            {#each availableDifficulties as d}
+                <option value={d}>{d[0].toUpperCase() + d.slice(1)}</option>
+            {/each}
+        </select>
+        <select bind:value={filterCategory} aria-label="Filter by topic" class="filter-select">
+            <option value="">All topics</option>
+            {#each availableCategories as c}
+                <option value={c}>{pretty(c)}</option>
+            {/each}
+        </select>
+        <select bind:value={filterStatus} aria-label="Filter by status" class="filter-select">
+            <option value="">All statuses</option>
+            <option value="solved">Solved</option>
+            <option value="unsolved">Unsolved</option>
+        </select>
+        {#if hasActiveFilters}
+            <button class="filter-clear-btn" onclick={clearFilters} aria-label="Clear all filters">
+                Clear filters
+            </button>
+        {/if}
+        <span class="filter-count">{filterResultCount} problem{filterResultCount !== 1 ? 's' : ''}</span>
     </div>
 
     {#if showGamePopup}
@@ -2467,6 +2524,23 @@
         margin-bottom: var(--spacing-4);
         padding-top: var(--spacing-2);
         overflow-x: auto;
+    }
+    .feature-nav {
+        display: flex;
+        gap: 0.75rem;
+        padding: 0.5rem 0;
+        margin-bottom: 0.25rem;
+    }
+    .feature-link {
+        font-size: 0.8rem;
+        color: var(--color-text-secondary);
+        text-decoration: none;
+        padding: 0.25rem 0.5rem;
+        border-radius: 4px;
+    }
+    .feature-link:hover {
+        background: var(--color-surface-hover);
+        color: var(--color-text);
     }
     /* Intro card */
     .intro {
@@ -3877,12 +3951,52 @@
         background: linear-gradient(135deg, #9ca3af, #4b5563);
     }
 
+    .filter-bar {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        margin-bottom: var(--spacing-4);
+    }
+    .filter-select {
+        padding: 0.4rem 0.6rem;
+        font-size: 0.85rem;
+        font-family: var(--font-sans);
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius-sm);
+        background: var(--color-surface);
+        color: var(--color-text);
+        cursor: pointer;
+        min-width: 0;
+    }
+    .filter-select:focus {
+        border-color: var(--color-primary, #42c882);
+        outline: none;
+    }
+    .filter-clear-btn {
+        padding: 0.35rem 0.75rem;
+        font-size: 0.8rem;
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius-sm);
+        background: transparent;
+        color: var(--color-text-secondary);
+        cursor: pointer;
+    }
+    .filter-clear-btn:hover {
+        background: var(--color-surface-hover);
+        color: var(--color-text);
+    }
+    .filter-count {
+        font-size: 0.8rem;
+        color: var(--color-text-secondary);
+        margin-left: auto;
+    }
     .search-container {
         position: relative;
         display: inline-flex;
         align-items: center;
         width: 100%;
-        margin-bottom: var(--spacing-4);
+        margin-bottom: 0.5rem;
     }
     .search-input {
         width: 100%;

@@ -7,6 +7,7 @@
     import GameResultPopup from '$lib/components/GameResultPopup.svelte';
     import GameHistoryPopup from '$lib/components/GameHistoryPopup.svelte';
     import GameModePopup from '$lib/components/GameModePopup.svelte';
+    import PracticeBar from '$lib/components/PracticeBar.svelte';
     import Tooltip from '$lib/components/Tooltip.svelte';
     import DemoBanner from '$lib/components/DemoBanner.svelte';
     import Whiteboard from '$lib/components/Whiteboard.svelte';
@@ -1069,6 +1070,7 @@
     {#if data.isDemoSite}
         <DemoBanner />
     {/if}
+    <PracticeBar currentSlug={problemId} />
     <div
     class="workspace"
     bind:this={workspaceElement}

@@ -173,7 +173,7 @@ export function recordSubmission(params: {
   return Number(result.lastInsertRowid)
 }
 
-/** Record submission and optionally mark solved, atomically. Throws on failure. */
+/** Record submission and optionally mark solved + schedule review, atomically. Throws on failure. */
 export function recordSubmissionAndSolve(params: Parameters<typeof recordSubmission>[0], markSolved: boolean): number {
   const db = getDb()
   let id = 0
@@ -181,6 +181,7 @@ export function recordSubmissionAndSolve(params: Parameters<typeof recordSubmiss
     id = recordSubmission(params)
     if (markSolved && params.slug && params.language) {
       setSolved(params.slug, params.language, true)
+      ensureReviewScheduled(params.slug)
     }
   })()
   return id
@@ -289,6 +290,124 @@ export function getReflections(slug: string): ReflectionRecord[] {
   return getDb().prepare(
     'SELECT * FROM reflections WHERE slug = ? ORDER BY created_at DESC'
   ).all(slug) as ReflectionRecord[]
+}
+
+// ── Spaced Repetition (review_schedule) ───────────────────────
+
+export interface ReviewScheduleRow {
+  slug: string
+  next_review: string | null
+  interval_days: number
+  ease_factor: number
+  repetitions: number
+  updated_at: string
+}
+
+export function getReviewSchedule(slug: string): ReviewScheduleRow | null {
+  return (getDb().prepare(
+    'SELECT * FROM review_schedule WHERE slug = ?'
+  ).get(slug) as ReviewScheduleRow) ?? null
+}
+
+export function getAllReviewSchedules(): ReviewScheduleRow[] {
+  return getDb().prepare(
+    'SELECT * FROM review_schedule ORDER BY next_review ASC'
+  ).all() as ReviewScheduleRow[]
+}
+
+export function getDueReviews(dateStr?: string): ReviewScheduleRow[] {
+  const d = dateStr ?? new Date().toISOString().slice(0, 10)
+  return getDb().prepare(
+    "SELECT * FROM review_schedule WHERE next_review IS NOT NULL AND next_review <= ? ORDER BY next_review ASC"
+  ).all(d) as ReviewScheduleRow[]
+}
+
+export function getUpcomingReviews(limit = 20): ReviewScheduleRow[] {
+  const today = new Date().toISOString().slice(0, 10)
+  return getDb().prepare(
+    "SELECT * FROM review_schedule WHERE next_review IS NOT NULL AND next_review > ? ORDER BY next_review ASC LIMIT ?"
+  ).all(today, limit) as ReviewScheduleRow[]
+}
+
+/**
+ * SM-2-style scheduling update.
+ * rating: 1=Again, 2=Hard, 3=Good, 4=Easy
+ * ifUpdatedAt: if provided, only update when the row's updated_at matches (optimistic lock).
+ *   Returns null on conflict — the caller already rated this review.
+ */
+export function updateReviewSchedule(slug: string, rating: 1 | 2 | 3 | 4, ifUpdatedAt?: string): ReviewScheduleRow | null {
+  const db = getDb()
+  const existing = getReviewSchedule(slug)
+
+  if (ifUpdatedAt && existing && existing.updated_at !== ifUpdatedAt) {
+    return null
+  }
+
+  let interval: number
+  let ease: number
+  let reps: number
+
+  if (!existing || existing.repetitions === 0) {
+    ease = existing?.ease_factor ?? 2.5
+    reps = 0
+  } else {
+    ease = existing.ease_factor
+    reps = existing.repetitions
+  }
+
+  // SM-2 ease factor adjustment
+  const q = rating // 1-4 mapped to SM-2's 0-5 quality: 1→1, 2→2, 3→4, 4→5
+  const quality = rating === 1 ? 1 : rating === 2 ? 2 : rating === 3 ? 4 : 5
+  ease = Math.max(1.3, ease + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)))
+
+  if (rating === 1) {
+    // Again: reset to beginning
+    interval = 1
+    reps = 0
+  } else if (rating === 2) {
+    // Hard: shorter interval
+    interval = reps === 0 ? 1 : reps === 1 ? 3 : Math.round(existing!.interval_days * 1.2)
+    reps += 1
+  } else {
+    // Good/Easy
+    if (reps === 0) interval = 1
+    else if (reps === 1) interval = 6
+    else interval = Math.round(existing!.interval_days * ease)
+    if (rating === 4) interval = Math.round(interval * 1.3) // Easy bonus
+    reps += 1
+  }
+
+  interval = Math.min(interval, 365) // cap at 1 year
+
+  const nextReview = new Date()
+  nextReview.setDate(nextReview.getDate() + interval)
+  const nextReviewStr = nextReview.toISOString().slice(0, 10)
+  const now = new Date().toISOString()
+
+  db.prepare(`
+    INSERT INTO review_schedule (slug, next_review, interval_days, ease_factor, repetitions, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(slug) DO UPDATE SET
+      next_review = excluded.next_review,
+      interval_days = excluded.interval_days,
+      ease_factor = excluded.ease_factor,
+      repetitions = excluded.repetitions,
+      updated_at = excluded.updated_at
+  `).run(slug, nextReviewStr, interval, Math.round(ease * 100) / 100, reps, now)
+
+  return getReviewSchedule(slug)!
+}
+
+/** Schedule a problem for first review (e.g. after solving it). No-op if already scheduled. */
+export function ensureReviewScheduled(slug: string): void {
+  const existing = getReviewSchedule(slug)
+  if (existing) return
+  const tomorrow = new Date()
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  getDb().prepare(`
+    INSERT OR IGNORE INTO review_schedule (slug, next_review, interval_days, ease_factor, repetitions, updated_at)
+    VALUES (?, ?, 1, 2.5, 0, datetime('now'))
+  `).run(slug, tomorrow.toISOString().slice(0, 10))
 }
 
 // ── Migration Meta ─────────────────────────────────────────────
