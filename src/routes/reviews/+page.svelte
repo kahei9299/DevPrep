@@ -31,11 +31,12 @@
     if (ratingBusy) return
     ratingBusy = true
     ratingError = ''
+    const review = data.due.find((r: any) => r.slug === slug)
     try {
       const res = await fetch('/api/reviews', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ slug, rating })
+        body: JSON.stringify({ slug, rating, ifUpdatedAt: review?.updated_at })
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))

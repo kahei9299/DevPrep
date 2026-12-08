@@ -33,7 +33,9 @@ export const GET: RequestHandler = async ({ url }) => {
 
 export const POST: RequestHandler = async ({ request }) => {
   const body = await request.json()
-  const { slug, rating, action } = body as { slug?: string; rating?: number; action?: string }
+  const { slug, rating, action, ifUpdatedAt } = body as {
+    slug?: string; rating?: number; action?: string; ifUpdatedAt?: string
+  }
 
   if (!slug || typeof slug !== 'string') {
     return json({ error: 'slug is required' }, { status: 400 })
@@ -49,6 +51,9 @@ export const POST: RequestHandler = async ({ request }) => {
     return json({ error: 'rating must be 1 (Again), 2 (Hard), 3 (Good), or 4 (Easy)' }, { status: 400 })
   }
 
-  const schedule = updateReviewSchedule(slug, rating as 1 | 2 | 3 | 4)
+  const schedule = updateReviewSchedule(slug, rating as 1 | 2 | 3 | 4, ifUpdatedAt)
+  if (!schedule) {
+    return json({ error: 'Rating already applied', stale: true }, { status: 409 })
+  }
   return json({ schedule })
 }

@@ -76,10 +76,15 @@ export function saveTimedSession(session: TimedSession | null): void {
   localStorage.setItem(TIMED_KEY, JSON.stringify(session))
 }
 
+function isSessionActive(session: TimedSession): boolean {
+  if (session.finished || session.pausedAt) return false
+  return timedRemaining(session) > 0
+}
+
 /** Record an attempt (Run or Submit) on a problem in the current timed session. */
 export function timedRecordAttempt(slug: string): void {
   const session = loadTimedSession()
-  if (!session || session.finished || session.pausedAt) return
+  if (!session || !isSessionActive(session)) return
   if (session.attempted.includes(slug)) return
   session.attempted.push(slug)
   saveTimedSession(session)
@@ -88,7 +93,7 @@ export function timedRecordAttempt(slug: string): void {
 /** Record a solve (accepted full Submit) on a problem in the current timed session. */
 export function timedRecordSolve(slug: string): void {
   const session = loadTimedSession()
-  if (!session || session.finished) return
+  if (!session || !isSessionActive(session)) return
   if (session.solved.includes(slug)) return
   session.solved.push(slug)
   saveTimedSession(session)

@@ -332,10 +332,16 @@ export function getUpcomingReviews(limit = 20): ReviewScheduleRow[] {
 /**
  * SM-2-style scheduling update.
  * rating: 1=Again, 2=Hard, 3=Good, 4=Easy
+ * ifUpdatedAt: if provided, only update when the row's updated_at matches (optimistic lock).
+ *   Returns null on conflict — the caller already rated this review.
  */
-export function updateReviewSchedule(slug: string, rating: 1 | 2 | 3 | 4): ReviewScheduleRow {
+export function updateReviewSchedule(slug: string, rating: 1 | 2 | 3 | 4, ifUpdatedAt?: string): ReviewScheduleRow | null {
   const db = getDb()
   const existing = getReviewSchedule(slug)
+
+  if (ifUpdatedAt && existing && existing.updated_at !== ifUpdatedAt) {
+    return null
+  }
 
   let interval: number
   let ease: number
@@ -376,17 +382,18 @@ export function updateReviewSchedule(slug: string, rating: 1 | 2 | 3 | 4): Revie
   const nextReview = new Date()
   nextReview.setDate(nextReview.getDate() + interval)
   const nextReviewStr = nextReview.toISOString().slice(0, 10)
+  const now = new Date().toISOString()
 
   db.prepare(`
     INSERT INTO review_schedule (slug, next_review, interval_days, ease_factor, repetitions, updated_at)
-    VALUES (?, ?, ?, ?, ?, datetime('now'))
+    VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(slug) DO UPDATE SET
       next_review = excluded.next_review,
       interval_days = excluded.interval_days,
       ease_factor = excluded.ease_factor,
       repetitions = excluded.repetitions,
       updated_at = excluded.updated_at
-  `).run(slug, nextReviewStr, interval, Math.round(ease * 100) / 100, reps)
+  `).run(slug, nextReviewStr, interval, Math.round(ease * 100) / 100, reps, now)
 
   return getReviewSchedule(slug)!
 }

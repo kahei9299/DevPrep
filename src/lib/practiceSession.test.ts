@@ -227,5 +227,55 @@ describe('practiceSession', () => {
       const updated = loadTimedSession()!
       expect(updated.solved).toEqual([])
     })
+
+    it('does not record solves on paused sessions', () => {
+      const session: TimedSession = {
+        startTime: Date.now(),
+        duration: 300,
+        pausedAt: Date.now(),
+        totalPausedMs: 0,
+        attempted: ['two-sum'],
+        solved: [],
+        finished: false
+      }
+      saveTimedSession(session)
+      timedRecordSolve('two-sum')
+      const updated = loadTimedSession()!
+      expect(updated.solved).toEqual([])
+    })
+
+    it('does not record solves after wall-clock expiry', () => {
+      const session: TimedSession = {
+        startTime: Date.now() - 400000,
+        duration: 300,
+        pausedAt: null,
+        totalPausedMs: 0,
+        attempted: ['two-sum'],
+        solved: [],
+        finished: false
+      }
+      saveTimedSession(session)
+      timedRecordSolve('two-sum')
+      const updated = loadTimedSession()!
+      expect(updated.solved).toEqual([])
+    })
+  })
+
+  describe('wall-clock expiry guard', () => {
+    it('does not record attempts after wall-clock expiry', () => {
+      const session: TimedSession = {
+        startTime: Date.now() - 400000,
+        duration: 300,
+        pausedAt: null,
+        totalPausedMs: 0,
+        attempted: [],
+        solved: [],
+        finished: false
+      }
+      saveTimedSession(session)
+      timedRecordAttempt('two-sum')
+      const updated = loadTimedSession()!
+      expect(updated.attempted).toEqual([])
+    })
   })
 })

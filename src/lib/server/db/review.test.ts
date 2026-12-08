@@ -67,36 +67,35 @@ describe('review_schedule DAO', () => {
 
   it('updateReviewSchedule with Good increases interval', () => {
     ensureReviewScheduled('two-sum')
-    const r1 = updateReviewSchedule('two-sum', 3) // Good, rep 0 → 1
+    const r1 = updateReviewSchedule('two-sum', 3)!
     expect(r1.interval_days).toBe(1)
     expect(r1.repetitions).toBe(1)
 
-    const r2 = updateReviewSchedule('two-sum', 3) // Good, rep 1 → 2
+    const r2 = updateReviewSchedule('two-sum', 3)!
     expect(r2.interval_days).toBe(6)
     expect(r2.repetitions).toBe(2)
 
-    const r3 = updateReviewSchedule('two-sum', 3) // Good, rep 2 → 3
+    const r3 = updateReviewSchedule('two-sum', 3)!
     expect(r3.interval_days).toBeGreaterThan(6)
     expect(r3.repetitions).toBe(3)
   })
 
   it('updateReviewSchedule with Easy gives longer intervals', () => {
     ensureReviewScheduled('two-sum')
-    updateReviewSchedule('two-sum', 3) // Good
-    updateReviewSchedule('two-sum', 3) // Good (interval 6)
+    updateReviewSchedule('two-sum', 3)
+    updateReviewSchedule('two-sum', 3)
     const afterGood = getReviewSchedule('two-sum')!
 
-    // Reset and try Easy path
     ensureReviewScheduled('3sum')
-    updateReviewSchedule('3sum', 4) // Easy
-    updateReviewSchedule('3sum', 4) // Easy (interval 6 * 1.3)
-    const afterEasy = updateReviewSchedule('3sum', 4) // Easy
+    updateReviewSchedule('3sum', 4)
+    updateReviewSchedule('3sum', 4)
+    const afterEasy = updateReviewSchedule('3sum', 4)!
     expect(afterEasy.interval_days).toBeGreaterThan(afterGood.interval_days)
   })
 
   it('updateReviewSchedule with Hard gives shorter intervals', () => {
     ensureReviewScheduled('two-sum')
-    const r = updateReviewSchedule('two-sum', 2) // Hard
+    const r = updateReviewSchedule('two-sum', 2)!
     expect(r.interval_days).toBe(1)
     expect(r.repetitions).toBe(1)
   })
@@ -155,7 +154,7 @@ describe('review_schedule DAO', () => {
   })
 
   it('handles scheduling without prior record', () => {
-    const r = updateReviewSchedule('new-problem', 3)
+    const r = updateReviewSchedule('new-problem', 3)!
     expect(r.slug).toBe('new-problem')
     expect(r.repetitions).toBe(1)
     expect(r.interval_days).toBe(1)
@@ -226,5 +225,42 @@ describe('review_schedule DAO', () => {
     }, false)
 
     expect(getReviewSchedule('three-sum')).toBeNull()
+  })
+
+  it('idempotent: repeated rating with same ifUpdatedAt returns null', () => {
+    ensureReviewScheduled('two-sum')
+    const before = getReviewSchedule('two-sum')!
+
+    const result1 = updateReviewSchedule('two-sum', 3, before.updated_at)
+    expect(result1).not.toBeNull()
+    expect(result1!.repetitions).toBe(1)
+
+    // Retry with the stale updated_at — should be rejected
+    const result2 = updateReviewSchedule('two-sum', 3, before.updated_at)
+    expect(result2).toBeNull()
+
+    // Schedule was not advanced twice
+    const final = getReviewSchedule('two-sum')!
+    expect(final.repetitions).toBe(1)
+  })
+
+  it('idempotent: later review with fresh updated_at succeeds', () => {
+    ensureReviewScheduled('two-sum')
+    const r0 = getReviewSchedule('two-sum')!
+    const r1 = updateReviewSchedule('two-sum', 3, r0.updated_at)!
+
+    // Genuine later review — passes because updated_at changed
+    const r2 = updateReviewSchedule('two-sum', 4, r1.updated_at)
+    expect(r2).not.toBeNull()
+    expect(r2!.repetitions).toBe(2)
+  })
+
+  it('idempotent: omitting ifUpdatedAt always updates (backward compat)', () => {
+    ensureReviewScheduled('two-sum')
+    const r1 = updateReviewSchedule('two-sum', 3)
+    expect(r1).not.toBeNull()
+    const r2 = updateReviewSchedule('two-sum', 3)
+    expect(r2).not.toBeNull()
+    expect(r2!.repetitions).toBe(2)
   })
 })
