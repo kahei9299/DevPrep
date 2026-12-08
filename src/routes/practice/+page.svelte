@@ -19,7 +19,9 @@
 
   // Filters for random mode
   let filterDifficulty = ''
+  let filterCategory = ''
   let filterStatus: '' | 'solved' | 'unsolved' = ''
+  let emptyPoolMessage = ''
 
   // Timed mode settings
   let timedDuration = 30
@@ -56,23 +58,30 @@
   }
 
   async function startRandom() {
+    emptyPoolMessage = ''
     const problems = await fetchCourseProblems(selectedCourse)
     let pool = problems
     if (filterDifficulty) {
       pool = pool.filter(p => p.difficulty.toLowerCase() === filterDifficulty)
+    }
+    if (filterCategory) {
+      pool = pool.filter(p => p.category === filterCategory)
     }
     if (filterStatus === 'solved') {
       pool = pool.filter(p => checkMap[p.id])
     } else if (filterStatus === 'unsolved') {
       pool = pool.filter(p => !checkMap[p.id])
     }
-    if (!pool.length) return
+    if (!pool.length) {
+      emptyPoolMessage = `No problems match the selected filters (${problems.length} total in this list).`
+      return
+    }
     const session: PracticeSession = {
       mode: 'random',
       courseId: selectedCourse,
       problems: pool.map(p => p.id),
       currentIndex: 0,
-      filters: { difficulty: filterDifficulty, status: filterStatus }
+      filters: { difficulty: filterDifficulty, status: filterStatus, category: filterCategory }
     }
     // Shuffle
     const shuffled = [...session.problems]
@@ -104,7 +113,7 @@
       mode: 'timed',
       courseId: selectedCourse,
       problems: problems.map(p => p.id),
-      currentIndex: problems.findIndex(p => !checkMap[p.id]) ?? 0
+      currentIndex: Math.max(0, problems.findIndex(p => !checkMap[p.id]))
     }
     savePracticeSession(practice)
     goto(`/problems/${practice.problems[Math.max(0, practice.currentIndex)]}?practice=timed&course=${selectedCourse}`)
@@ -224,6 +233,15 @@
         </select>
       </label>
       <label class="config-label">
+        Topic
+        <select bind:value={filterCategory} class="config-select">
+          <option value="">Any</option>
+          {#each courseInfo?.categories ?? [] as cat}
+            <option value={cat}>{cat.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</option>
+          {/each}
+        </select>
+      </label>
+      <label class="config-label">
         Status
         <select bind:value={filterStatus} class="config-select">
           <option value="">Any</option>
@@ -248,6 +266,9 @@
       </div>
     {/if}
 
+    {#if emptyPoolMessage}
+      <p class="empty-pool-msg">{emptyPoolMessage}</p>
+    {/if}
     <button
       class="btn btn-primary start-btn"
       on:click={() => mode === 'sequential' ? startSequential() : mode === 'random' ? startRandom() : startTimed()}
@@ -374,6 +395,11 @@
     color: var(--color-text-secondary);
   }
   .btn-secondary:hover { background: var(--color-surface-hover); }
+  .empty-pool-msg {
+    color: var(--color-hard);
+    font-size: 0.85rem;
+    margin: 0;
+  }
   .start-btn {
     margin-top: 0.5rem;
     padding: 0.75rem;

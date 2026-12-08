@@ -190,7 +190,7 @@ minH.top();                   // smallest
 minH.pop();
 
 // Custom comparator
-auto cmp = [](pair<int,int>& a, pair<int,int>& b) {
+auto cmp = [](const pair<int,int>& a, const pair<int,int>& b) {
     return a.second > b.second;  // min by second
 };
 priority_queue<pair<int,int>, vector<pair<int,int>>, decltype(cmp)> pq(cmp);

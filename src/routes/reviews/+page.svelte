@@ -17,6 +17,8 @@
 
   let ratingSlug: string | null = null
   let ratingBusy = false
+  let ratingError = ''
+  let ratedSlugs = new Set<string>()
 
   const RATINGS = [
     { value: 1, label: 'Again', desc: 'Could not solve', color: 'var(--color-hard)' },
@@ -26,15 +28,26 @@
   ] as const
 
   async function rateReview(slug: string, rating: number) {
+    if (ratingBusy) return
     ratingBusy = true
+    ratingError = ''
     try {
-      await fetch('/api/reviews', {
+      const res = await fetch('/api/reviews', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ slug, rating })
       })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        ratingError = body.error || `Rating failed (${res.status})`
+        return
+      }
+      ratedSlugs.add(slug)
+      ratedSlugs = ratedSlugs
       ratingSlug = null
       await invalidateAll()
+    } catch (e) {
+      ratingError = 'Network error — rating not saved'
     } finally {
       ratingBusy = false
     }
@@ -82,7 +95,9 @@
               </span>
             </div>
             <div class="review-actions">
-              {#if ratingSlug === review.slug}
+              {#if ratedSlugs.has(review.slug)}
+                <span class="rated-label">Rated</span>
+              {:else if ratingSlug === review.slug}
                 <div class="rating-buttons">
                   {#each RATINGS as r}
                     <button
@@ -93,11 +108,14 @@
                       title={r.desc}
                     >{r.label}</button>
                   {/each}
-                  <button class="rating-cancel" on:click={() => ratingSlug = null}>✕</button>
+                  <button class="rating-cancel" on:click={() => { ratingSlug = null; ratingError = '' }}>✕</button>
                 </div>
+                {#if ratingError}
+                  <span class="rating-error">{ratingError}</span>
+                {/if}
               {:else}
                 <a href="/problems/{review.slug}" class="action-btn">Open</a>
-                <button class="action-btn rate" on:click={() => ratingSlug = review.slug}>Rate</button>
+                <button class="action-btn rate" on:click={() => { ratingSlug = review.slug; ratingError = '' }}>Rate</button>
               {/if}
             </div>
           </div>
@@ -225,6 +243,17 @@
     background: transparent;
     color: var(--color-text-secondary);
     cursor: pointer;
+  }
+  .rated-label {
+    font-size: 0.75rem;
+    color: var(--color-text-secondary);
+    font-style: italic;
+  }
+  .rating-error {
+    font-size: 0.7rem;
+    color: var(--color-hard);
+    display: block;
+    margin-top: 0.25rem;
   }
   .empty-state {
     text-align: center;

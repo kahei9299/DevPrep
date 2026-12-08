@@ -46,12 +46,6 @@
     interval = setInterval(tick, 1000)
   }
 
-  // Track attempted for timed sessions
-  $: if (timed && !timed.finished && currentSlug && !timed.attempted.includes(currentSlug)) {
-    timed.attempted = [...timed.attempted, currentSlug]
-    saveTimedSession(timed)
-  }
-
   onDestroy(() => { if (interval) clearInterval(interval) })
 
   function togglePause() {

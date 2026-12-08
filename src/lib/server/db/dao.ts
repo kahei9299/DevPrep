@@ -173,7 +173,7 @@ export function recordSubmission(params: {
   return Number(result.lastInsertRowid)
 }
 
-/** Record submission and optionally mark solved, atomically. Throws on failure. */
+/** Record submission and optionally mark solved + schedule review, atomically. Throws on failure. */
 export function recordSubmissionAndSolve(params: Parameters<typeof recordSubmission>[0], markSolved: boolean): number {
   const db = getDb()
   let id = 0
@@ -181,6 +181,7 @@ export function recordSubmissionAndSolve(params: Parameters<typeof recordSubmiss
     id = recordSubmission(params)
     if (markSolved && params.slug && params.language) {
       setSolved(params.slug, params.language, true)
+      ensureReviewScheduled(params.slug)
     }
   })()
   return id

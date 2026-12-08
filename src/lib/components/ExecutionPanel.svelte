@@ -13,6 +13,7 @@
     import userStore from "$lib/stores/userStore";
     import { isDesktopRuntime } from "$lib/firebaseSettings";
     import { isDebugSupported, type ProgrammingLanguage } from "$lib/utils/util";
+    import { timedRecordAttempt, timedRecordSolve } from '$lib/practiceSession';
     export let problem: any;
     export let code: string;
     export let language: ProgrammingLanguage = "java";
@@ -529,6 +530,7 @@
         if (debugJobId || debugState) stopDebugging();
         isLoading = true;
         if (gameMode) gameRunCount++;
+        timedRecordAttempt(problem.id);
         runningMessage = "";
         executionTimeMs = null;
         memoryKB = null;
@@ -673,6 +675,7 @@
         const submitTime = Date.now();
         const submitNonce = `${problem.id}:${language}:${submitTime}:${Math.random().toString(36).slice(2, 10)}`;
         if (gameMode) gameSubmitCount++;
+        timedRecordAttempt(problem.id);
         runningMessage = "";
         status = "running";
         submissionFailure = null;
@@ -803,12 +806,7 @@
                             ...prev,
                             [problem.id]: true,
                         }));
-                        // Schedule for spaced repetition review
-                        fetch('/api/reviews', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ slug: problem.id, action: 'schedule' })
-                        }).catch(() => {});
+                        timedRecordSolve(problem.id);
                         if (gameMode && !gameFinished) {
                             const timeSpent = Math.floor((submitTime - gameStartTime) / 1000);
                             dispatch('gameSubmitSuccess', { runCount: gameRunCount, submitCount: gameSubmitCount, timeSpent });

@@ -1,20 +1,53 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { timedElapsed, timedRemaining, type TimedSession } from './practiceSession'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import {
+  timedElapsed,
+  timedRemaining,
+  timedRecordAttempt,
+  timedRecordSolve,
+  loadTimedSession,
+  saveTimedSession,
+  type TimedSession
+} from './practiceSession'
+
+// Mock localStorage for Node environment
+const storage = new Map<string, string>()
+const mockStorage = {
+  getItem: (key: string) => storage.get(key) ?? null,
+  setItem: (key: string, value: string) => storage.set(key, value),
+  removeItem: (key: string) => storage.delete(key),
+  clear: () => storage.clear(),
+  get length() { return storage.size },
+  key: (i: number) => [...storage.keys()][i] ?? null
+}
 
 describe('practiceSession', () => {
+  beforeEach(() => {
+    storage.clear()
+    // @ts-ignore
+    globalThis.window = { localStorage: mockStorage } as any
+    // @ts-ignore
+    globalThis.localStorage = mockStorage as any
+  })
+
+  afterEach(() => {
+    // @ts-ignore
+    delete globalThis.window
+    // @ts-ignore
+    delete globalThis.localStorage
+  })
+
   describe('timedElapsed', () => {
     it('computes elapsed time excluding pauses', () => {
       const session: TimedSession = {
-        startTime: Date.now() - 60000, // 60 seconds ago
+        startTime: Date.now() - 60000,
         duration: 300,
         pausedAt: null,
-        totalPausedMs: 10000, // 10 seconds paused
+        totalPausedMs: 10000,
         attempted: [],
         solved: [],
         finished: false
       }
       const elapsed = timedElapsed(session)
-      // Should be ~50 seconds (60 - 10 pause)
       expect(elapsed).toBeGreaterThanOrEqual(49)
       expect(elapsed).toBeLessThanOrEqual(51)
     })
@@ -24,15 +57,13 @@ describe('practiceSession', () => {
       const session: TimedSession = {
         startTime: now - 120000,
         duration: 300,
-        pausedAt: now - 60000, // paused 60s ago
+        pausedAt: now - 60000,
         totalPausedMs: 0,
         attempted: [],
         solved: [],
         finished: false
       }
-      // Elapsed should be based on pausedAt, not now
-      const elapsed = timedElapsed(session)
-      expect(elapsed).toBe(60) // 120s start to 60s pause point = 60s
+      expect(timedElapsed(session)).toBe(60)
     })
   })
 
@@ -40,7 +71,7 @@ describe('practiceSession', () => {
     it('returns positive remaining time', () => {
       const session: TimedSession = {
         startTime: Date.now() - 60000,
-        duration: 300, // 5 minutes
+        duration: 300,
         pausedAt: null,
         totalPausedMs: 0,
         attempted: [],
@@ -54,7 +85,7 @@ describe('practiceSession', () => {
 
     it('returns 0 when time is up', () => {
       const session: TimedSession = {
-        startTime: Date.now() - 400000, // way past
+        startTime: Date.now() - 400000,
         duration: 300,
         pausedAt: null,
         totalPausedMs: 0,
@@ -67,18 +98,134 @@ describe('practiceSession', () => {
 
     it('accounts for paused time in remaining', () => {
       const session: TimedSession = {
-        startTime: Date.now() - 300000, // 300s ago
+        startTime: Date.now() - 300000,
         duration: 300,
         pausedAt: null,
-        totalPausedMs: 60000, // 60s paused
+        totalPausedMs: 60000,
         attempted: [],
         solved: [],
         finished: false
       }
-      // 300s elapsed - 60s paused = 240s active, 300 - 240 = 60s remaining
       const remaining = timedRemaining(session)
       expect(remaining).toBeGreaterThanOrEqual(59)
       expect(remaining).toBeLessThanOrEqual(61)
+    })
+  })
+
+  describe('timedRecordAttempt', () => {
+    it('adds slug to attempted list', () => {
+      const session: TimedSession = {
+        startTime: Date.now(),
+        duration: 300,
+        pausedAt: null,
+        totalPausedMs: 0,
+        attempted: [],
+        solved: [],
+        finished: false
+      }
+      saveTimedSession(session)
+      timedRecordAttempt('two-sum')
+      const updated = loadTimedSession()!
+      expect(updated.attempted).toEqual(['two-sum'])
+    })
+
+    it('deduplicates repeated attempts on same problem', () => {
+      const session: TimedSession = {
+        startTime: Date.now(),
+        duration: 300,
+        pausedAt: null,
+        totalPausedMs: 0,
+        attempted: ['two-sum'],
+        solved: [],
+        finished: false
+      }
+      saveTimedSession(session)
+      timedRecordAttempt('two-sum')
+      timedRecordAttempt('two-sum')
+      const updated = loadTimedSession()!
+      expect(updated.attempted).toEqual(['two-sum'])
+    })
+
+    it('does not record attempts on finished sessions', () => {
+      const session: TimedSession = {
+        startTime: Date.now() - 400000,
+        duration: 300,
+        pausedAt: null,
+        totalPausedMs: 0,
+        attempted: [],
+        solved: [],
+        finished: true
+      }
+      saveTimedSession(session)
+      timedRecordAttempt('two-sum')
+      const updated = loadTimedSession()!
+      expect(updated.attempted).toEqual([])
+    })
+
+    it('does not record attempts on paused sessions', () => {
+      const session: TimedSession = {
+        startTime: Date.now(),
+        duration: 300,
+        pausedAt: Date.now(),
+        totalPausedMs: 0,
+        attempted: [],
+        solved: [],
+        finished: false
+      }
+      saveTimedSession(session)
+      timedRecordAttempt('two-sum')
+      const updated = loadTimedSession()!
+      expect(updated.attempted).toEqual([])
+    })
+  })
+
+  describe('timedRecordSolve', () => {
+    it('adds slug to solved list', () => {
+      const session: TimedSession = {
+        startTime: Date.now(),
+        duration: 300,
+        pausedAt: null,
+        totalPausedMs: 0,
+        attempted: ['two-sum'],
+        solved: [],
+        finished: false
+      }
+      saveTimedSession(session)
+      timedRecordSolve('two-sum')
+      const updated = loadTimedSession()!
+      expect(updated.solved).toEqual(['two-sum'])
+    })
+
+    it('deduplicates repeated solves', () => {
+      const session: TimedSession = {
+        startTime: Date.now(),
+        duration: 300,
+        pausedAt: null,
+        totalPausedMs: 0,
+        attempted: ['two-sum'],
+        solved: ['two-sum'],
+        finished: false
+      }
+      saveTimedSession(session)
+      timedRecordSolve('two-sum')
+      const updated = loadTimedSession()!
+      expect(updated.solved).toEqual(['two-sum'])
+    })
+
+    it('does not record solves on finished sessions', () => {
+      const session: TimedSession = {
+        startTime: Date.now(),
+        duration: 300,
+        pausedAt: null,
+        totalPausedMs: 0,
+        attempted: [],
+        solved: [],
+        finished: true
+      }
+      saveTimedSession(session)
+      timedRecordSolve('two-sum')
+      const updated = loadTimedSession()!
+      expect(updated.solved).toEqual([])
     })
   })
 })

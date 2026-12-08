@@ -8,7 +8,8 @@ import {
   getDueReviews,
   getUpcomingReviews,
   updateReviewSchedule,
-  ensureReviewScheduled
+  ensureReviewScheduled,
+  recordSubmissionAndSolve
 } from './dao'
 
 function createTestDb(): Database.Database {
@@ -164,5 +165,66 @@ describe('review_schedule DAO', () => {
     expect(getDueReviews()).toEqual([])
     expect(getUpcomingReviews()).toEqual([])
     expect(getAllReviewSchedules()).toEqual([])
+  })
+
+  it('accepted submission creates review schedule', () => {
+    recordSubmissionAndSolve({
+      slug: 'two-sum',
+      language: 'python',
+      code: 'def twoSum(): pass',
+      is_run: false,
+      verdict: 'accepted',
+      submit_nonce: 'nonce-1'
+    }, true)
+
+    const schedule = getReviewSchedule('two-sum')
+    expect(schedule).not.toBeNull()
+    expect(schedule!.slug).toBe('two-sum')
+    expect(schedule!.interval_days).toBe(1)
+    expect(schedule!.repetitions).toBe(0)
+  })
+
+  it('repeated accepted submissions do not reset review schedule', () => {
+    recordSubmissionAndSolve({
+      slug: 'two-sum',
+      language: 'python',
+      code: 'def twoSum(): pass',
+      is_run: false,
+      verdict: 'accepted',
+      submit_nonce: 'nonce-a'
+    }, true)
+
+    // Advance the schedule
+    updateReviewSchedule('two-sum', 3) // Good
+    const afterGood = getReviewSchedule('two-sum')!
+    expect(afterGood.repetitions).toBe(1)
+
+    // Submit again (new nonce)
+    recordSubmissionAndSolve({
+      slug: 'two-sum',
+      language: 'python',
+      code: 'def twoSum(): pass',
+      is_run: false,
+      verdict: 'accepted',
+      submit_nonce: 'nonce-b'
+    }, true)
+
+    // Schedule should not have been reset
+    const afterSecond = getReviewSchedule('two-sum')!
+    expect(afterSecond.repetitions).toBe(1)
+    expect(afterSecond.interval_days).toBe(afterGood.interval_days)
+  })
+
+  it('failed submission does not create review schedule', () => {
+    recordSubmissionAndSolve({
+      slug: 'three-sum',
+      language: 'python',
+      code: 'def threeSum(): pass',
+      is_run: false,
+      verdict: 'wrong_answer',
+      submit_nonce: 'nonce-fail'
+    }, false)
+
+    expect(getReviewSchedule('three-sum')).toBeNull()
   })
 })

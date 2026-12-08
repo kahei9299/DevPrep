@@ -23,7 +23,7 @@ public int solve(int[] nums, int target) {
 }
 
 // Lambda
-Comparator<int[]> cmp = (a, b) -> a[0] - b[0];
+Comparator<int[]> cmp = (a, b) -> Integer.compare(a[0], b[0]);
 ```
 
 ### Conditionals and Loops
@@ -244,9 +244,9 @@ for (int[] e : edges) {
 Arrays.sort(arr);                                    // primitives ascending
 Integer[] boxed = ...;
 Arrays.sort(boxed, (a, b) -> b - a);                // descending (boxed only)
-Arrays.sort(intervals, (a, b) -> a[0] - b[0]);      // 2D array by first element
+Arrays.sort(intervals, (a, b) -> Integer.compare(a[0], b[0]));  // 2D array by first element
 
-Collections.sort(list, (a, b) -> a - b);
+Collections.sort(list, Integer::compare);
 
 // Pitfall: a - b overflows for extreme values. Use Integer.compare(a, b) instead.
 Arrays.sort(arr, Comparator.comparingInt(a -> a[0]));
