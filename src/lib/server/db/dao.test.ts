@@ -4,7 +4,7 @@ import { initDb, _setDb, _resetDb, closeDb } from './index'
 import {
   upsertDraft, getDraft, getAllDrafts, deleteDraft,
   setSolved, isSolvedAny, getAllSolvedSlugs, getProgress, setAggregateSolved, getAllProgress,
-  recordSubmission, getSubmissions, getSubmission, getSubmissionCount,
+  recordSubmission, recordSubmissionAndSolve, getSubmissions, getSubmission, getSubmissionCount,
   getNote, upsertNote,
   addReflection, getReflections, updateReflection,
   getMigrationMeta, setMigrationMeta,
@@ -368,5 +368,68 @@ describe('draft conflict enforcement', () => {
     const writerB = upsertDraft('two-sum', 'python', 'from-B', 1) // fails (stale)
     expect(writerB.ok).toBe(false)
     expect(getDraft('two-sum', 'python')?.code).toBe('from-A')
+  })
+
+  it('conflict followed by user edit does not silently overwrite server', () => {
+    upsertDraft('two-sum', 'python', 'v1') // rev 1
+    upsertDraft('two-sum', 'python', 'server-v2') // rev 2 (another tab)
+    // User still holds rev 1 — their write is rejected
+    const conflict = upsertDraft('two-sum', 'python', 'user-edit', 1)
+    expect(conflict.ok).toBe(false)
+    // Even a second attempt with the same stale revision fails
+    const secondAttempt = upsertDraft('two-sum', 'python', 'user-edit-2', 1)
+    expect(secondAttempt.ok).toBe(false)
+    expect(getDraft('two-sum', 'python')?.code).toBe('server-v2')
+  })
+})
+
+describe('submission persistence atomicity', () => {
+  it('recordSubmissionAndSolve is atomic', () => {
+    const id = recordSubmissionAndSolve({
+      slug: 'two-sum', language: 'python', code: 'x', is_run: false,
+      verdict: 'accepted', submit_nonce: 'atomic-1',
+    }, true)
+    expect(id).toBeGreaterThan(0)
+    expect(isSolvedAny('two-sum')).toBe(true)
+    expect(getSubmissionCount('two-sum')).toBe(1)
+  })
+
+  it('nonce idempotency after successful persist', () => {
+    recordSubmissionAndSolve({
+      slug: 'two-sum', language: 'python', code: 'x', is_run: false,
+      verdict: 'accepted', submit_nonce: 'retry-nonce',
+    }, true)
+    // Retry with same nonce
+    const id2 = recordSubmissionAndSolve({
+      slug: 'two-sum', language: 'python', code: 'different', is_run: false,
+      verdict: 'wrong_answer', submit_nonce: 'retry-nonce',
+    }, false)
+    // Should return existing id, not create a new record
+    expect(getSubmissionCount('two-sum')).toBe(1)
+    expect(getSubmission(id2)?.verdict).toBe('accepted')
+  })
+})
+
+describe('migration then progress hydration', () => {
+  it('migrated progress is returned by getAllProgress', () => {
+    migrateFromLocalStorage({
+      checkboxes: { 'two-sum': true, '3sum': true, 'valid-anagram': false },
+    })
+    const progress = getAllProgress()
+    expect(progress['two-sum']).toBe(true)
+    expect(progress['3sum']).toBe(true)
+    expect(progress['valid-anagram']).toBeUndefined()
+  })
+
+  it('empty SQLite progress returns empty object', () => {
+    const progress = getAllProgress()
+    expect(Object.keys(progress)).toHaveLength(0)
+  })
+
+  it('unmark after migration persists through re-read', () => {
+    migrateFromLocalStorage({ checkboxes: { 'two-sum': true } })
+    expect(getAllProgress()['two-sum']).toBe(true)
+    setAggregateSolved('two-sum', false)
+    expect(getAllProgress()['two-sum']).toBeUndefined()
   })
 })

@@ -173,6 +173,19 @@ export function recordSubmission(params: {
   return Number(result.lastInsertRowid)
 }
 
+/** Record submission and optionally mark solved, atomically. Throws on failure. */
+export function recordSubmissionAndSolve(params: Parameters<typeof recordSubmission>[0], markSolved: boolean): number {
+  const db = getDb()
+  let id = 0
+  db.transaction(() => {
+    id = recordSubmission(params)
+    if (markSolved && params.slug && params.language) {
+      setSolved(params.slug, params.language, true)
+    }
+  })()
+  return id
+}
+
 export function getSubmissions(slug: string, limit = 50, offset = 0): SubmissionRecord[] {
   return getDb().prepare(
     'SELECT * FROM submissions WHERE slug = ? AND is_run = 0 ORDER BY created_at DESC LIMIT ? OFFSET ?'

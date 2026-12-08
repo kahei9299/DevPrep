@@ -16,7 +16,7 @@ import { TypeScriptRunner } from '$lib/runners/TypeScriptRunner';
 import { TIMEOUT_MESSAGE, annotateCrashSignal, type JobStatus } from '$lib/utils/util';
 import { PerfTimer } from '$lib/server/perfTimer';
 import { JobStore, genJobId } from '$lib/server/jobStore';
-import { recordSubmission, setSolved } from '$lib/server/db/dao';
+import { recordSubmissionAndSolve } from '$lib/server/db/dao';
 
 type SubmitResult = {
     accepted?: boolean;
@@ -105,13 +105,11 @@ function persistSubmission(job: SubmitJob): void {
         attempt.executionTimeMs += job.executionTimeMs ?? 0;
         attempt.memoryKB = Math.max(attempt.memoryKB, job.memoryKB ?? 0);
 
-        // Only persist at a true terminal state for the whole submission
         if (!isTerminal(job)) return;
 
-        attempt.persisted = true;
         const verdict = deriveVerdict(job);
         try {
-            recordSubmission({
+            recordSubmissionAndSolve({
                 slug: attempt.slug,
                 language: attempt.language,
                 code: attempt.code,
@@ -122,14 +120,11 @@ function persistSubmission(job: SubmitJob): void {
                 execution_ms: attempt.executionTimeMs || null,
                 memory_kb: attempt.memoryKB || null,
                 submit_nonce: nonce,
-            });
-            if (verdict === 'accepted') {
-                setSolved(attempt.slug, attempt.language, true);
-            }
+            }, verdict === 'accepted');
+            attempt.persisted = true;
         } catch (e) {
             console.error('[M3] Failed to persist submission:', e);
         }
-        // shortcut: attempts map grows unbounded, clean up after 10 min
         setTimeout(() => submitAttempts.delete(nonce), 10 * 60 * 1000);
         return;
     }
@@ -137,7 +132,7 @@ function persistSubmission(job: SubmitJob): void {
     // No nonce — legacy path, persist immediately
     try {
         const verdict = deriveVerdict(job);
-        recordSubmission({
+        recordSubmissionAndSolve({
             slug: job._problemId,
             language: job._language,
             code: job._code,
@@ -148,10 +143,7 @@ function persistSubmission(job: SubmitJob): void {
             execution_ms: job.executionTimeMs ?? null,
             memory_kb: job.memoryKB ?? null,
             submit_nonce: null,
-        });
-        if (verdict === 'accepted') {
-            setSolved(job._problemId, job._language, true);
-        }
+        }, verdict === 'accepted');
     } catch (e) {
         console.error('[M3] Failed to persist submission:', e);
     }

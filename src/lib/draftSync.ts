@@ -13,8 +13,8 @@ const DEBOUNCE_MS = 1500
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
 const inflight = new Map<string, AbortController>()
 const knownRevisions = new Map<string, number>()
+const conflictedKeys = new Set<string>()
 
-// Monotonic counter to guard against stale async loads
 let loadGeneration = 0
 
 function draftKey(slug: string, language: string): string {
@@ -24,6 +24,9 @@ function draftKey(slug: string, language: string): string {
 export function saveDraft(slug: string, language: string, code: string): void {
   if (!browser) return
   const key = draftKey(slug, language)
+
+  // While conflicted, don't send writes — user must explicitly resolve
+  if (conflictedKeys.has(key)) return
 
   const existing = timers.get(key)
   if (existing) clearTimeout(existing)
@@ -52,10 +55,9 @@ export function saveDraft(slug: string, language: string, code: string): void {
         if (data.revision) knownRevisions.set(key, data.revision)
         saveStatus.set('saved')
       } else if (res.status === 409) {
-        // Conflict — do NOT retry. Local code is preserved in localStorage.
-        // Next edit will re-attempt with the updated revision.
         const data = await res.json()
         if (data.revision) knownRevisions.set(key, data.revision)
+        conflictedKeys.add(key)
         saveStatus.set('conflict')
       } else {
         saveStatus.set('error')
@@ -72,14 +74,43 @@ export function saveDraft(slug: string, language: string, code: string): void {
   }, DEBOUNCE_MS))
 }
 
-/** Load a draft from server. Returns null if no draft exists or the load is stale. */
+/** User-triggered: overwrite server draft with local code. */
+export async function resolveConflict(slug: string, language: string, code: string): Promise<boolean> {
+  if (!browser) return false
+  const key = draftKey(slug, language)
+  saveStatus.set('saving')
+  try {
+    // Send without expectedRevision to force overwrite
+    const res = await fetch('/api/drafts', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug, language, code }),
+    })
+    if (res.ok) {
+      const data = await res.json()
+      if (data.revision) knownRevisions.set(key, data.revision)
+      conflictedKeys.delete(key)
+      saveStatus.set('saved')
+      return true
+    }
+    saveStatus.set('error')
+    return false
+  } catch {
+    saveStatus.set('error')
+    return false
+  }
+}
+
+export function isConflicted(slug: string, language: string): boolean {
+  return conflictedKeys.has(draftKey(slug, language))
+}
+
 export async function loadDraft(slug: string, language: string): Promise<string | null> {
   if (!browser) return null
   const gen = ++loadGeneration
   try {
     const res = await fetch(`/api/drafts?slug=${encodeURIComponent(slug)}&language=${encodeURIComponent(language)}`)
     if (!res.ok) return null
-    // Stale check: if another load started after us, discard
     if (gen !== loadGeneration) return null
     const data = await res.json()
     if (data.revision) knownRevisions.set(draftKey(slug, language), data.revision)
@@ -109,6 +140,8 @@ export async function loadAllDrafts(slug: string): Promise<Record<string, string
 export async function flushDraft(slug: string, language: string, code: string): Promise<boolean> {
   if (!browser) return false
   const key = draftKey(slug, language)
+  if (conflictedKeys.has(key)) return false
+
   const existing = timers.get(key)
   if (existing) {
     clearTimeout(existing)
@@ -127,8 +160,10 @@ export async function flushDraft(slug: string, language: string, code: string): 
       if (data.revision) knownRevisions.set(key, data.revision)
       return true
     }
-    if (res.status === 409 && data.revision) {
-      knownRevisions.set(key, data.revision)
+    if (res.status === 409) {
+      if (data.revision) knownRevisions.set(key, data.revision)
+      conflictedKeys.add(key)
+      saveStatus.set('conflict')
     }
     return false
   } catch {
@@ -136,7 +171,6 @@ export async function flushDraft(slug: string, language: string, code: string): 
   }
 }
 
-/** Bump generation so in-flight loads from a previous context are discarded. */
 export function invalidateLoads(): void {
   loadGeneration++
 }

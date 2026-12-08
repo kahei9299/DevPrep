@@ -8,6 +8,13 @@ import { browser } from '$app/environment'
 
 const MIGRATION_FLAG_PREFIX = 'devprep-migrated:'
 
+let migrationDone: Promise<boolean> | null = null
+
+/** Returns a promise that resolves to true when migration has completed (or was skipped). */
+export function whenMigrationDone(): Promise<boolean> {
+  return migrationDone ?? Promise.resolve(false)
+}
+
 /** Deterministic hash of sorted key:value pairs from solutions and checkboxes. */
 function computeFingerprint(solutions: Record<string, unknown>, checkboxes: Record<string, unknown>): string {
   const parts: string[] = []
@@ -29,6 +36,12 @@ function computeFingerprint(solutions: Record<string, unknown>, checkboxes: Reco
 
 export async function triggerMigrationIfNeeded(): Promise<void> {
   if (!browser) return
+  const p = _doMigration()
+  migrationDone = p.then(() => true, () => false)
+  await p
+}
+
+async function _doMigration(): Promise<void> {
 
   const solutions = safeParseObj(localStorage.getItem('solutions'))
   const checkboxes = safeParseObj(localStorage.getItem('user-checkboxes'))

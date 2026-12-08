@@ -7,6 +7,7 @@
     import Tooltip from "./Tooltip.svelte";
     import Visualization from "./Visualization.svelte";
     import SaveStatus from "./SaveStatus.svelte";
+    import { resolveConflict } from '$lib/draftSync';
     import GameModeTimer from "./GameModeTimer.svelte";
     import DockerSettingsModal from "./DockerSettingsModal.svelte";
     import userStore from "$lib/stores/userStore";
@@ -1957,7 +1958,7 @@
                         onExpired={() => dispatch('gameTimeExpired')}
                     />
                 {/if}
-                <SaveStatus />
+                <SaveStatus on:resolveConflict={() => resolveConflict(problem.id, language, code)} />
             </div>
             {#if isCheckingDocker}
                 <div class="docker-error-msg">

@@ -12,6 +12,7 @@
     import userStore from "$lib/stores/userStore";
     import bookmarkStore, { toggleBookmarkId } from '$lib/stores/bookmarkStore';
     import { getDifficultyClass } from "$lib/utils/util.js";
+    import { whenMigrationDone } from '$lib/migrationClient';
     import GameModePopup from "$lib/components/GameModePopup.svelte";
     import GameHistoryPopup from "$lib/components/GameHistoryPopup.svelte";
     import gameResultsStore, { type GameResult } from '$lib/stores/gameResultsStore';
@@ -328,12 +329,16 @@
         if (isDesktopMode) void refreshCliStatus();
         void initializeAppUpdatePreference();
 
-        // Hydrate solved progress from SQLite (authoritative after migration)
-        fetch('/api/progress').then(r => r.ok ? r.json() : null).then(data => {
-            if (data?.progress && Object.keys(data.progress).length > 0) {
-                // SQLite is authoritative — replace browser state entirely
-                userStore.set(data.progress);
-            }
+        // Wait for migration, then hydrate progress from SQLite
+        whenMigrationDone().then(migrated => {
+            return fetch('/api/progress').then(r => r.ok ? r.json() : null).then(data => {
+                if (data?.progress) {
+                    // SQLite is authoritative after successful migration — replace even if empty
+                    if (migrated || Object.keys(data.progress).length > 0) {
+                        userStore.set(data.progress);
+                    }
+                }
+            });
         }).catch(() => {});
 
         // Restore last selected course from localStorage if no course param in URL
