@@ -28,17 +28,40 @@ afterEach(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true })
 })
 
+// ── Editor Drafts ──────────────────────────────────────────────
+
 describe('editor_drafts', () => {
   it('upsert and get', () => {
     upsertDraft('two-sum', 'python', 'print("hi")')
-    expect(getDraft('two-sum', 'python')).toBe('print("hi")')
+    const row = getDraft('two-sum', 'python')
+    expect(row?.code).toBe('print("hi")')
+    expect(row?.revision).toBe(1)
     expect(getDraft('two-sum', 'java')).toBeNull()
   })
 
-  it('updates existing', () => {
+  it('updates existing and bumps revision', () => {
     upsertDraft('two-sum', 'python', 'v1')
     upsertDraft('two-sum', 'python', 'v2')
-    expect(getDraft('two-sum', 'python')).toBe('v2')
+    const row = getDraft('two-sum', 'python')
+    expect(row?.code).toBe('v2')
+    expect(row?.revision).toBe(2)
+  })
+
+  it('revision-based optimistic locking succeeds', () => {
+    upsertDraft('two-sum', 'python', 'v1')
+    const result = upsertDraft('two-sum', 'python', 'v2', 1)
+    expect(result.ok).toBe(true)
+    expect(result.revision).toBe(2)
+    expect(getDraft('two-sum', 'python')?.code).toBe('v2')
+  })
+
+  it('revision-based optimistic locking rejects stale write', () => {
+    upsertDraft('two-sum', 'python', 'v1')
+    upsertDraft('two-sum', 'python', 'v2') // revision now 2
+    const result = upsertDraft('two-sum', 'python', 'stale', 1) // expects rev 1
+    expect(result.ok).toBe(false)
+    expect(result.revision).toBe(2)
+    expect(getDraft('two-sum', 'python')?.code).toBe('v2')
   })
 
   it('getAllDrafts', () => {
@@ -54,7 +77,17 @@ describe('editor_drafts', () => {
     deleteDraft('two-sum', 'python')
     expect(getDraft('two-sum', 'python')).toBeNull()
   })
+
+  it('no-op when code unchanged', () => {
+    upsertDraft('two-sum', 'python', 'same')
+    const r1 = getDraft('two-sum', 'python')!.revision
+    upsertDraft('two-sum', 'python', 'same')
+    const r2 = getDraft('two-sum', 'python')!.revision
+    expect(r2).toBe(r1)
+  })
 })
+
+// ── User Progress ──────────────────────────────────────────────
 
 describe('user_progress', () => {
   it('setSolved and query', () => {
@@ -77,7 +110,17 @@ describe('user_progress', () => {
     expect(progress['two-sum']).toBe(true)
     expect(progress['3sum']).toBe(true)
   })
+
+  it('progress survives after clearing and re-reading', () => {
+    setSolved('two-sum', 'python', true)
+    setSolved('3sum', 'java', true)
+    // Simulate app restart by re-reading
+    const p = getAllProgress()
+    expect(Object.keys(p)).toHaveLength(2)
+  })
 })
+
+// ── Submissions ────────────────────────────────────────────────
 
 describe('submissions', () => {
   it('record and retrieve', () => {
@@ -91,22 +134,67 @@ describe('submissions', () => {
       passed_tests: 10,
       execution_ms: 42,
       memory_kb: 1024,
+      submit_nonce: 'nonce-1',
     })
     expect(id).toBeGreaterThan(0)
     const sub = getSubmission(id)
     expect(sub?.verdict).toBe('accepted')
     expect(sub?.total_tests).toBe(10)
+    expect(sub?.submit_nonce).toBe('nonce-1')
   })
 
-  it('list by slug', () => {
+  it('nonce idempotency — duplicate nonce returns existing id', () => {
+    const id1 = recordSubmission({
+      slug: 'two-sum', language: 'python', code: 'a', is_run: false,
+      verdict: 'accepted', submit_nonce: 'dup-nonce',
+    })
+    const id2 = recordSubmission({
+      slug: 'two-sum', language: 'python', code: 'different code', is_run: false,
+      verdict: 'wrong_answer', submit_nonce: 'dup-nonce',
+    })
+    expect(id2).toBe(id1)
+    expect(getSubmissionCount('two-sum')).toBe(1)
+  })
+
+  it('list by slug excludes runs', () => {
     recordSubmission({ slug: 'two-sum', language: 'python', code: 'a', is_run: false, verdict: 'accepted' })
-    recordSubmission({ slug: 'two-sum', language: 'java', code: 'b', is_run: false, verdict: 'wrong_answer' })
-    recordSubmission({ slug: '3sum', language: 'python', code: 'c', is_run: false, verdict: 'timeout' })
-    expect(getSubmissions('two-sum')).toHaveLength(2)
-    expect(getSubmissionCount('two-sum')).toBe(2)
-    expect(getSubmissionCount('3sum')).toBe(1)
+    recordSubmission({ slug: 'two-sum', language: 'python', code: 'b', is_run: true, verdict: 'accepted' })
+    expect(getSubmissions('two-sum')).toHaveLength(1)
+    expect(getSubmissionCount('two-sum')).toBe(1)
+  })
+
+  it('multi-batch submission recorded once via nonce', () => {
+    // First batch uses the nonce
+    recordSubmission({
+      slug: 'two-sum', language: 'python', code: 'full code', is_run: false,
+      verdict: 'accepted', total_tests: 20, passed_tests: 20,
+      submit_nonce: 'submit-123',
+    })
+    // Second batch call with same nonce is deduped
+    recordSubmission({
+      slug: 'two-sum', language: 'python', code: 'full code', is_run: false,
+      verdict: 'accepted', total_tests: 20, passed_tests: 20,
+      submit_nonce: 'submit-123',
+    })
+    expect(getSubmissionCount('two-sum')).toBe(1)
+  })
+
+  it('accepted and rejected verdicts stored accurately', () => {
+    recordSubmission({ slug: 'a', language: 'python', code: 'x', is_run: false, verdict: 'accepted', submit_nonce: 'n1' })
+    recordSubmission({ slug: 'b', language: 'python', code: 'x', is_run: false, verdict: 'wrong_answer', submit_nonce: 'n2' })
+    recordSubmission({ slug: 'c', language: 'cpp', code: 'x', is_run: false, verdict: 'compilation_error', submit_nonce: 'n3' })
+    recordSubmission({ slug: 'd', language: 'java', code: 'x', is_run: false, verdict: 'timeout', submit_nonce: 'n4' })
+    recordSubmission({ slug: 'e', language: 'go', code: 'x', is_run: false, verdict: 'runtime_error', submit_nonce: 'n5' })
+
+    expect(getSubmission(1)?.verdict).toBe('accepted')
+    expect(getSubmission(2)?.verdict).toBe('wrong_answer')
+    expect(getSubmission(3)?.verdict).toBe('compilation_error')
+    expect(getSubmission(4)?.verdict).toBe('timeout')
+    expect(getSubmission(5)?.verdict).toBe('runtime_error')
   })
 })
+
+// ── Notes ──────────────────────────────────────────────────────
 
 describe('notes', () => {
   it('upsert and get', () => {
@@ -117,6 +205,8 @@ describe('notes', () => {
     expect(getNote('two-sum')).toBe('Updated')
   })
 })
+
+// ── Reflections ────────────────────────────────────────────────
 
 describe('reflections', () => {
   it('add and list', () => {
@@ -136,8 +226,10 @@ describe('reflections', () => {
   })
 })
 
+// ── Migration ──────────────────────────────────────────────────
+
 describe('migration', () => {
-  it('migrates localStorage data', () => {
+  it('migrates localStorage data with per-import fingerprint', () => {
     const result = migrateFromLocalStorage({
       solutions: { 'two-sum': 'print(42)', '3sum': '' },
       checkboxes: { 'two-sum': true, '3sum': false },
@@ -145,24 +237,65 @@ describe('migration', () => {
       bookmarks: { 'two-sum': true },
     })
     expect(result.imported).toBeGreaterThan(0)
-    // Solutions become _legacy drafts
-    expect(getDraft('two-sum', '_legacy')).toBe('print(42)')
-    // Empty solutions are skipped
+    expect(result.importId).toBeTruthy()
+    expect(getDraft('two-sum', '_legacy')?.code).toBe('print(42)')
     expect(getDraft('3sum', '_legacy')).toBeNull()
-    // Checkboxes become progress
     expect(isSolvedAny('two-sum')).toBe(true)
-    // Migration meta is set
-    expect(getMigrationMeta('localStorage_migrated')).toBeTruthy()
+    expect(getMigrationMeta(`migration:${result.importId}`)).toBeTruthy()
   })
 
-  it('is idempotent', () => {
-    const r1 = migrateFromLocalStorage({ solutions: { 'two-sum': 'code' } })
-    const r2 = migrateFromLocalStorage({ solutions: { 'two-sum': 'newer code' } })
-    // Second migration skips because ON CONFLICT DO NOTHING
-    expect(r2.skipped).toBeGreaterThan(0)
-    expect(getDraft('two-sum', '_legacy')).toBe('code')
+  it('is idempotent — same fingerprint skips', () => {
+    const data = { solutions: { 'two-sum': 'code' } }
+    const r1 = migrateFromLocalStorage(data)
+    const r2 = migrateFromLocalStorage(data)
+    expect(r2.imported).toBe(0)
+    expect(r2.skipped).toBe(0)
+    expect(getDraft('two-sum', '_legacy')?.code).toBe('code')
+  })
+
+  it('two independent browser datasets both migrate', () => {
+    const browser1 = { solutions: { 'two-sum': 'browser1 code' }, checkboxes: { 'two-sum': true } }
+    const browser2 = { solutions: { '3sum': 'browser2 code' }, checkboxes: { '3sum': true } }
+
+    const r1 = migrateFromLocalStorage(browser1)
+    const r2 = migrateFromLocalStorage(browser2)
+
+    expect(r1.imported).toBeGreaterThan(0)
+    expect(r2.imported).toBeGreaterThan(0)
+    expect(r1.importId).not.toBe(r2.importId)
+    expect(getDraft('two-sum', '_legacy')?.code).toBe('browser1 code')
+    expect(getDraft('3sum', '_legacy')?.code).toBe('browser2 code')
+  })
+
+  it('conflicting drafts — first import wins', () => {
+    const browser1 = { solutions: { 'two-sum': 'first' } }
+    const browser2 = { solutions: { 'two-sum': 'second' } }
+
+    migrateFromLocalStorage(browser1, 'b1')
+    migrateFromLocalStorage(browser2, 'b2')
+
+    // ON CONFLICT DO NOTHING: first import wins
+    expect(getDraft('two-sum', '_legacy')?.code).toBe('first')
+  })
+
+  it('explicit importId for retry', () => {
+    const data = { solutions: { 'two-sum': 'code' } }
+    const r1 = migrateFromLocalStorage(data, 'retry-id')
+    expect(r1.importId).toBe('retry-id')
+    const r2 = migrateFromLocalStorage(data, 'retry-id')
+    expect(r2.imported).toBe(0)
+  })
+
+  it('legacy drafts are visible via getAllDrafts', () => {
+    migrateFromLocalStorage({ solutions: { 'two-sum': 'legacy code' } })
+    const drafts = getAllDrafts('two-sum')
+    const legacy = drafts.find(d => d.language === '_legacy')
+    expect(legacy).toBeTruthy()
+    expect(legacy?.code).toBe('legacy code')
   })
 })
+
+// ── Migration Meta ─────────────────────────────────────────────
 
 describe('migration_meta', () => {
   it('get and set', () => {

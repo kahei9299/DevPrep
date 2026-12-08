@@ -670,10 +670,11 @@
         if (debugJobId || debugState) stopDebugging();
         isLoading = true;
         const submitTime = Date.now();
+        const submitNonce = `${problem.id}:${language}:${submitTime}:${Math.random().toString(36).slice(2, 10)}`;
         if (gameMode) gameSubmitCount++;
         runningMessage = "";
         status = "running";
-        submissionFailure = null; // reset previous submission view
+        submissionFailure = null;
         resetPollDelay();
         let tcNo = 0;
         let totalTc = 0;
@@ -701,6 +702,7 @@
                         language,
                         code,
                         startTcNo: tcNo,
+                        submitNonce: tcNo === 0 ? submitNonce : undefined,
                     }),
                 });
                 const startBody = await startRes.json();
@@ -859,31 +861,6 @@
                 break;
             }
         }
-
-        // Record submission to persistent history
-        const verdictMap: Record<string, string> = {
-            accepted: 'accepted',
-            failed: 'wrong_answer',
-            tle: 'timeout',
-        };
-        const recordVerdict = verdictMap[status] ||
-            (submissionFailure?.error && /[Cc]ompil/.test(submissionFailure.error) ? 'compilation_error' : 'runtime_error');
-        try {
-            await fetch('/api/submissions', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    slug: problem.id,
-                    language,
-                    code,
-                    verdict: recordVerdict,
-                    total_tests: totalTc || null,
-                    passed_tests: tcNo || null,
-                    execution_ms: executionTimeMs || null,
-                    memory_kb: memoryKB || null,
-                }),
-            });
-        } catch {}
 
         isLoading = false;
     }

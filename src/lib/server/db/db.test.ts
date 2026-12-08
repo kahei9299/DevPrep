@@ -24,7 +24,7 @@ describe('database initialization', () => {
     const db = initDb(dbPath)
     expect(fs.existsSync(dbPath)).toBe(true)
     const version = db.pragma('user_version', { simple: true })
-    expect(version).toBe(1)
+    expect(version).toBe(2)
     const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all() as { name: string }[]
     const names = tables.map(t => t.name)
     expect(names).toContain('user_progress')
@@ -99,7 +99,7 @@ describe('database initialization', () => {
     const db1 = initDb(dbPath)
     db1.close()
     const db2 = initDb(dbPath)
-    expect(db2.pragma('user_version', { simple: true })).toBe(1)
+    expect(db2.pragma('user_version', { simple: true })).toBe(2)
     db2.close()
   })
 })

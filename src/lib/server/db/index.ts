@@ -15,7 +15,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { SCHEMA_V1, REQUIRED_TABLES } from './schema'
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 let _db: Database.Database | null = null
 
@@ -75,7 +75,25 @@ function applyMigrations(db: Database.Database): void {
     }
   }
 
-  // Future migrations: if (currentVersion < 2) { ... migrate v1→v2 ... }
+  if (currentVersion < 2) {
+    db.exec('BEGIN')
+    try {
+      const subCols = db.prepare("PRAGMA table_info(submissions)").all() as Array<{ name: string }>
+      if (!subCols.some(c => c.name === 'submit_nonce')) {
+        db.exec('ALTER TABLE submissions ADD COLUMN submit_nonce TEXT')
+      }
+      db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_submissions_nonce ON submissions(submit_nonce) WHERE submit_nonce IS NOT NULL')
+      const draftCols = db.prepare("PRAGMA table_info(editor_drafts)").all() as Array<{ name: string }>
+      if (!draftCols.some(c => c.name === 'revision')) {
+        db.exec('ALTER TABLE editor_drafts ADD COLUMN revision INTEGER NOT NULL DEFAULT 1')
+      }
+      db.pragma('user_version = 2')
+      db.exec('COMMIT')
+    } catch (e) {
+      db.exec('ROLLBACK')
+      throw e
+    }
+  }
 }
 
 export function closeDb(): void {

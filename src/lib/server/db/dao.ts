@@ -4,31 +4,61 @@
  */
 
 import { getDb } from './index'
+import crypto from 'node:crypto'
 
 // ── Editor Drafts ──────────────────────────────────────────────
 
-export function upsertDraft(slug: string, language: string, code: string): void {
-  getDb().prepare(`
-    INSERT INTO editor_drafts (slug, language, code, updated_at)
-    VALUES (?, ?, ?, datetime('now'))
+export interface DraftRow {
+  slug: string
+  language: string
+  code: string
+  updated_at: string
+  revision: number
+}
+
+/** Upsert a draft. If expectedRevision is provided, only update if it matches (optimistic locking). */
+export function upsertDraft(slug: string, language: string, code: string, expectedRevision?: number): { ok: boolean; revision: number } {
+  const db = getDb()
+  if (expectedRevision != null) {
+    const result = db.prepare(`
+      UPDATE editor_drafts SET
+        code = ?,
+        updated_at = datetime('now'),
+        revision = revision + 1
+      WHERE slug = ? AND language = ? AND revision = ?
+    `).run(code, slug, language, expectedRevision)
+    if (result.changes > 0) {
+      const row = db.prepare('SELECT revision FROM editor_drafts WHERE slug = ? AND language = ?').get(slug, language) as { revision: number }
+      return { ok: true, revision: row.revision }
+    }
+    // Conflict — return current revision
+    const current = db.prepare('SELECT revision FROM editor_drafts WHERE slug = ? AND language = ?').get(slug, language) as { revision: number } | undefined
+    if (current) return { ok: false, revision: current.revision }
+    // Row doesn't exist — fall through to insert
+  }
+  db.prepare(`
+    INSERT INTO editor_drafts (slug, language, code, updated_at, revision)
+    VALUES (?, ?, ?, datetime('now'), 1)
     ON CONFLICT(slug, language) DO UPDATE SET
       code = excluded.code,
-      updated_at = excluded.updated_at
+      updated_at = excluded.updated_at,
+      revision = editor_drafts.revision + 1
     WHERE excluded.code != editor_drafts.code
   `).run(slug, language, code)
+  const row = db.prepare('SELECT revision FROM editor_drafts WHERE slug = ? AND language = ?').get(slug, language) as { revision: number } | undefined
+  return { ok: true, revision: row?.revision ?? 1 }
 }
 
-export function getDraft(slug: string, language: string): string | null {
-  const row = getDb().prepare(
-    'SELECT code FROM editor_drafts WHERE slug = ? AND language = ?'
-  ).get(slug, language) as { code: string } | undefined
-  return row?.code ?? null
+export function getDraft(slug: string, language: string): DraftRow | null {
+  return (getDb().prepare(
+    'SELECT slug, language, code, updated_at, revision FROM editor_drafts WHERE slug = ? AND language = ?'
+  ).get(slug, language) as DraftRow) ?? null
 }
 
-export function getAllDrafts(slug: string): Array<{ language: string; code: string; updated_at: string }> {
+export function getAllDrafts(slug: string): DraftRow[] {
   return getDb().prepare(
-    'SELECT language, code, updated_at FROM editor_drafts WHERE slug = ? ORDER BY language'
-  ).all(slug) as Array<{ language: string; code: string; updated_at: string }>
+    'SELECT slug, language, code, updated_at, revision FROM editor_drafts WHERE slug = ? ORDER BY language'
+  ).all(slug) as DraftRow[]
 }
 
 export function deleteDraft(slug: string, language: string): void {
@@ -68,14 +98,11 @@ export function setSolved(slug: string, language: string, solved: boolean): void
   `).run(slug, language, solved ? 1 : 0)
 }
 
-/** Aggregate: set solved across all languages (for checkbox compat). */
 export function setAggregateSolved(slug: string, solved: boolean): void {
   if (solved) {
-    // Mark as solved with a special '_aggregate' language for legacy compat
     setSolved(slug, '_aggregate', true)
   } else {
-    // Remove all solved records for this slug
-    getDb().prepare('UPDATE user_progress SET solved = 0, solved_at = NULL, updated_at = datetime(\'now\') WHERE slug = ?').run(slug)
+    getDb().prepare("UPDATE user_progress SET solved = 0, solved_at = NULL, updated_at = datetime('now') WHERE slug = ?").run(slug)
   }
 }
 
@@ -101,9 +128,11 @@ export interface SubmissionRecord {
   passed_tests: number | null
   execution_ms: number | null
   memory_kb: number | null
+  submit_nonce: string | null
   created_at: string
 }
 
+/** Record a submission with nonce-based idempotency. Returns existing id if nonce already recorded. */
 export function recordSubmission(params: {
   slug: string
   language: string
@@ -114,10 +143,21 @@ export function recordSubmission(params: {
   passed_tests?: number | null
   execution_ms?: number | null
   memory_kb?: number | null
+  submit_nonce?: string | null
 }): number {
-  const result = getDb().prepare(`
-    INSERT INTO submissions (slug, language, code, is_run, verdict, total_tests, passed_tests, execution_ms, memory_kb)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  const db = getDb()
+
+  // Idempotency: if nonce exists, return the existing record id
+  if (params.submit_nonce) {
+    const existing = db.prepare(
+      'SELECT id FROM submissions WHERE submit_nonce = ?'
+    ).get(params.submit_nonce) as { id: number } | undefined
+    if (existing) return existing.id
+  }
+
+  const result = db.prepare(`
+    INSERT INTO submissions (slug, language, code, is_run, verdict, total_tests, passed_tests, execution_ms, memory_kb, submit_nonce)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     params.slug,
     params.language,
@@ -127,14 +167,15 @@ export function recordSubmission(params: {
     params.total_tests ?? null,
     params.passed_tests ?? null,
     params.execution_ms ?? null,
-    params.memory_kb ?? null
+    params.memory_kb ?? null,
+    params.submit_nonce ?? null
   )
   return Number(result.lastInsertRowid)
 }
 
 export function getSubmissions(slug: string, limit = 50, offset = 0): SubmissionRecord[] {
   return getDb().prepare(
-    'SELECT * FROM submissions WHERE slug = ? ORDER BY created_at DESC LIMIT ? OFFSET ?'
+    'SELECT * FROM submissions WHERE slug = ? AND is_run = 0 ORDER BY created_at DESC LIMIT ? OFFSET ?'
   ).all(slug, limit, offset) as SubmissionRecord[]
 }
 
@@ -143,7 +184,7 @@ export function getSubmission(id: number): SubmissionRecord | null {
 }
 
 export function getSubmissionCount(slug: string): number {
-  const row = getDb().prepare('SELECT COUNT(*) as count FROM submissions WHERE slug = ?').get(slug) as { count: number }
+  const row = getDb().prepare('SELECT COUNT(*) as count FROM submissions WHERE slug = ? AND is_run = 0').get(slug) as { count: number }
   return row.count
 }
 
@@ -262,18 +303,32 @@ export interface MigrationData {
   testcases?: Record<string, unknown[]>
 }
 
-export function migrateFromLocalStorage(data: MigrationData): { imported: number; skipped: number } {
+/** Compute a fingerprint from the data keys so each browser dataset gets its own migration record. */
+function migrationFingerprint(data: MigrationData): string {
+  const keys = [
+    ...Object.keys(data.solutions ?? {}),
+    ...Object.keys(data.checkboxes ?? {}),
+  ].sort()
+  return crypto.createHash('sha256').update(keys.join('\0')).digest('hex').slice(0, 16)
+}
+
+export function migrateFromLocalStorage(data: MigrationData, importId?: string): { imported: number; skipped: number; importId: string } {
   const db = getDb()
+  const id = importId || migrationFingerprint(data)
   let imported = 0
   let skipped = 0
 
+  const metaKey = `migration:${id}`
+  const existing = getMigrationMeta(metaKey)
+  if (existing) {
+    return { imported: 0, skipped: 0, importId: id }
+  }
+
   const tx = db.transaction(() => {
-    // Solutions → editor_drafts
-    // Legacy solutions have no language info — store as '_legacy'
     if (data.solutions && typeof data.solutions === 'object') {
       const stmt = db.prepare(`
-        INSERT INTO editor_drafts (slug, language, code, updated_at)
-        VALUES (?, '_legacy', ?, datetime('now'))
+        INSERT INTO editor_drafts (slug, language, code, updated_at, revision)
+        VALUES (?, '_legacy', ?, datetime('now'), 1)
         ON CONFLICT(slug, language) DO NOTHING
       `)
       for (const [slug, code] of Object.entries(data.solutions)) {
@@ -284,22 +339,20 @@ export function migrateFromLocalStorage(data: MigrationData): { imported: number
       }
     }
 
-    // Checkboxes → user_progress
     if (data.checkboxes && typeof data.checkboxes === 'object') {
       const stmt = db.prepare(`
         INSERT INTO user_progress (slug, language, solved, solved_at, updated_at)
-        VALUES (?, '_aggregate', ?, ${`CASE WHEN ? THEN datetime('now') ELSE NULL END`}, datetime('now'))
+        VALUES (?, '_aggregate', ?, CASE WHEN ? THEN datetime('now') ELSE NULL END, datetime('now'))
         ON CONFLICT(slug, language) DO NOTHING
       `)
       for (const [slug, val] of Object.entries(data.checkboxes)) {
         if (typeof slug !== 'string' || slug.length > 200) { skipped++; continue }
-        const solved = val === true || val === 'true' as unknown
+        const solved = val === true || val === ('true' as unknown)
         const result = stmt.run(slug, solved ? 1 : 0, solved ? 1 : 0)
         if (result.changes > 0) imported++; else skipped++
       }
     }
 
-    // Settings → settings table
     if (data.settings && typeof data.settings === 'object') {
       const stmt = db.prepare(`
         INSERT INTO settings (key, value)
@@ -313,7 +366,6 @@ export function migrateFromLocalStorage(data: MigrationData): { imported: number
       }
     }
 
-    // Bookmarks → settings as a single key
     if (data.bookmarks && typeof data.bookmarks === 'object') {
       const stmt = db.prepare(`
         INSERT INTO settings (key, value)
@@ -324,10 +376,10 @@ export function migrateFromLocalStorage(data: MigrationData): { imported: number
       if (result.changes > 0) imported++; else skipped++
     }
 
-    setMigrationMeta('localStorage_migrated', new Date().toISOString())
-    setMigrationMeta('localStorage_version', '1')
+    // Only mark complete after all writes succeeded
+    setMigrationMeta(metaKey, new Date().toISOString())
   })
 
   tx()
-  return { imported, skipped }
+  return { imported, skipped, importId: id }
 }
