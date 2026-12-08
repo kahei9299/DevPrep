@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS editor_drafts (
   language   TEXT NOT NULL,
   code       TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  revision   INTEGER NOT NULL DEFAULT 1,
   PRIMARY KEY (slug, language)
 );
 
@@ -35,10 +36,12 @@ CREATE TABLE IF NOT EXISTS submissions (
   passed_tests INTEGER,
   execution_ms REAL,
   memory_kb   REAL,
+  submit_nonce TEXT,
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_submissions_slug ON submissions(slug);
 CREATE INDEX IF NOT EXISTS idx_submissions_slug_lang ON submissions(slug, language);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_submissions_nonce ON submissions(submit_nonce) WHERE submit_nonce IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS notes (
   slug       TEXT NOT NULL PRIMARY KEY,

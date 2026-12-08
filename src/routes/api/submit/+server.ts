@@ -16,6 +16,7 @@ import { TypeScriptRunner } from '$lib/runners/TypeScriptRunner';
 import { TIMEOUT_MESSAGE, annotateCrashSignal, type JobStatus } from '$lib/utils/util';
 import { PerfTimer } from '$lib/server/perfTimer';
 import { JobStore, genJobId } from '$lib/server/jobStore';
+import { recordSubmissionAndSolve } from '$lib/server/db/dao';
 
 type SubmitResult = {
     accepted?: boolean;
@@ -37,12 +38,115 @@ type SubmitJob = {
     errorTestIndex?: number;
     executionTimeMs?: number;
     memoryKB?: number;
+    // M3: carry through for server-side recording
+    _problemId?: string;
+    _language?: string;
+    _code?: string;
+    _submitNonce?: string;
 };
 
 const jobs = new JobStore<SubmitJob>();
 
 function isJavaLanguage(language: string): boolean {
     return language === 'java';
+}
+
+// Tracks cumulative state for a multi-batch submission attempt
+type SubmitAttempt = {
+    slug: string;
+    language: string;
+    code: string;
+    totalTc: number;
+    passedTc: number;
+    executionTimeMs: number;
+    memoryKB: number;
+    persisted: boolean;
+};
+
+const submitAttempts = new Map<string, SubmitAttempt>();
+
+function getOrCreateAttempt(nonce: string, slug: string, language: string, code: string): SubmitAttempt {
+    let attempt = submitAttempts.get(nonce);
+    if (!attempt) {
+        attempt = { slug, language, code, totalTc: 0, passedTc: 0, executionTimeMs: 0, memoryKB: 0, persisted: false };
+        submitAttempts.set(nonce, attempt);
+    }
+    return attempt;
+}
+
+function deriveVerdict(job: SubmitJob): string {
+    if (job.timeout) return 'timeout';
+    if (job.status === 'error') {
+        if (job.error && /[Cc]ompil/.test(job.error)) return 'compilation_error';
+        return 'runtime_error';
+    }
+    if (job.result?.accepted || job.result?.allAccepted) return 'accepted';
+    return 'wrong_answer';
+}
+
+function isTerminal(job: SubmitJob): boolean {
+    if (job.timeout || job.status === 'error') return true;
+    if (job.result?.allAccepted) return true;
+    if (job.result && !job.result.accepted) return true;
+    return false;
+}
+
+function persistSubmission(job: SubmitJob): void {
+    if (!job._problemId || !job._language || !job._code) return;
+
+    const nonce = job._submitNonce;
+    if (nonce) {
+        const attempt = getOrCreateAttempt(nonce, job._problemId, job._language, job._code);
+        if (attempt.persisted) return;
+
+        // Accumulate batch metrics
+        if (job.result?.totalTc) attempt.totalTc = job.result.totalTc;
+        attempt.passedTc = job.result?.passedTc ?? attempt.passedTc;
+        attempt.executionTimeMs += job.executionTimeMs ?? 0;
+        attempt.memoryKB = Math.max(attempt.memoryKB, job.memoryKB ?? 0);
+
+        if (!isTerminal(job)) return;
+
+        const verdict = deriveVerdict(job);
+        try {
+            recordSubmissionAndSolve({
+                slug: attempt.slug,
+                language: attempt.language,
+                code: attempt.code,
+                is_run: false,
+                verdict,
+                total_tests: attempt.totalTc || null,
+                passed_tests: attempt.passedTc || null,
+                execution_ms: attempt.executionTimeMs || null,
+                memory_kb: attempt.memoryKB || null,
+                submit_nonce: nonce,
+            }, verdict === 'accepted');
+            attempt.persisted = true;
+        } catch (e) {
+            console.error('[M3] Failed to persist submission:', e);
+        }
+        setTimeout(() => submitAttempts.delete(nonce), 10 * 60 * 1000);
+        return;
+    }
+
+    // No nonce — legacy path, persist immediately
+    try {
+        const verdict = deriveVerdict(job);
+        recordSubmissionAndSolve({
+            slug: job._problemId,
+            language: job._language,
+            code: job._code,
+            is_run: false,
+            verdict,
+            total_tests: job.result?.totalTc ?? null,
+            passed_tests: job.result?.passedTc ?? null,
+            execution_ms: job.executionTimeMs ?? null,
+            memory_kb: job.memoryKB ?? null,
+            submit_nonce: null,
+        }, verdict === 'accepted');
+    } catch (e) {
+        console.error('[M3] Failed to persist submission:', e);
+    }
 }
 
 async function executeSubmit(problemId: string, language: string, code: string, startTcNo: number, job: SubmitJob) {
@@ -70,6 +174,7 @@ async function executeSubmit(problemId: string, language: string, code: string, 
                 job.result = { allAccepted: true, totalTc, passedTc: totalTc, results: [] };
                 job.status = 'completed';
                 jobs.markCompleted(job);
+                persistSubmission(job);
                 return;
             }
             let tcNo = startTcNo;
@@ -82,14 +187,6 @@ async function executeSubmit(problemId: string, language: string, code: string, 
             testCases = newTestCases;
             passedTc = newTestCases.length;
             batchTestCases = newTestCases;
-            // @javascript: expressions generate large test inputs at runtime
-            // (e.g. Array.from({length:50000}, ...), 'x'.repeat(10000)).
-            // Trust boundary: vm.runInNewContext is NOT a secure sandbox —
-            // constructor-chain escapes can access the full Node process.
-            // This is acceptable for single-user local deployment where the
-            // user already has host access. If DevPrep is ever network-
-            // accessible, these expressions must be pre-computed at build
-            // time instead of evaluated at runtime.
             const JAVASCRIPT_PREFIX = '@javascript:';
             for (let i = 0; i < testCases.length; i++) {
                 const tc = testCases[i];
@@ -122,6 +219,7 @@ async function executeSubmit(problemId: string, language: string, code: string, 
                 job.result = { allAccepted: true, totalTc, passedTc: 0, results: [] };
                 job.status = 'completed';
                 jobs.markCompleted(job);
+                persistSubmission(job);
                 return;
             }
         }
@@ -210,9 +308,6 @@ async function executeSubmit(problemId: string, language: string, code: string, 
                     if (idx === -1) {
                         return { output: (chunk || '').trim(), logs: '' };
                     }
-                    // NOTE: multiline-safe (see api/run): the value may span lines.
-                    // Only the trailing empty artifact is dropped; all other
-                    // whitespace is significant (e.g. whitespace-only strings).
                     const rawParts = [lines[idx].slice(':::RESULT:::'.length), ...lines.slice(idx + 1)];
                     if (rawParts.length > 0 && rawParts[rawParts.length - 1] === '') rawParts.pop();
                     const output = rawParts.join('\n');
@@ -270,6 +365,7 @@ async function executeSubmit(problemId: string, language: string, code: string, 
         job.result = { accepted, totalTc, passedTc: (job.result?.passedTc ? job.result?.passedTc : 0) + testCases.length, results: finalResponse };
         job.status = 'completed';
         jobs.markCompleted(job);
+        persistSubmission(job);
         perf.end();
     } catch (error: any) {
         if (error && error.toString() && error.toString().indexOf(TIMEOUT_MESSAGE) !== -1) {
@@ -277,12 +373,9 @@ async function executeSubmit(problemId: string, language: string, code: string, 
             job.timeoutTestCase = timeoutTestcase;
             job.status = 'completed';
             jobs.markCompleted(job);
+            persistSubmission(job);
             perf.end('timeout');
         } else {
-            // A crash (e.g. SIGSEGV) kills the whole batch container, but the
-            // tests before the crash already printed their `---`-delimited
-            // chunks (runners flush per test). Count them to blame the test
-            // that actually crashed instead of the batch start.
             const partial = ProgramRunner.crashStdout(error);
             let crashIndex = 0;
             if (partial !== null && batchTestCases.length > 0) {
@@ -296,15 +389,24 @@ async function executeSubmit(problemId: string, language: string, code: string, 
             job.errorTestIndex = startTcNo + crashIndex;
             job.status = 'error';
             jobs.markCompleted(job);
+            persistSubmission(job);
             perf.end('error');
         }
     }
 }
 
 export const POST: RequestHandler = async ({ request }) => {
-    const { problemId, language, code, startTcNo } = await request.json();
+    const { problemId, language, code, startTcNo, submitNonce } = await request.json();
     const id = genJobId();
-    const job: SubmitJob = { id, status: 'pending', createdAt: Date.now() };
+    const job: SubmitJob = {
+        id,
+        status: 'pending',
+        createdAt: Date.now(),
+        _problemId: problemId,
+        _language: language,
+        _code: code,
+        _submitNonce: submitNonce || undefined,
+    };
     jobs.set(id, job);
     executeSubmit(problemId, language, code, Number(startTcNo) || 0, job);
     return json({ jobId: id });

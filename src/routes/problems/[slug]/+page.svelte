@@ -23,6 +23,7 @@
     import userStore from '$lib/stores/userStore';
     import bookmarkStore, { toggleBookmarkId } from '$lib/stores/bookmarkStore';
     import { getDifficultyClass, type ProgrammingLanguage } from '$lib/utils/util.js';
+    import { saveDraft, loadDraft, invalidateLoads } from '$lib/draftSync';
     import { doc, setDoc } from 'firebase/firestore/lite';
     import { browser } from '$app/environment';
     import { renderMarkdown } from '$lib/utils/markdown';
@@ -173,6 +174,9 @@
     async function loadOrInitFile(lang: ProgrammingLanguage) {
         if (activeTabId < 0 || activeTabId >= tabs.length) return;
         if (tabs[activeTabId].type === 'whiteboard') return;
+        const capturedTabId = activeTabId;
+        const capturedLang = lang;
+        const capturedProblem = problemId;
         const currentId = tabs[activeTabId].fileId;
         const files = getFiles();
         const entry = files.find((x) => x.fileId === currentId && x.language === lang);
@@ -181,7 +185,13 @@
             code = entry.content;
             currentViewState = entry.viewState ?? null;
         } else {
-            const starter = $codeStore[codeKey()] ?? data.problem.starterCode?.[lang] ?? '';
+            const serverDraft = await loadDraft(problemId, lang);
+            // Guard: if context changed during async load, discard the result
+            if (activeTabId !== capturedTabId || language !== capturedLang || problemId !== capturedProblem) {
+                suppressSave = false;
+                return;
+            }
+            const starter = serverDraft ?? $codeStore[codeKey()] ?? data.problem.starterCode?.[lang] ?? '';
             code = starter;
             currentViewState = null;
             ensureEntry(currentId, lang, starter);
@@ -199,7 +209,88 @@
     let isResizing = false;
     let workspaceElement: HTMLElement;
     let openedHints = new Set<number>([]);
-    let viewMode: 'statement' | 'solution' = 'statement';
+    let viewMode: 'statement' | 'solution' | 'notes' | 'history' | 'reflections' = 'statement';
+    let noteContent = '';
+    let noteSaving = false;
+    let noteSaveError = false;
+    let noteLoaded = false;
+    let submissionHistory: any[] = [];
+    let historyLoaded = false;
+    let reflectionsList: any[] = [];
+    let reflectionsLoaded = false;
+    let newReflection = { approach: '', mistakes: '', takeaways: '', time_complexity: '', space_complexity: '', confidence: 3 };
+
+    async function loadNotes() {
+        if (noteLoaded) return;
+        try {
+            const res = await fetch(`/api/notes?slug=${encodeURIComponent(problemId)}`);
+            if (res.ok) {
+                const data = await res.json();
+                noteContent = data.content || '';
+                noteLoaded = true;
+            }
+        } catch {}
+    }
+
+    let noteSaveTimer: any;
+    function handleNoteInput() {
+        if (noteSaveTimer) clearTimeout(noteSaveTimer);
+        noteSaving = true;
+        noteSaveError = false;
+        noteSaveTimer = setTimeout(async () => {
+            try {
+                const res = await fetch('/api/notes', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ slug: problemId, content: noteContent }),
+                });
+                noteSaving = false;
+                noteSaveError = !res.ok;
+            } catch {
+                noteSaving = false;
+                noteSaveError = true;
+            }
+        }, 1000);
+    }
+
+    async function loadHistory() {
+        if (historyLoaded) return;
+        try {
+            const res = await fetch(`/api/submissions?slug=${encodeURIComponent(problemId)}&limit=50`);
+            if (res.ok) {
+                const data = await res.json();
+                submissionHistory = data.submissions || [];
+                historyLoaded = true;
+            }
+        } catch {}
+    }
+
+    async function loadReflections() {
+        if (reflectionsLoaded) return;
+        try {
+            const res = await fetch(`/api/reflections?slug=${encodeURIComponent(problemId)}`);
+            if (res.ok) {
+                const data = await res.json();
+                reflectionsList = data.reflections || [];
+                reflectionsLoaded = true;
+            }
+        } catch {}
+    }
+
+    async function saveReflection() {
+        try {
+            const res = await fetch('/api/reflections', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ slug: problemId, ...newReflection }),
+            });
+            if (res.ok) {
+                const data = await res.json();
+                reflectionsList = [{ id: data.id, slug: problemId, ...newReflection, created_at: new Date().toISOString() }, ...reflectionsList];
+                newReflection = { approach: '', mistakes: '', takeaways: '', time_complexity: '', space_complexity: '', confidence: 3 };
+            }
+        } catch {}
+    }
 
     let showSettings = false;
     let settingsContainer: HTMLElement | null = null;
@@ -454,7 +545,7 @@
             fileStore.update((s) => {
                 let files = JSON.parse(s[fkey] || '[]') as FileEntry[];
                 if (activeTabId < 0 || activeTabId >= tabs.length) return s;
-                const existingFile = files.find(x => 
+                const existingFile = files.find(x =>
                     x.fileId === tabs[activeTabId].fileId &&
                     x.language === language
                 );
@@ -473,12 +564,14 @@
                 }
                 return {...s, [fkey]: JSON.stringify(files)};
             });
+            saveDraft(problemId, language, code);
         }
         skipNextSave = false;
     }
 
     $: if (language) {
         debugBreakpoints = [];
+        invalidateLoads();
         loadOrInitFile(language);
     }
 
@@ -1053,15 +1146,106 @@
                     </svg>
                 </button>
             </Tooltip>
+
+            <div class="left-pane-tabs" role="tablist">
+                <button class:active={viewMode === 'statement' || viewMode === 'solution'} on:click={() => (viewMode = 'statement')} role="tab">Description</button>
+                <button class:active={viewMode === 'notes'} on:click={() => { viewMode = 'notes'; loadNotes(); }} role="tab">Notes</button>
+                <button class:active={viewMode === 'history'} on:click={() => { viewMode = 'history'; loadHistory(); }} role="tab">History</button>
+                <button class:active={viewMode === 'reflections'} on:click={() => { viewMode = 'reflections'; loadReflections(); }} role="tab">Reflections</button>
+            </div>
+
             {#if viewMode === 'solution'}
-                <!-- Solution content from problems/[slug]/solution.md -->
-                <!-- Reference solution code blocks keep copy only (no collapse/delete) -->
                 <div class="markdown-body">
                     {@html renderMarkdown(data.problem.solution, { codeBlockControls: { collapse: false, delete: false } })}
                 </div>
+            {:else if viewMode === 'notes'}
+                <div class="notes-editor">
+                    <textarea
+                        bind:value={noteContent}
+                        on:input={handleNoteInput}
+                        placeholder="Write your notes here (Markdown supported)…"
+                        class="note-textarea"
+                    ></textarea>
+                    <div class="note-status">
+                        {#if noteSaving}Saving…{:else if noteSaveError}<span class="error">Save failed — will retry on next edit</span>{:else if noteLoaded}Saved{/if}
+                    </div>
+                    {#if noteContent}
+                        <div class="note-preview markdown-body">
+                            {@html renderMarkdown(noteContent)}
+                        </div>
+                    {/if}
+                </div>
+            {:else if viewMode === 'history'}
+                <div class="submission-history">
+                    {#if !historyLoaded}
+                        <p class="muted">Loading…</p>
+                    {:else if submissionHistory.length === 0}
+                        <p class="muted">No submissions yet.</p>
+                    {:else}
+                        {#each submissionHistory as sub}
+                            <div class="history-entry" class:accepted={sub.verdict === 'accepted'} class:failed={sub.verdict !== 'accepted'}>
+                                <div class="history-header">
+                                    <span class="verdict-badge {sub.verdict}">{sub.verdict.replace('_', ' ')}</span>
+                                    <span class="history-lang">{sub.language}</span>
+                                    <span class="history-time">{new Date(sub.created_at).toLocaleString()}</span>
+                                    {#if sub.passed_tests != null && sub.total_tests != null}
+                                        <span class="history-tests">{sub.passed_tests}/{sub.total_tests} tests</span>
+                                    {/if}
+                                    {#if sub.execution_ms != null}
+                                        <span class="history-perf">{Math.round(sub.execution_ms)}ms</span>
+                                    {/if}
+                                </div>
+                                <details>
+                                    <summary>View code</summary>
+                                    <pre class="history-code">{sub.code}</pre>
+                                </details>
+                            </div>
+                        {/each}
+                    {/if}
+                </div>
+            {:else if viewMode === 'reflections'}
+                <div class="reflections-panel">
+                    <div class="new-reflection">
+                        <h3>New Reflection</h3>
+                        <label>Approach<textarea bind:value={newReflection.approach} placeholder="How did you approach this problem?"></textarea></label>
+                        <label>Mistakes<textarea bind:value={newReflection.mistakes} placeholder="What mistakes did you make?"></textarea></label>
+                        <label>Key takeaways<textarea bind:value={newReflection.takeaways} placeholder="What did you learn?"></textarea></label>
+                        <div class="complexity-row">
+                            <label>Time<input type="text" bind:value={newReflection.time_complexity} placeholder="O(n)"></label>
+                            <label>Space<input type="text" bind:value={newReflection.space_complexity} placeholder="O(1)"></label>
+                            <label>Confidence
+                                <select bind:value={newReflection.confidence}>
+                                    <option value={1}>1 — Not confident</option>
+                                    <option value={2}>2 — Somewhat</option>
+                                    <option value={3}>3 — Confident</option>
+                                    <option value={4}>4 — Very confident</option>
+                                    <option value={5}>5 — Mastered</option>
+                                </select>
+                            </label>
+                        </div>
+                        <button class="save-reflection-btn" on:click={saveReflection} disabled={!newReflection.approach && !newReflection.mistakes && !newReflection.takeaways}>Save Reflection</button>
+                    </div>
+                    {#if reflectionsList.length > 0}
+                        <h3>Past Reflections</h3>
+                        {#each reflectionsList as ref}
+                            <div class="reflection-entry">
+                                <div class="reflection-time">{new Date(ref.created_at).toLocaleString()}</div>
+                                {#if ref.approach}<p><strong>Approach:</strong> {ref.approach}</p>{/if}
+                                {#if ref.mistakes}<p><strong>Mistakes:</strong> {ref.mistakes}</p>{/if}
+                                {#if ref.takeaways}<p><strong>Takeaways:</strong> {ref.takeaways}</p>{/if}
+                                {#if ref.time_complexity || ref.space_complexity}
+                                    <p class="complexity">
+                                        {#if ref.time_complexity}Time: {ref.time_complexity}{/if}
+                                        {#if ref.time_complexity && ref.space_complexity} · {/if}
+                                        {#if ref.space_complexity}Space: {ref.space_complexity}{/if}
+                                    </p>
+                                {/if}
+                                {#if ref.confidence}<p class="confidence">Confidence: {'★'.repeat(ref.confidence)}{'☆'.repeat(5 - ref.confidence)}</p>{/if}
+                            </div>
+                        {/each}
+                    {/if}
+                </div>
             {:else}
-                <!-- Statement content is sourced from problems/[slug]/statement.md (attached on server as problem.statement) -->
-                <!-- Render description (everything before constraints), then examples, then constraints -->
                 <div class="markdown-body">
                     {@html renderMarkdown(description)}
                 </div>
@@ -1093,7 +1277,7 @@
                                 on:click={() => {
                                     const next = new Set(openedHints);
                                     if (next.has(i)) next.delete(i); else next.add(i);
-                                    openedHints = next; // reassign to trigger reactivity
+                                    openedHints = next;
                                 }}
                             >
                                 <span>Hint {i + 1}</span>
@@ -2093,4 +2277,122 @@
     .constraints-section {
         margin-bottom: var(--spacing-5);
     }
+
+    /* Left pane tabs */
+    .left-pane-tabs {
+        display: flex;
+        gap: 0;
+        border-bottom: 1px solid var(--color-border);
+        margin: var(--spacing-2) 0 var(--spacing-3) 0;
+    }
+    .left-pane-tabs button {
+        background: none;
+        border: none;
+        padding: var(--spacing-1) var(--spacing-3);
+        font-size: 0.85rem;
+        cursor: pointer;
+        color: var(--color-text-secondary);
+        border-bottom: 2px solid transparent;
+        transition: color 0.15s, border-color 0.15s;
+    }
+    .left-pane-tabs button:hover { color: var(--color-text); }
+    .left-pane-tabs button.active {
+        color: var(--color-text);
+        border-bottom-color: var(--color-primary, #3b82f6);
+    }
+
+    /* Notes */
+    .notes-editor { display: flex; flex-direction: column; gap: var(--spacing-2); }
+    .note-textarea {
+        width: 100%;
+        min-height: 150px;
+        resize: vertical;
+        font-family: inherit;
+        font-size: 0.9rem;
+        padding: var(--spacing-2);
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius);
+        background: var(--color-surface);
+        color: var(--color-text);
+    }
+    .note-status { font-size: 0.8rem; color: var(--color-text-secondary); }
+    .note-preview { border-top: 1px solid var(--color-border); padding-top: var(--spacing-2); }
+
+    /* Submission history */
+    .submission-history { display: flex; flex-direction: column; gap: var(--spacing-2); }
+    .history-entry {
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius);
+        padding: var(--spacing-2);
+    }
+    .history-entry.accepted { border-left: 3px solid #22c55e; }
+    .history-entry.failed { border-left: 3px solid #ef4444; }
+    .history-header { display: flex; gap: var(--spacing-2); align-items: center; flex-wrap: wrap; font-size: 0.85rem; }
+    .verdict-badge {
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-weight: 600;
+        font-size: 0.8rem;
+        text-transform: capitalize;
+    }
+    .verdict-badge.accepted { background: #dcfce7; color: #166534; }
+    .verdict-badge.wrong_answer { background: #fee2e2; color: #991b1b; }
+    .verdict-badge.timeout { background: #fef3c7; color: #92400e; }
+    .verdict-badge.compilation_error { background: #fce7f3; color: #9d174d; }
+    .verdict-badge.runtime_error { background: #ede9fe; color: #5b21b6; }
+    .history-lang { color: var(--color-text-secondary); }
+    .history-time { color: var(--color-text-secondary); }
+    .history-tests { color: var(--color-text-secondary); }
+    .history-perf { color: var(--color-text-secondary); }
+    .history-code { font-size: 0.8rem; overflow-x: auto; max-height: 300px; overflow-y: auto; }
+
+    /* Reflections */
+    .reflections-panel { display: flex; flex-direction: column; gap: var(--spacing-3); }
+    .new-reflection label { display: block; margin-bottom: var(--spacing-1); font-size: 0.85rem; font-weight: 500; }
+    .new-reflection textarea {
+        width: 100%;
+        min-height: 60px;
+        resize: vertical;
+        font-family: inherit;
+        font-size: 0.85rem;
+        padding: var(--spacing-1);
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius);
+        background: var(--color-surface);
+        color: var(--color-text);
+        margin-top: 4px;
+    }
+    .complexity-row { display: flex; gap: var(--spacing-2); flex-wrap: wrap; }
+    .complexity-row label { flex: 1; min-width: 100px; }
+    .complexity-row input, .complexity-row select {
+        width: 100%;
+        padding: var(--spacing-1);
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius);
+        font-size: 0.85rem;
+        background: var(--color-surface);
+        color: var(--color-text);
+        margin-top: 4px;
+    }
+    .save-reflection-btn {
+        align-self: flex-start;
+        padding: var(--spacing-1) var(--spacing-3);
+        background: var(--color-primary, #3b82f6);
+        color: white;
+        border: none;
+        border-radius: var(--border-radius);
+        cursor: pointer;
+        font-size: 0.85rem;
+    }
+    .save-reflection-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .reflection-entry {
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius);
+        padding: var(--spacing-2);
+    }
+    .reflection-time { font-size: 0.8rem; color: var(--color-text-secondary); margin-bottom: var(--spacing-1); }
+    .reflection-entry p { margin: var(--spacing-1) 0; font-size: 0.9rem; }
+    .complexity { font-family: monospace; font-size: 0.85rem; }
+    .confidence { color: #f59e0b; }
+    .muted { color: var(--color-text-secondary); font-size: 0.9rem; }
 </style>

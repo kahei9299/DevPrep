@@ -12,6 +12,7 @@
     import userStore from "$lib/stores/userStore";
     import bookmarkStore, { toggleBookmarkId } from '$lib/stores/bookmarkStore';
     import { getDifficultyClass } from "$lib/utils/util.js";
+    import { whenMigrationDone } from '$lib/migrationClient';
     import GameModePopup from "$lib/components/GameModePopup.svelte";
     import GameHistoryPopup from "$lib/components/GameHistoryPopup.svelte";
     import gameResultsStore, { type GameResult } from '$lib/stores/gameResultsStore';
@@ -327,6 +328,18 @@
         window.addEventListener("click", handleClickOutside);
         if (isDesktopMode) void refreshCliStatus();
         void initializeAppUpdatePreference();
+
+        // Wait for migration, then hydrate progress from SQLite
+        whenMigrationDone().then(migrated => {
+            return fetch('/api/progress').then(r => r.ok ? r.json() : null).then(data => {
+                if (data?.progress) {
+                    // SQLite is authoritative after successful migration — replace even if empty
+                    if (migrated || Object.keys(data.progress).length > 0) {
+                        userStore.set(data.progress);
+                    }
+                }
+            });
+        }).catch(() => {});
 
         // Restore last selected course from localStorage if no course param in URL
         const url = new URL(window.location.href);
@@ -1460,6 +1473,15 @@
                     const next = { ...prev };
                     delete next[problemId];
                     return next;
+                });
+                fetch('/api/progress', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ slug: problemId, solved: false }),
+                }).then(r => {
+                    if (!r.ok) userStore.update(prev => ({ ...prev, [problemId]: true }));
+                }).catch(() => {
+                    userStore.update(prev => ({ ...prev, [problemId]: true }));
                 });
             }
         } else {

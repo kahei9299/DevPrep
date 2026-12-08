@@ -104,7 +104,7 @@ devprep/cojudge/
 | Adapter | `@sveltejs/adapter-node` (SSR with Node.js runtime) |
 | Editor | Monaco Editor 0.54 with optional Vim mode |
 | Styling | CSS with custom properties for light/dark theming |
-| State | Svelte stores backed by browser `localStorage` |
+| State | Svelte stores backed by browser `localStorage` + server-side SQLite |
 
 **Pages:**
 
@@ -125,7 +125,24 @@ The SvelteKit server (Node.js) handles:
 - Docker container lifecycle via [Dockerode](https://github.com/apocas/dockerode).
 - Content resolution from user directory (`~/cojudge/`) with bundled fallback.
 
-**No database is used.** Job state is held in in-memory `Map` objects. User data persists in browser `localStorage`.
+**SQLite database** (`data/devprep.sqlite`) stores persistent user data: editor drafts (per language), submission history, notes, reflections, progress, and spaced repetition state. See [docs/architecture/sqlite-implementation.md](docs/architecture/sqlite-implementation.md) and [ADR-0005](docs/adr/0005-sqlite-persistence-proposal.md). Job state is held in in-memory `Map` objects. Browser `localStorage` remains as the live editing buffer with automatic migration to SQLite on first load.
+
+**API endpoints for persistence:**
+
+| Route | Purpose |
+|---|---|
+| `PUT /api/drafts` | Save editor draft (debounced from frontend) |
+| `GET /api/drafts` | Load draft(s) for a problem |
+| `PUT /api/progress` | Update solved/unsolved status |
+| `GET /api/progress` | Query progress (single or all problems) |
+| `POST /api/submissions` | Record a completed submission |
+| `GET /api/submissions` | Query submission history |
+| `PUT /api/notes` | Save problem notes |
+| `GET /api/notes` | Load problem notes |
+| `POST /api/reflections` | Add a reflection |
+| `GET /api/reflections` | List reflections for a problem |
+| `POST /api/migration` | Trigger localStorage → SQLite migration |
+| `GET /api/backup` | Download SQLite backup |
 
 ### Code Execution Lifecycle
 

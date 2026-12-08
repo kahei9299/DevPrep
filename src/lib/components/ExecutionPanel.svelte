@@ -7,6 +7,7 @@
     import Tooltip from "./Tooltip.svelte";
     import Visualization from "./Visualization.svelte";
     import SaveStatus from "./SaveStatus.svelte";
+    import { resolveConflict } from '$lib/draftSync';
     import GameModeTimer from "./GameModeTimer.svelte";
     import DockerSettingsModal from "./DockerSettingsModal.svelte";
     import userStore from "$lib/stores/userStore";
@@ -670,10 +671,11 @@
         if (debugJobId || debugState) stopDebugging();
         isLoading = true;
         const submitTime = Date.now();
+        const submitNonce = `${problem.id}:${language}:${submitTime}:${Math.random().toString(36).slice(2, 10)}`;
         if (gameMode) gameSubmitCount++;
         runningMessage = "";
         status = "running";
-        submissionFailure = null; // reset previous submission view
+        submissionFailure = null;
         resetPollDelay();
         let tcNo = 0;
         let totalTc = 0;
@@ -701,6 +703,7 @@
                         language,
                         code,
                         startTcNo: tcNo,
+                        submitNonce,
                     }),
                 });
                 const startBody = await startRes.json();
@@ -859,6 +862,7 @@
                 break;
             }
         }
+
         isLoading = false;
     }
 
@@ -1954,7 +1958,7 @@
                         onExpired={() => dispatch('gameTimeExpired')}
                     />
                 {/if}
-                <SaveStatus />
+                <SaveStatus on:resolveConflict={() => resolveConflict(problem.id, language, code)} />
             </div>
             {#if isCheckingDocker}
                 <div class="docker-error-msg">

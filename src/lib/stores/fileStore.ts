@@ -1,6 +1,5 @@
 import { browser } from '$app/environment';
 import { writable } from 'svelte/store';
-import { saveStatus } from './saveStatus';
 import { crossTabSync, isApplyingCrossTabSync } from './crossTabSync';
 import { writeProgressStorageItem } from '$lib/progressBackup';
 
@@ -50,17 +49,10 @@ const fileStore = writable<FileStoreShape>(initialValue);
 export const fileSyncVersion = writable(0);
 
 // Subscribe to changes and save the entire object back to localStorage
-let saveTimeout: any;
 if (browser) {
     fileStore.subscribe((value) => {
         if (isApplyingCrossTabSync(STORAGE_KEY)) return;
-        if (!writeProgressStorageItem(localStorage, STORAGE_KEY, JSON.stringify(value))) return;
-        
-        saveStatus.set('saving');
-        if (saveTimeout) clearTimeout(saveTimeout);
-        saveTimeout = setTimeout(() => {
-            saveStatus.set('saved');
-        }, 500);
+        writeProgressStorageItem(localStorage, STORAGE_KEY, JSON.stringify(value));
     });
 
     crossTabSync(fileStore, STORAGE_KEY, () => {
