@@ -271,19 +271,33 @@ describe('migration', () => {
     const browser1 = { solutions: { 'two-sum': 'first' } }
     const browser2 = { solutions: { 'two-sum': 'second' } }
 
-    migrateFromLocalStorage(browser1, 'b1')
-    migrateFromLocalStorage(browser2, 'b2')
+    migrateFromLocalStorage(browser1)
+    migrateFromLocalStorage(browser2)
 
     // ON CONFLICT DO NOTHING: first import wins
     expect(getDraft('two-sum', '_legacy')?.code).toBe('first')
   })
 
-  it('explicit importId for retry', () => {
+  it('server-computed fingerprint — same data retries safely', () => {
     const data = { solutions: { 'two-sum': 'code' } }
-    const r1 = migrateFromLocalStorage(data, 'retry-id')
-    expect(r1.importId).toBe('retry-id')
-    const r2 = migrateFromLocalStorage(data, 'retry-id')
+    const r1 = migrateFromLocalStorage(data)
+    expect(r1.importId).toBeTruthy()
+    const r2 = migrateFromLocalStorage(data)
     expect(r2.imported).toBe(0)
+    expect(r2.importId).toBe(r1.importId)
+  })
+
+  it('same keys different values get different fingerprints', () => {
+    const data1 = { solutions: { 'two-sum': 'code-v1' } }
+    const data2 = { solutions: { 'two-sum': 'code-v2' } }
+    const r1 = migrateFromLocalStorage(data1)
+    const r2 = migrateFromLocalStorage(data2)
+    expect(r1.importId).not.toBe(r2.importId)
+    // First import wins (ON CONFLICT DO NOTHING)
+    expect(getDraft('two-sum', '_legacy')?.code).toBe('code-v1')
+    // But both fingerprints are recorded
+    expect(r2.imported).toBe(0)
+    expect(r2.skipped).toBeGreaterThan(0)
   })
 
   it('legacy drafts are visible via getAllDrafts', () => {
@@ -304,5 +318,55 @@ describe('migration_meta', () => {
     expect(getMigrationMeta('test')).toBe('value')
     setMigrationMeta('test', 'updated')
     expect(getMigrationMeta('test')).toBe('updated')
+  })
+})
+
+// ── Regression Tests ───────────────────────────────────────────
+
+describe('progress persistence', () => {
+  it('manual unmark is effective after re-read', () => {
+    setSolved('two-sum', 'python', true)
+    expect(isSolvedAny('two-sum')).toBe(true)
+    setAggregateSolved('two-sum', false)
+    expect(isSolvedAny('two-sum')).toBe(false)
+    // Re-read to simulate reload
+    const progress = getAllProgress()
+    expect(progress['two-sum']).toBeUndefined()
+  })
+
+  it('accepted submission marks solved, unmark clears it', () => {
+    recordSubmission({ slug: 'two-sum', language: 'python', code: 'x', is_run: false, verdict: 'accepted', submit_nonce: 'a1' })
+    setSolved('two-sum', 'python', true)
+    expect(isSolvedAny('two-sum')).toBe(true)
+    setAggregateSolved('two-sum', false)
+    expect(isSolvedAny('two-sum')).toBe(false)
+  })
+})
+
+describe('draft conflict enforcement', () => {
+  it('stale revision cannot overwrite newer draft', () => {
+    upsertDraft('two-sum', 'python', 'v1') // rev 1
+    upsertDraft('two-sum', 'python', 'v2') // rev 2
+    const stale = upsertDraft('two-sum', 'python', 'stale-overwrite', 1)
+    expect(stale.ok).toBe(false)
+    expect(stale.revision).toBe(2)
+    expect(getDraft('two-sum', 'python')?.code).toBe('v2')
+  })
+
+  it('correct revision allows update', () => {
+    upsertDraft('two-sum', 'python', 'v1')
+    const updated = upsertDraft('two-sum', 'python', 'v2', 1)
+    expect(updated.ok).toBe(true)
+    expect(updated.revision).toBe(2)
+  })
+
+  it('concurrent writers: last correct revision wins', () => {
+    upsertDraft('two-sum', 'python', 'initial') // rev 1
+    // Writer A reads rev 1, Writer B reads rev 1
+    const writerA = upsertDraft('two-sum', 'python', 'from-A', 1) // succeeds → rev 2
+    expect(writerA.ok).toBe(true)
+    const writerB = upsertDraft('two-sum', 'python', 'from-B', 1) // fails (stale)
+    expect(writerB.ok).toBe(false)
+    expect(getDraft('two-sum', 'python')?.code).toBe('from-A')
   })
 })

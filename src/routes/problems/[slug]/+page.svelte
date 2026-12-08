@@ -174,6 +174,9 @@
     async function loadOrInitFile(lang: ProgrammingLanguage) {
         if (activeTabId < 0 || activeTabId >= tabs.length) return;
         if (tabs[activeTabId].type === 'whiteboard') return;
+        const capturedTabId = activeTabId;
+        const capturedLang = lang;
+        const capturedProblem = problemId;
         const currentId = tabs[activeTabId].fileId;
         const files = getFiles();
         const entry = files.find((x) => x.fileId === currentId && x.language === lang);
@@ -182,8 +185,12 @@
             code = entry.content;
             currentViewState = entry.viewState ?? null;
         } else {
-            // Try server-side SQLite draft first, then legacy codeStore, then starter code
             const serverDraft = await loadDraft(problemId, lang);
+            // Guard: if context changed during async load, discard the result
+            if (activeTabId !== capturedTabId || language !== capturedLang || problemId !== capturedProblem) {
+                suppressSave = false;
+                return;
+            }
             const starter = serverDraft ?? $codeStore[codeKey()] ?? data.problem.starterCode?.[lang] ?? '';
             code = starter;
             currentViewState = null;

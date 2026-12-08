@@ -328,16 +328,11 @@
         if (isDesktopMode) void refreshCliStatus();
         void initializeAppUpdatePreference();
 
-        // Hydrate solved progress from SQLite
+        // Hydrate solved progress from SQLite (authoritative after migration)
         fetch('/api/progress').then(r => r.ok ? r.json() : null).then(data => {
-            if (data?.progress) {
-                userStore.update(prev => {
-                    const merged = { ...prev };
-                    for (const [slug, solved] of Object.entries(data.progress)) {
-                        if (solved && !merged[slug]) merged[slug] = true;
-                    }
-                    return merged;
-                });
+            if (data?.progress && Object.keys(data.progress).length > 0) {
+                // SQLite is authoritative — replace browser state entirely
+                userStore.set(data.progress);
             }
         }).catch(() => {});
 
