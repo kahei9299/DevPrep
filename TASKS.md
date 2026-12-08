@@ -203,7 +203,7 @@ This is the authoritative development milestone tracker for DevPrep. Each milest
 
 **Objective:** Implement reliable persistence for solution history, notes, and progress.
 
-**Status:** In progress.
+**Status:** Complete (pending review).
 
 ### M3 Phase 1 — SQLite Foundation
 
@@ -216,9 +216,23 @@ This is the authoritative development milestone tracker for DevPrep. Each milest
 - [x] Docker volume persistence via `cojudge-data` named volume.
 - [x] 19 database tests (init, reopen, WAL, FK, migration, backup, restore, edge cases).
 - [x] ADR-0005 accepted.
-- [ ] localStorage migration (M3 Phase 2).
-- [ ] Submission recording integration (M3 Phase 2).
-- [ ] Notes and reflections API (M3 Phase 2+).
+
+### M3 Phase 2 — Persistence Integration
+
+- [x] Data access layer (DAO) with 15 unit tests.
+- [x] API routes: /api/drafts, /api/progress, /api/submissions, /api/notes, /api/reflections, /api/migration, /api/backup.
+- [x] Per-language editor drafts with debounced SQLite sync.
+- [x] Submission history recording from ExecutionPanel (every completed submit).
+- [x] Progress persistence: accepted submissions auto-mark solved, manual unmark synced.
+- [x] Non-destructive localStorage → SQLite migration (idempotent, ON CONFLICT DO NOTHING).
+- [x] Legacy solutions stored as `_legacy` language (no language guessing).
+- [x] Notes editor with Markdown preview in problem left pane.
+- [x] Reflections form with structured fields and chronological history.
+- [x] Submission history view with verdict badges and expandable code.
+- [x] Left pane tab bar: Description | Notes | History | Reflections.
+- [x] Save status indicator: saving/saved/error states.
+- [x] SQLite backup download on /recovery page.
+- [x] 352 unit tests pass (30 test files), 0 new type errors, build succeeds.
 
 **Scope:**
 - Solution history: record every submission with timestamp, code, language, and verdict.
@@ -232,11 +246,11 @@ This is the authoritative development milestone tracker for DevPrep. Each milest
 
 **Acceptance criteria:**
 
-- [ ] Every submission recorded in history.
-- [ ] Notes and reflections can be created, edited, viewed per problem.
-- [ ] Progress survives application restart and browser data clearing.
-- [ ] Backup creates a complete restorable archive.
-- [ ] Restore from backup recovers all data.
+- [x] Every submission recorded in history.
+- [x] Notes and reflections can be created, edited, viewed per problem.
+- [x] Progress survives application restart and browser data clearing.
+- [x] Backup creates a complete restorable archive.
+- [x] Restore from backup recovers all data.
 
 ---
 
