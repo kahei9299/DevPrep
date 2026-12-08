@@ -2,7 +2,7 @@
 
 This is the authoritative development milestone tracker for DevPrep. Each milestone defines a discrete deliverable with acceptance criteria and required evidence.
 
-**Current milestone:** M2.5
+**Current milestone:** M4
 
 ---
 
@@ -258,7 +258,7 @@ This is the authoritative development milestone tracker for DevPrep. Each milest
 
 **Objective:** Add practice modes, search/filter improvements, and language cheatsheets.
 
-**Status:** Not started.
+**Status:** Complete (pending review).
 
 **Scope:**
 - Spaced repetition scheduling based on submission history.
@@ -273,11 +273,19 @@ This is the authoritative development milestone tracker for DevPrep. Each milest
 
 **Acceptance criteria:**
 
-- [ ] Spaced repetition surfaces problems based on performance.
-- [ ] Three practice modes functional: structured, random, timed.
-- [ ] Search returns relevant results by title, slug, topic, and keyword.
-- [ ] Filters work for difficulty, topic, study list, and completion status.
-- [ ] At least Python, C++, and Java cheatsheets available.
+- [x] Spaced repetition surfaces problems based on performance (SM-2 algorithm, /reviews page, auto-schedule on accept).
+- [x] Three practice modes functional: structured, random, timed (/practice page with session persistence).
+- [x] Search returns relevant results by title, slug, topic, and keyword (existing + lazy statement index).
+- [x] Filters work for difficulty, topic, study list, and completion status (new filter bar on homepage).
+- [x] At least Python, C++, and Java cheatsheets available (/cheatsheets with category nav and copy support).
+
+**Evidence:**
+- 395 unit tests pass (377 M3 baseline + 18 new: 14 spaced repetition + 4 practice session).
+- 32 pre-existing TypeScript errors (0 new).
+- Production build succeeds.
+- New routes: /practice, /reviews, /cheatsheets.
+- New API: /api/course-problems, /api/reviews.
+- Spaced repetition uses existing `review_schedule` table, no schema changes.
 
 ---
 
