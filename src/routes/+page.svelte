@@ -1461,6 +1461,11 @@
                     delete next[problemId];
                     return next;
                 });
+                fetch('/api/progress', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ slug: problemId, solved: false }),
+                }).catch(() => {});
             }
         } else {
             // Prevent manually marking as solved; only a successful submit can mark solved

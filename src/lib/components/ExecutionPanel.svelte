@@ -859,6 +859,32 @@
                 break;
             }
         }
+
+        // Record submission to persistent history
+        const verdictMap: Record<string, string> = {
+            accepted: 'accepted',
+            failed: 'wrong_answer',
+            tle: 'timeout',
+        };
+        const recordVerdict = verdictMap[status] ||
+            (submissionFailure?.error && /[Cc]ompil/.test(submissionFailure.error) ? 'compilation_error' : 'runtime_error');
+        try {
+            await fetch('/api/submissions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    slug: problem.id,
+                    language,
+                    code,
+                    verdict: recordVerdict,
+                    total_tests: totalTc || null,
+                    passed_tests: tcNo || null,
+                    execution_ms: executionTimeMs || null,
+                    memory_kb: memoryKB || null,
+                }),
+            });
+        } catch {}
+
         isLoading = false;
     }
 

@@ -16,6 +16,7 @@ import { TypeScriptRunner } from '$lib/runners/TypeScriptRunner';
 import { TIMEOUT_MESSAGE, annotateCrashSignal, type JobStatus } from '$lib/utils/util';
 import { PerfTimer } from '$lib/server/perfTimer';
 import { JobStore, genJobId } from '$lib/server/jobStore';
+import { recordSubmission, setSolved } from '$lib/server/db/dao';
 
 type SubmitResult = {
     accepted?: boolean;
