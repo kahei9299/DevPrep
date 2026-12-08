@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit'
 import type { RequestHandler } from './$types'
-import { migrateFromLocalStorage, getMigrationMeta } from '$lib/server/db/dao'
+import { migrateFromLocalStorage, getMigrationMeta, migrationFingerprint } from '$lib/server/db/dao'
 import { getDb } from '$lib/server/db/index'
 
 export const GET: RequestHandler = async ({ url }) => {
@@ -29,10 +29,9 @@ export const POST: RequestHandler = async ({ request }) => {
     return json({ error: 'Payload too large' }, { status: 413 })
   }
 
-  const importId = typeof body._importId === 'string' ? body._importId : undefined
-
   try {
-    const result = migrateFromLocalStorage(body, importId)
+    // Server always computes its own fingerprint from the payload
+    const result = migrateFromLocalStorage(body)
     return json({ ok: true, ...result })
   } catch (e: any) {
     return json({ error: e.message || 'Migration failed' }, { status: 500 })

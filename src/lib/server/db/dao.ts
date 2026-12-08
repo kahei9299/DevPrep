@@ -303,18 +303,22 @@ export interface MigrationData {
   testcases?: Record<string, unknown[]>
 }
 
-/** Compute a fingerprint from the data keys so each browser dataset gets its own migration record. */
-function migrationFingerprint(data: MigrationData): string {
-  const keys = [
-    ...Object.keys(data.solutions ?? {}),
-    ...Object.keys(data.checkboxes ?? {}),
-  ].sort()
-  return crypto.createHash('sha256').update(keys.join('\0')).digest('hex').slice(0, 16)
+/** Compute a fingerprint from the full canonical payload (sorted keys + values). */
+export function migrationFingerprint(data: MigrationData): string {
+  const parts: string[] = []
+  for (const [k, v] of Object.entries(data.solutions ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
+    parts.push(`s:${k}:${typeof v === 'string' ? v : ''}`)
+  }
+  for (const [k, v] of Object.entries(data.checkboxes ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
+    parts.push(`c:${k}:${v}`)
+  }
+  return crypto.createHash('sha256').update(parts.join('\0')).digest('hex').slice(0, 16)
 }
 
-export function migrateFromLocalStorage(data: MigrationData, importId?: string): { imported: number; skipped: number; importId: string } {
+export function migrateFromLocalStorage(data: MigrationData, _clientImportId?: string): { imported: number; skipped: number; importId: string } {
   const db = getDb()
-  const id = importId || migrationFingerprint(data)
+  // Always compute server-side — don't trust client fingerprint
+  const id = migrationFingerprint(data)
   let imported = 0
   let skipped = 0
 
