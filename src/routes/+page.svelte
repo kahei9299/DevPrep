@@ -328,6 +328,19 @@
         if (isDesktopMode) void refreshCliStatus();
         void initializeAppUpdatePreference();
 
+        // Hydrate solved progress from SQLite
+        fetch('/api/progress').then(r => r.ok ? r.json() : null).then(data => {
+            if (data?.progress) {
+                userStore.update(prev => {
+                    const merged = { ...prev };
+                    for (const [slug, solved] of Object.entries(data.progress)) {
+                        if (solved && !merged[slug]) merged[slug] = true;
+                    }
+                    return merged;
+                });
+            }
+        }).catch(() => {});
+
         // Restore last selected course from localStorage if no course param in URL
         const url = new URL(window.location.href);
         if (!url.searchParams.has('course')) {
@@ -1465,7 +1478,11 @@
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ slug: problemId, solved: false }),
-                }).catch(() => {});
+                }).then(r => {
+                    if (!r.ok) userStore.update(prev => ({ ...prev, [problemId]: true }));
+                }).catch(() => {
+                    userStore.update(prev => ({ ...prev, [problemId]: true }));
+                });
             }
         } else {
             // Prevent manually marking as solved; only a successful submit can mark solved
