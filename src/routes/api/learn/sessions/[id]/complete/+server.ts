@@ -13,7 +13,12 @@ export const POST: RequestHandler = async ({ params, request }) => {
     return json({ error: 'confidence must be a number' }, { status: 400 })
   }
 
-  const result = completeAssessment(params.id, confidence)
+  let result
+  try {
+    result = completeAssessment(params.id, confidence)
+  } catch {
+    return json({ error: 'Completion failed — transaction rolled back' }, { status: 500 })
+  }
 
   if (result.status === 'session_not_found') return json({ error: 'Session not found' }, { status: 404 })
   if (result.status === 'already_completed') return json({ status: 'already_completed', accuracy: result.accuracy, confidence: result.confidence })
