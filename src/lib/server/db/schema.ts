@@ -149,7 +149,7 @@ CREATE TABLE IF NOT EXISTS exercise_progress (
 
 export const SCHEMA_V3_REVIEW_MIGRATION = `
 CREATE TABLE review_schedule_v3 (
-  type          TEXT NOT NULL DEFAULT 'problem',
+  type          TEXT NOT NULL DEFAULT 'problem' CHECK(type IN ('problem', 'lesson')),
   slug          TEXT NOT NULL,
   next_review   TEXT,
   interval_days INTEGER NOT NULL DEFAULT 1,

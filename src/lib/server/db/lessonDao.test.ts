@@ -5,7 +5,7 @@ import { _setDb, _resetDb } from './index'
 import {
   createSession, getSession, getActiveSession, updateSessionSection,
   completeSession, deleteSession,
-  recordAnswer, getSessionAnswers, getFirstAnswerCount,
+  recordAnswer, getSessionAnswers, getFirstAnswerCount, completeSession as completeSessionFn,
   getLessonProgress, getAllLessonProgress, upsertLessonProgress,
   getExerciseProgress, getAllExerciseProgress, setExerciseSolved
 } from './lessonDao'
@@ -117,40 +117,67 @@ describe('lesson answers', () => {
 
   it('records a first answer', () => {
     const session = createSession('hash-maps', 'initial', '{}')
-    const answer = recordAnswer(session.id, 'hash-maps', 'q1', 0, true)
-    expect(answer).not.toBeNull()
-    expect(answer!.selected).toBe(0)
-    expect(answer!.correct).toBe(1)
-    expect(answer!.is_first).toBe(1)
+    const result = recordAnswer(session.id, 'q1', 0, true)
+    expect(result.status).toBe('recorded')
+    if (result.status === 'recorded') {
+      expect(result.answer.selected).toBe(0)
+      expect(result.answer.correct).toBe(1)
+      expect(result.answer.is_first).toBe(1)
+      expect(result.answer.slug).toBe('hash-maps')
+    }
   })
 
   it('idempotent: same answer returns existing record', () => {
     const session = createSession('hash-maps', 'initial', '{}')
-    const a1 = recordAnswer(session.id, 'hash-maps', 'q1', 0, true)
-    const a2 = recordAnswer(session.id, 'hash-maps', 'q1', 0, true)
-    expect(a2!.id).toBe(a1!.id)
+    const r1 = recordAnswer(session.id, 'q1', 0, true)
+    const r2 = recordAnswer(session.id, 'q1', 0, true)
+    expect(r1.status).toBe('recorded')
+    expect(r2.status).toBe('idempotent')
+    if (r1.status === 'recorded' && r2.status === 'idempotent') {
+      expect(r2.answer.id).toBe(r1.answer.id)
+    }
   })
 
   it('rejects conflicting answer (different selected)', () => {
     const session = createSession('hash-maps', 'initial', '{}')
-    recordAnswer(session.id, 'hash-maps', 'q1', 0, true)
-    const conflict = recordAnswer(session.id, 'hash-maps', 'q1', 1, false)
-    expect(conflict).toBeNull()
+    recordAnswer(session.id, 'q1', 0, true)
+    const result = recordAnswer(session.id, 'q1', 1, false)
+    expect(result.status).toBe('conflict')
+  })
+
+  it('rejects answers to completed sessions', () => {
+    const session = createSession('hash-maps', 'initial', '{}')
+    completeSession(session.id, 0.8, 4)
+    const result = recordAnswer(session.id, 'q1', 0, true)
+    expect(result.status).toBe('session_completed')
+  })
+
+  it('rejects answers to nonexistent sessions', () => {
+    const result = recordAnswer('nonexistent', 'q1', 0, true)
+    expect(result.status).toBe('session_not_found')
+  })
+
+  it('derives slug from session, not caller', () => {
+    const session = createSession('hash-maps', 'initial', '{}')
+    const result = recordAnswer(session.id, 'q1', 0, true)
+    if (result.status === 'recorded') {
+      expect(result.answer.slug).toBe('hash-maps')
+    }
   })
 
   it('getSessionAnswers returns all first answers', () => {
     const session = createSession('hash-maps', 'initial', '{}')
-    recordAnswer(session.id, 'hash-maps', 'q1', 0, true)
-    recordAnswer(session.id, 'hash-maps', 'q2', 2, false)
+    recordAnswer(session.id, 'q1', 0, true)
+    recordAnswer(session.id, 'q2', 2, false)
     const answers = getSessionAnswers(session.id)
     expect(answers).toHaveLength(2)
   })
 
   it('getFirstAnswerCount returns correct totals', () => {
     const session = createSession('hash-maps', 'initial', '{}')
-    recordAnswer(session.id, 'hash-maps', 'q1', 0, true)
-    recordAnswer(session.id, 'hash-maps', 'q2', 2, false)
-    recordAnswer(session.id, 'hash-maps', 'q3', 1, true)
+    recordAnswer(session.id, 'q1', 0, true)
+    recordAnswer(session.id, 'q2', 2, false)
+    recordAnswer(session.id, 'q3', 1, true)
     const counts = getFirstAnswerCount(session.id)
     expect(counts.total).toBe(3)
     expect(counts.correct).toBe(2)
@@ -158,8 +185,8 @@ describe('lesson answers', () => {
 
   it('answers cascade delete with session', () => {
     const session = createSession('hash-maps', 'initial', '{}')
-    recordAnswer(session.id, 'hash-maps', 'q1', 0, true)
-    recordAnswer(session.id, 'hash-maps', 'q2', 1, false)
+    recordAnswer(session.id, 'q1', 0, true)
+    recordAnswer(session.id, 'q2', 1, false)
     deleteSession(session.id)
     const answers = getSessionAnswers(session.id)
     expect(answers).toHaveLength(0)

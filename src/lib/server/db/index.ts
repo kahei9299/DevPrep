@@ -67,7 +67,7 @@ function applyMigrations(db: Database.Database): void {
     db.exec('BEGIN')
     try {
       db.exec(SCHEMA_V1)
-      db.pragma(`user_version = ${SCHEMA_VERSION}`)
+      db.pragma('user_version = 1')
       db.exec('COMMIT')
     } catch (e) {
       db.exec('ROLLBACK')

@@ -62,10 +62,8 @@ export function completeSession(id: string, accuracy: number, confidence: number
 }
 
 export function deleteSession(id: string): boolean {
-  const session = getSession(id)
-  if (!session || session.completed === 1) return false
-  getDb().prepare('DELETE FROM lesson_sessions WHERE id = ? AND completed = 0').run(id)
-  return true
+  const result = getDb().prepare('DELETE FROM lesson_sessions WHERE id = ? AND completed = 0').run(id)
+  return result.changes > 0
 }
 
 // ── Lesson Answers ────────────────────────────────────────────
@@ -81,25 +79,40 @@ export interface LessonAnswerRow {
   created_at: string
 }
 
-export function recordAnswer(sessionId: string, slug: string, questionId: string, selected: number, correct: boolean): LessonAnswerRow | null {
+export type RecordAnswerResult =
+  | { status: 'recorded'; answer: LessonAnswerRow }
+  | { status: 'idempotent'; answer: LessonAnswerRow }
+  | { status: 'conflict' }
+  | { status: 'session_completed' }
+  | { status: 'session_not_found' }
+
+export function recordAnswer(sessionId: string, questionId: string, selected: number, correct: boolean): RecordAnswerResult {
   const db = getDb()
+
+  const session = db.prepare(
+    'SELECT slug, completed FROM lesson_sessions WHERE id = ?'
+  ).get(sessionId) as { slug: string; completed: number } | undefined
+  if (!session) return { status: 'session_not_found' }
+  if (session.completed === 1) return { status: 'session_completed' }
+
   const existing = db.prepare(
     'SELECT * FROM lesson_answers WHERE session_id = ? AND question_id = ? AND is_first = 1'
   ).get(sessionId, questionId) as LessonAnswerRow | undefined
 
   if (existing) {
-    if (existing.selected === selected) return existing
-    return null
+    if (existing.selected === selected) return { status: 'idempotent', answer: existing }
+    return { status: 'conflict' }
   }
 
   db.prepare(`
     INSERT INTO lesson_answers (session_id, slug, question_id, selected, correct, is_first, created_at)
     VALUES (?, ?, ?, ?, ?, 1, datetime('now'))
-  `).run(sessionId, slug, questionId, selected, correct ? 1 : 0)
+  `).run(sessionId, session.slug, questionId, selected, correct ? 1 : 0)
 
-  return db.prepare(
+  const answer = db.prepare(
     'SELECT * FROM lesson_answers WHERE session_id = ? AND question_id = ? AND is_first = 1'
   ).get(sessionId, questionId) as LessonAnswerRow
+  return { status: 'recorded', answer }
 }
 
 export function getSessionAnswers(sessionId: string): LessonAnswerRow[] {
