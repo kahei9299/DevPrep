@@ -1,18 +1,19 @@
 {
+  "id": "cs-fundamentals",
   "title": "CS Fundamentals",
   "description": "Core computer science concepts for technical interview preparation. Covers data structures, algorithms, complexity analysis, operating systems, networking, databases, and software engineering fundamentals.",
-  "category-order": [
-    "data-structures",
-    "algorithms",
-    "analysis",
-    "systems"
+  "topic-order": [
+    "Arrays and Strings",
+    "Hash Maps and Sets",
+    "Linked Lists",
+    "Stacks and Queues"
   ],
-  "lessons-of-category": {
-    "data-structures": [
+  "lessons-of-topic": {
+    "Arrays and Strings": [],
+    "Hash Maps and Sets": [
       "hash-maps-and-sets"
     ],
-    "algorithms": [],
-    "analysis": [],
-    "systems": []
+    "Linked Lists": [],
+    "Stacks and Queues": []
   }
 }

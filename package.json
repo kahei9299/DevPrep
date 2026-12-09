@@ -51,6 +51,7 @@
 		"@types/better-sqlite3": "^9.6.0",
 		"@types/dockerode": "^3.3.44",
 		"@types/marked": "^5.0.2",
+		"@types/sanitize-html": "^2.16.2",
 		"@types/turndown": "^5.0.6",
 		"autoprefixer": "^10.4.21",
 		"firebase": "^12.6.0",
@@ -73,6 +74,7 @@
 		"@tauri-apps/plugin-updater": "^2.11.1",
 		"better-sqlite3": "^13.0.3",
 		"dockerode": "^5.0.1",
+		"sanitize-html": "^2.18.2",
 		"tar-stream": "^3.1.7",
 		"turndown": "^7.2.4",
 		"turndown-plugin-gfm": "^1.0.2"

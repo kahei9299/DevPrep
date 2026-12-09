@@ -1084,76 +1084,42 @@ export function splitMarkdownSections(
 
 // ── HTML Sanitisation ─────────────────────────────────────────
 
-const ALLOWED_TAGS = new Set([
-    'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-    'p', 'br', 'hr', 'blockquote', 'pre', 'code',
-    'strong', 'b', 'em', 'i', 'u', 's', 'del',
-    'ul', 'ol', 'li',
-    'table', 'thead', 'tbody', 'tr', 'th', 'td',
-    'a', 'img',
-    'details', 'summary',
-    'div', 'span',
-    'sup', 'sub',
-])
+import sanitizeHtmlLib from 'sanitize-html'
 
-const UNSAFE_SCHEMES = /^\s*(javascript|data|vbscript)\s*:/i
-const EVENT_HANDLER = /^on[a-z]/i
-
-const STRIP_CONTENT_TAGS = new Set(['script', 'style', 'iframe', 'object', 'embed', 'form'])
+const SANITIZE_OPTIONS: sanitizeHtmlLib.IOptions = {
+    allowedTags: [
+        'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+        'p', 'br', 'hr', 'blockquote',
+        'ul', 'ol', 'li',
+        'strong', 'em', 'b', 'i', 'u', 's', 'del', 'ins', 'mark', 'sub', 'sup',
+        'code', 'pre', 'kbd', 'var', 'samp',
+        'a', 'img',
+        'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption', 'colgroup', 'col',
+        'details', 'summary',
+        'div', 'span',
+    ],
+    allowedAttributes: {
+        'a': ['href', 'title', 'target', 'rel'],
+        'img': ['src', 'alt', 'title', 'width', 'height'],
+        'th': ['align', 'valign', 'colspan', 'rowspan'],
+        'td': ['align', 'valign', 'colspan', 'rowspan'],
+        'code': ['class'],
+        'pre': ['class'],
+        'div': ['class'],
+        'span': ['class', 'style'],
+        'details': ['open'],
+    },
+    allowedSchemes: ['http', 'https', 'mailto'],
+    allowedSchemesByTag: {
+        'img': ['http', 'https', 'data'],
+    },
+    disallowedTagsMode: 'discard' as const,
+}
 
 /**
- * Sanitise HTML for safe rendering. Strips disallowed tags (and their content
- * for dangerous elements), event handler attributes, and unsafe link schemes.
- * Allowlist-based: only known-safe tags pass through.
+ * Sanitise HTML for safe rendering using sanitize-html library.
+ * Allowlist-based: only known-safe tags, attributes, and URL schemes pass through.
  */
 export function sanitiseHtml(html: string): string {
-    // 1. Strip dangerous elements entirely (tag + content)
-    let result = html
-    for (const tag of STRIP_CONTENT_TAGS) {
-        const pattern = new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}>`, 'gi')
-        result = result.replace(pattern, '')
-        // Self-closing or unclosed
-        result = result.replace(new RegExp(`<${tag}\\b[^>]*/?>`, 'gi'), '')
-    }
-
-    // 2. Strip <a> tags with unsafe schemes (keep content, remove tags)
-    result = result.replace(/<a\s+[^>]*href\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))[^>]*>([\s\S]*?)<\/a>/gi, (match, h1, h2, h3, content) => {
-        const href = h1 ?? h2 ?? h3 ?? ''
-        if (UNSAFE_SCHEMES.test(href)) return content
-        return match
-    })
-
-    // 3. Filter remaining tags: allowlist + attribute cleaning
-    result = result.replace(/<\/?([a-zA-Z][a-zA-Z0-9]*)((?:\s+[^>]*)?)\s*\/?>/g, (match, tagName: string, attrs: string) => {
-        const tag = tagName.toLowerCase()
-        if (!ALLOWED_TAGS.has(tag)) return ''
-
-        const cleanAttrs = (attrs || '').replace(/\s+([a-zA-Z-]+)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/g, (_: string, attrName: string) => {
-            if (EVENT_HANDLER.test(attrName)) return ''
-            return _
-        })
-
-        if (tag === 'a') {
-            const hrefMatch = cleanAttrs.match(/href\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))/)
-            if (hrefMatch) {
-                const href = hrefMatch[1] ?? hrefMatch[2] ?? hrefMatch[3] ?? ''
-                if (UNSAFE_SCHEMES.test(href)) return ''
-            }
-        }
-
-        if (tag === 'img') {
-            const srcMatch = cleanAttrs.match(/src\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))/)
-            if (srcMatch) {
-                const src = srcMatch[1] ?? srcMatch[2] ?? srcMatch[3] ?? ''
-                if (UNSAFE_SCHEMES.test(src)) return ''
-            }
-        }
-
-        const isClosing = match.startsWith('</')
-        const isSelfClosing = match.endsWith('/>')
-        if (isClosing) return `</${tag}>`
-        return `<${tag}${cleanAttrs}${isSelfClosing ? ' /' : ''}>`
-    })
-
-    return result
+    return sanitizeHtmlLib(html, SANITIZE_OPTIONS)
 }

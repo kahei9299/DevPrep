@@ -383,7 +383,7 @@ describe('splitMarkdownSections', () => {
 });
 
 describe('sanitiseHtml', () => {
-    it('strips script tags', () => {
+    it('strips script tags and content', () => {
         expect(sanitiseHtml('<script>alert("xss")</script>')).toBe('');
     });
 
@@ -391,18 +391,30 @@ describe('sanitiseHtml', () => {
         expect(sanitiseHtml('<iframe src="evil.com"></iframe>')).toBe('');
     });
 
-    it('strips event handlers', () => {
+    it('strips event handler attributes', () => {
+        const result = sanitiseHtml('<img onerror="alert(1)" src="x">');
+        expect(result).not.toContain('onerror');
+    });
+
+    it('strips onclick from links', () => {
         const result = sanitiseHtml('<a href="ok.html" onclick="alert(1)">link</a>');
         expect(result).not.toContain('onclick');
         expect(result).toContain('href="ok.html"');
     });
 
     it('rejects javascript: links', () => {
-        expect(sanitiseHtml('<a href="javascript:alert(1)">click</a>')).toBe('click');
+        const result = sanitiseHtml('<a href="javascript:alert(1)">click</a>');
+        expect(result).not.toContain('javascript:');
     });
 
-    it('rejects data: links', () => {
-        expect(sanitiseHtml('<a href="data:text/html,<script>alert(1)</script>">click</a>')).toBe('click');
+    it('rejects javascript: links case-insensitively', () => {
+        const result = sanitiseHtml('<a href="jAvAsCrIpT:alert(1)">click</a>');
+        expect(result).not.toContain('jAvAsCrIpT:');
+    });
+
+    it('rejects data: links on anchors', () => {
+        const result = sanitiseHtml('<a href="data:text/html,<script>alert(1)</script>">click</a>');
+        expect(result).not.toContain('data:');
     });
 
     it('preserves details/summary tags', () => {
@@ -414,21 +426,43 @@ describe('sanitiseHtml', () => {
     });
 
     it('preserves allowed tags', () => {
-        const html = '<p>Text <strong>bold</strong> <em>italic</em></p>';
-        expect(sanitiseHtml(html)).toBe(html);
+        const result = sanitiseHtml('<p>Text <strong>bold</strong> <em>italic</em></p>');
+        expect(result).toContain('<p>');
+        expect(result).toContain('<strong>');
+        expect(result).toContain('<em>');
     });
 
     it('preserves table tags', () => {
-        const html = '<table><tr><td>cell</td></tr></table>';
-        expect(sanitiseHtml(html)).toContain('<table>');
-        expect(sanitiseHtml(html)).toContain('<td>');
+        const result = sanitiseHtml('<table><tr><td>cell</td></tr></table>');
+        expect(result).toContain('<table>');
+        expect(result).toContain('<td>');
+    });
+
+    it('preserves code class attribute for syntax highlighting', () => {
+        const result = sanitiseHtml('<code class="language-python">print("hi")</code>');
+        expect(result).toContain('class="language-python"');
     });
 
     it('strips form tags', () => {
-        expect(sanitiseHtml('<form action="evil"><input type="text"></form>')).toBe('');
+        const result = sanitiseHtml('<form action="evil"><input type="text"></form>');
+        expect(result).not.toContain('<form');
+        expect(result).not.toContain('<input');
     });
 
     it('rejects vbscript: scheme', () => {
-        expect(sanitiseHtml('<a href="vbscript:msgbox">click</a>')).toBe('click');
+        const result = sanitiseHtml('<a href="vbscript:msgbox">click</a>');
+        expect(result).not.toContain('vbscript:');
+    });
+
+    it('handles encoded entity bypass attempts', () => {
+        const result = sanitiseHtml('<img src=x on&#x65;rror=alert(1)>');
+        expect(result).not.toContain('onerror');
+        expect(result).not.toContain('alert');
+    });
+
+    it('handles malformed nested script tags', () => {
+        const result = sanitiseHtml('<scr<script>ipt>alert(1)</script>');
+        expect(result).not.toContain('<script');
+        expect(result).not.toContain('</script');
     });
 });

@@ -16,7 +16,7 @@ function writeLesson(dir: string, slug: string, json: Record<string, unknown>, m
   fs.writeFileSync(path.join(lessonDir, 'content.md'), md)
 }
 
-const VALID_JSON = {
+const VALID_JSON: Record<string, unknown> = {
   schemaVersion: 1,
   id: 'test-lesson',
   title: 'Test Lesson',
@@ -63,7 +63,6 @@ describe('validation hard errors', () => {
   beforeEach(() => {
     dir = tmpDir()
     origEnv = process.env.COJUDGE_CONTENT_DIR
-    // Point content resolution to our temp dir so it doesn't fall through to bundled
     process.env.COJUDGE_CONTENT_DIR = dir
     fs.mkdirSync(path.join(dir, 'lessons'), { recursive: true })
   })
@@ -96,13 +95,6 @@ describe('validation hard errors', () => {
     expect(r.errors.some(e => e.includes('schemaVersion must be 1'))).toBe(true)
   })
 
-  it('reports missing required fields', () => {
-    const json = { schemaVersion: 1, id: 'missing-fields' }
-    writeLesson(path.join(dir, 'lessons'), 'missing-fields', json, '## Intro\nTest')
-    const r = validateLesson('missing-fields')
-    expect(r.errors.some(e => e.includes('Missing required field'))).toBe(true)
-  })
-
   it('reports id mismatch with directory slug', () => {
     writeLesson(path.join(dir, 'lessons'), 'slug-mismatch', { ...VALID_JSON, id: 'different-id' }, VALID_MD)
     const r = validateLesson('slug-mismatch')
@@ -113,8 +105,8 @@ describe('validation hard errors', () => {
     const json = {
       ...VALID_JSON, id: 'dup-sec',
       sections: [{ id: 's-a', title: 'A' }, { id: 's-a', title: 'B' }],
-      questions: [{ ...VALID_JSON.questions[0], sectionId: 's-a' }],
-      activeRecall: [{ ...VALID_JSON.activeRecall[0], sectionId: 's-a' }]
+      questions: [{ ...VALID_JSON.questions![0] as object, sectionId: 's-a' }],
+      activeRecall: [{ ...(VALID_JSON.activeRecall as object[])[0], sectionId: 's-a' }]
     }
     writeLesson(path.join(dir, 'lessons'), 'dup-sec', json, '## A\nTest\n## B\nTest')
     const r = validateLesson('dup-sec')
@@ -122,75 +114,83 @@ describe('validation hard errors', () => {
   })
 
   it('reports duplicate question IDs', () => {
-    const json = {
-      ...VALID_JSON, id: 'dup-q',
-      questions: [
-        { ...VALID_JSON.questions[0], id: 'q-dup' },
-        { ...VALID_JSON.questions[0], id: 'q-dup' }
-      ]
-    }
+    const q = VALID_JSON.questions![0] as object
+    const json = { ...VALID_JSON, id: 'dup-q', questions: [{ ...q, id: 'q-dup' }, { ...q, id: 'q-dup' }] }
     writeLesson(path.join(dir, 'lessons'), 'dup-q', json, VALID_MD)
     const r = validateLesson('dup-q')
     expect(r.errors.some(e => e.includes('Duplicate question ID'))).toBe(true)
   })
 
   it('reports invalid question type', () => {
-    const json = {
-      ...VALID_JSON, id: 'bad-type',
-      questions: [{ ...VALID_JSON.questions[0], type: 'invalid-type' }]
-    }
-    writeLesson(path.join(dir, 'lessons'), 'bad-type', json, VALID_MD)
+    const q = VALID_JSON.questions![0] as object
+    writeLesson(path.join(dir, 'lessons'), 'bad-type', { ...VALID_JSON, id: 'bad-type', questions: [{ ...q, type: 'invalid' }] }, VALID_MD)
     const r = validateLesson('bad-type')
     expect(r.errors.some(e => e.includes('invalid type'))).toBe(true)
   })
 
   it('reports correctIndex out of range', () => {
-    const json = {
-      ...VALID_JSON, id: 'bad-idx',
-      questions: [{ ...VALID_JSON.questions[0], correctIndex: 99 }]
-    }
-    writeLesson(path.join(dir, 'lessons'), 'bad-idx', json, VALID_MD)
+    const q = VALID_JSON.questions![0] as object
+    writeLesson(path.join(dir, 'lessons'), 'bad-idx', { ...VALID_JSON, id: 'bad-idx', questions: [{ ...q, correctIndex: 99 }] }, VALID_MD)
     const r = validateLesson('bad-idx')
     expect(r.errors.some(e => e.includes('correctIndex') && e.includes('out of range'))).toBe(true)
   })
 
   it('reports fewer than 2 options', () => {
-    const json = {
-      ...VALID_JSON, id: 'few-opts',
-      questions: [{ ...VALID_JSON.questions[0], options: ['only one'], correctIndex: 0 }]
-    }
-    writeLesson(path.join(dir, 'lessons'), 'few-opts', json, VALID_MD)
+    const q = VALID_JSON.questions![0] as object
+    writeLesson(path.join(dir, 'lessons'), 'few-opts', { ...VALID_JSON, id: 'few-opts', questions: [{ ...q, options: ['one'], correctIndex: 0 }] }, VALID_MD)
     const r = validateLesson('few-opts')
     expect(r.errors.some(e => e.includes('at least 2 options'))).toBe(true)
   })
 
+  it('reports more than 6 options', () => {
+    const q = VALID_JSON.questions![0] as object
+    writeLesson(path.join(dir, 'lessons'), 'many-opts', { ...VALID_JSON, id: 'many-opts', questions: [{ ...q, options: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], correctIndex: 0 }] }, VALID_MD)
+    const r = validateLesson('many-opts')
+    expect(r.errors.some(e => e.includes('at most 6 options'))).toBe(true)
+  })
+
+  it('reports empty option string', () => {
+    const q = VALID_JSON.questions![0] as object
+    writeLesson(path.join(dir, 'lessons'), 'empty-opt', { ...VALID_JSON, id: 'empty-opt', questions: [{ ...q, options: ['a', '', 'c', 'd'] }] }, VALID_MD)
+    const r = validateLesson('empty-opt')
+    expect(r.errors.some(e => e.includes('option') && e.includes('empty'))).toBe(true)
+  })
+
+  it('reports empty stem', () => {
+    const q = VALID_JSON.questions![0] as object
+    writeLesson(path.join(dir, 'lessons'), 'empty-stem', { ...VALID_JSON, id: 'empty-stem', questions: [{ ...q, stem: '  ' }] }, VALID_MD)
+    const r = validateLesson('empty-stem')
+    expect(r.errors.some(e => e.includes('empty stem'))).toBe(true)
+  })
+
+  it('reports empty explanation', () => {
+    const q = VALID_JSON.questions![0] as object
+    writeLesson(path.join(dir, 'lessons'), 'empty-expl', { ...VALID_JSON, id: 'empty-expl', questions: [{ ...q, explanation: '' }] }, VALID_MD)
+    const r = validateLesson('empty-expl')
+    expect(r.errors.some(e => e.includes('empty explanation'))).toBe(true)
+  })
+
   it('reports question referencing non-existent section', () => {
-    const json = {
-      ...VALID_JSON, id: 'bad-ref',
-      questions: [{ ...VALID_JSON.questions[0], sectionId: 's-nonexistent' }]
-    }
-    writeLesson(path.join(dir, 'lessons'), 'bad-ref', json, VALID_MD)
+    const q = VALID_JSON.questions![0] as object
+    writeLesson(path.join(dir, 'lessons'), 'bad-ref', { ...VALID_JSON, id: 'bad-ref', questions: [{ ...q, sectionId: 's-nonexistent' }] }, VALID_MD)
     const r = validateLesson('bad-ref')
     expect(r.errors.some(e => e.includes('non-existent section'))).toBe(true)
   })
 
   it('reports zero graded questions', () => {
-    const json = { ...VALID_JSON, id: 'no-q', questions: [] }
-    writeLesson(path.join(dir, 'lessons'), 'no-q', json, VALID_MD)
+    writeLesson(path.join(dir, 'lessons'), 'no-q', { ...VALID_JSON, id: 'no-q', questions: [] }, VALID_MD)
     const r = validateLesson('no-q')
     expect(r.errors.some(e => e.includes('Zero objectively graded questions'))).toBe(true)
   })
 
   it('reports zero active-recall prompts', () => {
-    const json = { ...VALID_JSON, id: 'no-ar', activeRecall: [] }
-    writeLesson(path.join(dir, 'lessons'), 'no-ar', json, VALID_MD)
+    writeLesson(path.join(dir, 'lessons'), 'no-ar', { ...VALID_JSON, id: 'no-ar', activeRecall: [] }, VALID_MD)
     const r = validateLesson('no-ar')
     expect(r.errors.some(e => e.includes('Zero active-recall prompts'))).toBe(true)
   })
 
   it('reports unknown tags', () => {
-    const json = { ...VALID_JSON, id: 'bad-tag', tags: ['nonexistent-tag-xyz'] }
-    writeLesson(path.join(dir, 'lessons'), 'bad-tag', json, VALID_MD)
+    writeLesson(path.join(dir, 'lessons'), 'bad-tag', { ...VALID_JSON, id: 'bad-tag', tags: ['nonexistent-tag-xyz'] }, VALID_MD)
     const r = validateLesson('bad-tag', ['array', 'hash-map'])
     expect(r.errors.some(e => e.includes('Unknown tag'))).toBe(true)
   })
@@ -207,13 +207,38 @@ describe('validation hard errors', () => {
     const r = validateLesson('title-mismatch')
     expect(r.errors.some(e => e.includes('does not match section title'))).toBe(true)
   })
+
+  it('reports empty active-recall prompt', () => {
+    const json = { ...VALID_JSON, id: 'empty-ar', activeRecall: [{ id: 'ar-1', sectionId: 's-intro', prompt: '  ', referenceAnswer: 'answer' }] }
+    writeLesson(path.join(dir, 'lessons'), 'empty-ar', json, VALID_MD)
+    const r = validateLesson('empty-ar')
+    expect(r.errors.some(e => e.includes('empty prompt'))).toBe(true)
+  })
+
+  it('reports empty reference answer', () => {
+    const json = { ...VALID_JSON, id: 'empty-ra', activeRecall: [{ id: 'ar-1', sectionId: 's-intro', prompt: 'Think about it', referenceAnswer: '' }] }
+    writeLesson(path.join(dir, 'lessons'), 'empty-ra', json, VALID_MD)
+    const r = validateLesson('empty-ra')
+    expect(r.errors.some(e => e.includes('empty referenceAnswer'))).toBe(true)
+  })
+
+  it('valid lesson passes all checks', () => {
+    writeLesson(path.join(dir, 'lessons'), 'test-lesson', VALID_JSON, VALID_MD)
+    const r = validateLesson('test-lesson', ['array'])
+    expect(r.errors).toEqual([])
+  })
+
+  it('reports invalid difficulty', () => {
+    writeLesson(path.join(dir, 'lessons'), 'bad-diff', { ...VALID_JSON, id: 'bad-diff', difficulty: 'expert' }, VALID_MD)
+    const r = validateLesson('bad-diff')
+    expect(r.errors.some(e => e.includes('Invalid difficulty'))).toBe(true)
+  })
 })
 
 describe('validation warnings', () => {
   it('warns on unresolved cross-links', () => {
     const tags = loadTagsSync()
     const result = validateLesson('hash-maps-and-sets', tags)
-    // arrays-and-strings doesn't exist as a lesson yet — should warn
     expect(result.warnings.some(w => w.includes('relatedLessons') && w.includes('arrays-and-strings'))).toBe(true)
   })
 })

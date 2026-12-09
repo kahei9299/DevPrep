@@ -42,7 +42,7 @@ export function getBundledCoursesDir(): string {
 	return path.resolve('courses');
 }
 
-function isSafeSegment(segment: string): boolean {
+export function isSafeSegment(segment: string): boolean {
 	return (
 		!!segment &&
 		segment !== '.' &&
@@ -432,7 +432,7 @@ async function readSeedManifest(): Promise<{ files: Record<string, string> }> {
 					typeof key === 'string' &&
 					typeof value === 'string' &&
 					/^[0-9a-f]{64}$/.test(value) &&
-					(key.startsWith('problems/') || key.startsWith('courses/')) &&
+					(key.startsWith('problems/') || key.startsWith('courses/') || key.startsWith('lessons/') || key.startsWith('learn/') || key === 'tags.json') &&
 					!key.includes('..') &&
 					!key.includes('\\')
 				) {
@@ -517,41 +517,59 @@ async function pruneEmptyParents(startPath: string, root: string): Promise<void>
 	}
 }
 
-const LESSON_FILES = ['lesson.json', 'content.md'] as const
+type LessonSyncState = 'pristine' | 'modified' | 'partial' | 'new'
 
-function isLessonFileWithModifiedSibling(
-	rel: string,
-	prevFiles: Record<string, string>,
+async function computeLessonSyncStates(
 	bundled: Map<string, { abs: string; hash: string }>,
+	prevFiles: Record<string, string>,
 	root: string
-): boolean {
-	const match = rel.match(/^lessons\/([^/]+)\/(lesson\.json|content\.md)$/)
-	if (!match) return false
-	const [, slug, file] = match
-	const sibling = file === 'lesson.json' ? 'content.md' : 'lesson.json'
-	const siblingRel = `lessons/${slug}/${sibling}`
-	const siblingPrev = prevFiles[siblingRel]
-	if (siblingPrev === undefined) return false
-	const siblingBundled = bundled.get(siblingRel)
-	if (!siblingBundled || siblingBundled.hash === siblingPrev) return false
-	// Sibling's bundled hash changed — check if user copy is modified
-	const siblingUserPath = path.join(root, 'lessons', slug, sibling)
-	try {
-		const siblingUserBuf = readFileSyncSafe(siblingUserPath)
-		if (!siblingUserBuf) return false
-		const siblingUserHash = createHash('sha256').update(siblingUserBuf).digest('hex')
-		return siblingUserHash !== siblingPrev
-	} catch {
-		return false
+): Promise<Map<string, LessonSyncState>> {
+	const states = new Map<string, LessonSyncState>()
+	const seen = new Set<string>()
+	for (const [rel] of bundled) {
+		const match = rel.match(/^lessons\/([^/]+)\/(lesson\.json|content\.md)$/)
+		if (!match || seen.has(match[1])) continue
+		const slug = match[1]
+		seen.add(slug)
+
+		const jsonRel = `lessons/${slug}/lesson.json`
+		const mdRel = `lessons/${slug}/content.md`
+		const jsonUser = path.join(root, 'lessons', slug, 'lesson.json')
+		const mdUser = path.join(root, 'lessons', slug, 'content.md')
+
+		const jsonExists = existsSync(jsonUser)
+		const mdExists = existsSync(mdUser)
+
+		if (!jsonExists && !mdExists) {
+			states.set(slug, 'new')
+			continue
+		}
+
+		const jsonPrev = prevFiles[jsonRel]
+		const mdPrev = prevFiles[mdRel]
+
+		// No baseline for either file = possibly user-created, never overwrite
+		const jsonModified = jsonExists && (
+			jsonPrev === undefined || (await hashFileOrNull(jsonUser)) !== jsonPrev
+		)
+		const mdModified = mdExists && (
+			mdPrev === undefined || (await hashFileOrNull(mdUser)) !== mdPrev
+		)
+
+		if (jsonModified || mdModified) {
+			states.set(slug, 'modified')
+		} else if (jsonExists !== mdExists) {
+			states.set(slug, 'partial')
+		} else {
+			states.set(slug, 'pristine')
+		}
 	}
+	return states
 }
 
-function readFileSyncSafe(filePath: string): Buffer | null {
-	try {
-		return readFileSync(filePath)
-	} catch {
-		return null
-	}
+function getLessonSlugFromRel(rel: string): string | null {
+	const m = rel.match(/^lessons\/([^/]+)\//)
+	return m ? m[1] : null
 }
 
 /**
@@ -581,6 +599,7 @@ async function syncUserContent(): Promise<void> {
 	await fs.mkdir(path.join(root, 'learn'), { recursive: true });
 	const prev = await readSeedManifest();
 	const bundled = await collectBundledFiles();
+	const lessonStates = await computeLessonSyncStates(bundled, prev.files, root);
 	const next: Record<string, string> = {};
 	for (const [rel, { abs, hash: bundledHash }] of bundled) {
 		next[rel] = bundledHash;
@@ -593,32 +612,32 @@ async function syncUserContent(): Promise<void> {
 			userExists = false;
 		}
 		if (!userExists) {
+			// Lesson-level coherence: skip seeding individual files if sibling is modified
+			const lessonSlug = getLessonSlugFromRel(rel);
+			if (lessonSlug) {
+				const state = lessonStates.get(lessonSlug);
+				if (state === 'modified' || state === 'partial') continue;
+			}
 			await fs.mkdir(path.dirname(userPath), { recursive: true });
 			await fs.copyFile(abs, userPath);
 			continue;
 		}
 		const prevHash = prev.files[rel];
-		// No baseline (pre-manifest install, or a user file colliding with a
-		// newly shipped bundled path): preserve, never overwrite blindly.
 		if (prevHash === undefined) continue;
-		// Bundled copy unchanged since the last sync: keep the user file,
-		// whether pristine or edited.
 		if (prevHash === bundledHash) continue;
-		// Bundled copy changed upstream — update only pristine copies.
 		const userHash = await hashFileOrNull(userPath);
 		if (userHash === null) {
 			await fs.mkdir(path.dirname(userPath), { recursive: true });
 			await fs.copyFile(abs, userPath);
 		} else if (userHash === prevHash) {
-			// Coherent lesson sync: if this file is in a lesson dir and its
-			// sibling (lesson.json ↔ content.md) has been user-modified, skip
-			// the update to avoid mixing updated questions with stale prose.
-			if (isLessonFileWithModifiedSibling(rel, prev.files, bundled, root)) {
-				continue;
+			// Lesson-level coherence: if either lesson file is modified, skip update for both
+			const lessonSlug = getLessonSlugFromRel(rel);
+			if (lessonSlug) {
+				const state = lessonStates.get(lessonSlug);
+				if (state === 'modified' || state === 'partial') continue;
 			}
 			await fs.copyFile(abs, userPath);
 		}
-		// Else: user-edited (or already matching the new bundled file) — preserve.
 	}
 	for (const rel of Object.keys(prev.files)) {
 		if (bundled.has(rel)) continue;
@@ -627,6 +646,9 @@ async function syncUserContent(): Promise<void> {
 		const userHash = await hashFileOrNull(userPath);
 		if (userHash === null) continue;
 		if (userHash === prev.files[rel]) {
+			// Lesson-level coherence on removal: don't remove pristine file if sibling is modified
+			const lessonSlug = getLessonSlugFromRel(rel);
+			if (lessonSlug && lessonStates.get(lessonSlug) === 'modified') continue;
 			try {
 				await fs.rm(userPath, { force: true });
 			} catch {
@@ -634,7 +656,6 @@ async function syncUserContent(): Promise<void> {
 			}
 			await pruneEmptyParents(userPath, root);
 		}
-		// Edited copies of upstream-removed files are kept (now custom).
 	}
 	await writeSeedManifest(next);
 	const readmePath = path.join(root, 'README.md');

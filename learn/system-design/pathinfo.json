@@ -1,16 +1,17 @@
 {
+  "id": "system-design",
   "title": "System Design",
   "description": "Structured system design topics for technical interviews. Covers requirements analysis, networking, caching, storage, distributed systems, reliability, observability, and case studies.",
-  "category-order": [
-    "fundamentals",
-    "infrastructure",
-    "distributed",
-    "case-studies"
+  "topic-order": [
+    "Requirements and Estimation",
+    "Networking and Proxies",
+    "Caching",
+    "Storage"
   ],
-  "lessons-of-category": {
-    "fundamentals": [],
-    "infrastructure": [],
-    "distributed": [],
-    "case-studies": []
+  "lessons-of-topic": {
+    "Requirements and Estimation": [],
+    "Networking and Proxies": [],
+    "Caching": [],
+    "Storage": []
   }
 }
