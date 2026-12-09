@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "id": "hash-maps-and-sets",
+  "title": "Hash Maps and Sets",
+  "difficulty": "beginner",
+  "domain": "cs-fundamentals",
+  "topic": "Hash Maps and Sets",
+  "tags": ["hash-map", "set", "collision-resolution", "amortized-analysis", "complexity-analysis"],
+  "sections": [
+    { "id": "s-intro", "title": "What Are Hash Maps and Sets?" },
+    { "id": "s-internals", "title": "How Hash Maps Work Internally" },
+    { "id": "s-operations", "title": "Operations and Complexity" },
+    { "id": "s-collisions", "title": "Collision Resolution Strategies" },
+    { "id": "s-interview", "title": "Interview Patterns and Pitfalls" }
+  ],
+  "questions": [
+    {
+      "id": "q-what-is-hashmap",
+      "sectionId": "s-intro",
+      "type": "mcq",
+      "stem": "Which of the following best describes a hash map?",
+      "options": [
+        "A data structure that maps keys to values using a hash function for O(1) average-case access",
+        "A sorted array of key-value pairs with O(log n) lookup via binary search",
+        "A balanced binary tree that stores keys in sorted order",
+        "A linked list of key-value pairs searched sequentially"
+      ],
+      "correctIndex": 0,
+      "explanation": "A hash map uses a hash function to compute a bucket index from the key, providing O(1) average-case access. Sorted arrays use binary search (O(log n)), trees maintain sorted order (O(log n)), and linked lists require sequential search (O(n))."
+    },
+    {
+      "id": "q-output-dict",
+      "sectionId": "s-internals",
+      "type": "code-output",
+      "stem": "What does this Python code print?\n\n```python\nd = {}\nfor i in range(5):\n    d[i % 3] = i\nprint(sorted(d.items()))\n```",
+      "options": [
+        "[(0, 0), (1, 1), (2, 2)]",
+        "[(0, 3), (1, 4), (2, 2)]",
+        "[(0, 0), (1, 1), (2, 2), (0, 3), (1, 4)]",
+        "[(0, 3), (1, 1), (2, 2)]"
+      ],
+      "correctIndex": 1,
+      "explanation": "The loop assigns d[0]=0, d[1]=1, d[2]=2, d[0]=3 (overwrites), d[1]=4 (overwrites). Final state: {0: 3, 1: 4, 2: 2}. Sorted items: [(0, 3), (1, 4), (2, 2)]."
+    },
+    {
+      "id": "q-avg-lookup",
+      "sectionId": "s-operations",
+      "type": "perf",
+      "stem": "Consider these two approaches to checking whether a list of n integers contains any duplicates:\n\n**Approach A:** Sort the list, then scan for adjacent equal elements.\n**Approach B:** Insert each element into a hash set; if an insert finds the element already present, return true.\n\nWhich has better asymptotic time complexity on average?",
+      "options": [
+        "Approach B — O(n) expected time vs. O(n log n) for sorting, because hash set operations are O(1) amortised",
+        "Approach A — O(n log n) is tight and sorting has no pathological cases, unlike hashing",
+        "They are equivalent — both are O(n log n)",
+        "Approach B — but only for small n; Approach A wins for large n due to hash set memory overhead"
+      ],
+      "correctIndex": 0,
+      "explanation": "Approach B runs in O(n) expected time because each hash set insert and membership test is O(1) amortised. Approach A requires O(n log n) for comparison-based sorting. The asymptotic advantage holds regardless of n. Note: wall-clock performance depends on constant factors, cache behaviour and hash quality — sorting can be faster in practice for some workloads despite worse asymptotics."
+    },
+    {
+      "id": "q-debug-counter",
+      "sectionId": "s-operations",
+      "type": "debug",
+      "stem": "This function should return the most frequent element in a non-empty list. If there is a tie, any of the most frequent elements is acceptable. What is the bug?\n\n```python\ndef most_frequent(nums):\n    counts = {}\n    for n in nums:\n        counts[n] = counts.get(n, 0) + 1\n    max_count = 0\n    result = nums[0]\n    for key, val in counts.items():\n        if val >= max_count:\n            max_count = val\n            result = key\n    return result\n```\n\nAssume `nums` is always a non-empty list of integers.",
+      "options": [
+        "The >= comparison should be >; using >= makes the result depend on dict iteration order when counts are tied",
+        "counts.get(n, 0) should be counts.get(n, 1) since the first occurrence should count as 1",
+        "max_count should be initialised to 1, not 0, since every element appears at least once",
+        "There is no bug — the function correctly returns a most frequent element for any non-empty input"
+      ],
+      "correctIndex": 3,
+      "explanation": "Given a non-empty list and ties-allowed semantics, the function is correct. `max_count = 0` works because every element has count ≥ 1, so the first dict entry immediately becomes the result. The `>=` comparison means ties are broken by dict iteration order, which is acceptable when any tied element is valid. `counts.get(n, 0) + 1` correctly produces 1 for the first occurrence. Option A describes a real design consideration but not a bug given the stated requirements."
+    },
+    {
+      "id": "q-worst-case",
+      "sectionId": "s-collisions",
+      "type": "mcq",
+      "stem": "Assuming a hash map implementation using **separate chaining with linked lists**, what is the worst-case time complexity of a lookup, and when does it occur?",
+      "options": [
+        "O(n) — when all keys hash to the same bucket, the chain becomes a linked list of length n",
+        "O(log n) — the hash function distributes keys logarithmically even in the worst case",
+        "O(1) — hash maps always provide constant-time lookup regardless of collisions",
+        "O(n²) — when the hash function produces quadratic clustering in the linked list"
+      ],
+      "correctIndex": 0,
+      "explanation": "With separate chaining using linked lists, if all n keys hash to the same bucket (a pathological hash function or adversarial input), every lookup must traverse the entire chain — O(n). Note: Java 8+ mitigates this by converting long chains to balanced trees (O(log n) worst case), but the question specifies linked-list chaining."
+    },
+    {
+      "id": "q-scenario-cache",
+      "sectionId": "s-interview",
+      "type": "scenario",
+      "stem": "You are designing an in-memory cache for a web service that handles 50,000 requests per second. The cache maps string URLs to response objects. Requirements:\n\n- O(1) average lookup and insertion.\n- Maximum 10,000 entries; evict the least recently used entry when full.\n- Must handle concurrent reads from multiple threads.\n\nWhich combination of data structures is most appropriate for the core cache?",
+      "options": [
+        "A hash map for O(1) key lookup combined with a doubly linked list for LRU eviction order",
+        "A balanced BST (e.g., TreeMap) with LRU timestamps as keys",
+        "A simple array with linear scan, since 10,000 entries is small",
+        "A hash map alone with periodic full scans to find the LRU entry"
+      ],
+      "correctIndex": 0,
+      "explanation": "The classic LRU cache uses a hash map (O(1) lookup by key) combined with a doubly linked list (O(1) move-to-front on access, O(1) eviction from tail). A BST would give O(log n) operations. Linear scan is O(n) per lookup — too slow at 50K req/s. A hash map with periodic scans has O(n) eviction cost. Note on concurrency: the requirement mentions concurrent reads. In practice, concurrent access to the LRU list (which updates on every read due to recency tracking) requires synchronisation — either a mutex (which serialises access) or a concurrent data structure like a lock-free hash map with sharded LRU segments. This is a common follow-up discussion point in system design interviews."
+    },
+    {
+      "id": "q-ub-iterator",
+      "sectionId": "s-interview",
+      "type": "ub",
+      "stem": "Which line, if any, causes undefined behavior in this C++ code?\n\n```cpp\n#include <unordered_map>\n#include <iostream>\n\nint main() {\n    std::unordered_map<int, int> m = {{1,10},{2,20},{3,30}};\n    for (auto it = m.begin(); it != m.end(); ++it) {  // line 1\n        if (it->second == 20) {                        // line 2\n            m.erase(it);                               // line 3\n        }                                              // line 4\n    }\n    std::cout << m.size() << std::endl;                // line 5\n    return 0;\n}\n```",
+      "options": [
+        "The ++it on line 1 — after m.erase(it) on line 3 invalidates the iterator, the subsequent loop increment uses an invalidated iterator",
+        "Line 1 — iterating an unordered_map has no guaranteed order, which is undefined behavior",
+        "Line 5 — size() after erase may return an incorrect value",
+        "No undefined behavior — erase(it) returns a valid iterator to the next element, and the loop uses it correctly"
+      ],
+      "correctIndex": 0,
+      "explanation": "The call `m.erase(it)` on line 3 is itself well-defined and returns a valid iterator to the next element. However, the code discards that return value. When the for-loop reaches `++it` on line 1, it increments the now-invalidated iterator — this is undefined behavior. The fix is `it = m.erase(it)` (capture the returned iterator) with an `else ++it` branch to avoid double-increment. Note: unordered iteration order is unspecified (implementation-defined), not undefined behavior."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-implement-put",
+      "sectionId": "s-internals",
+      "prompt": "Without looking at the lesson, write pseudocode for a hash map's `put(key, value)` method using separate chaining. Consider: hash computation, bucket selection, existing key update, and when to resize.",
+      "referenceAnswer": "1. Compute `index = hash(key) % capacity`.\n2. Walk the linked list at `buckets[index]`.\n3. If a node with matching key exists → update its value → return.\n4. Otherwise, create a new node (key, value) and prepend to the list.\n5. Increment `size`.\n6. If `size / capacity > loadFactor` (e.g., 0.75) → allocate a new array of `2 * capacity` buckets → rehash every entry into the new array → replace the old array."
+    },
+    {
+      "id": "ar-two-sum-approach",
+      "sectionId": "s-interview",
+      "prompt": "Explain how you would use a hash map to solve the Two Sum problem (find two numbers in an array that add to a target) in O(n) time. Walk through your approach step by step as if in an interview.",
+      "referenceAnswer": "Create an empty hash map `seen` mapping value → index. Iterate through the array. For each element `nums[i]`, compute `complement = target - nums[i]`. If `complement` is in `seen`, return `[seen[complement], i]`. Otherwise, store `seen[nums[i]] = i`. This works because by the time we reach the second number of a valid pair, the first number is already in the map. One pass, O(n) time, O(n) space."
+    }
+  ],
+  "relatedProblems": ["two-sum", "group-anagrams", "valid-anagram", "contains-duplicate", "top-k-frequent-elements"],
+  "relatedLessons": ["arrays-and-strings"],
+  "exerciseSlugs": [],
+  "references": [
+    "Cormen, Leiserson, Rivest, Stein. Introduction to Algorithms, 4th ed., Chapter 11: Hash Tables.",
+    "Sedgewick, Wayne. Algorithms, 4th ed., §3.4: Hash Tables.",
+    "https://en.wikipedia.org/wiki/Hash_table",
+    "https://docs.python.org/3/library/stdtypes.html#mapping-types-dict",
+    "https://en.cppreference.com/w/cpp/container/unordered_map"
+  ]
+}

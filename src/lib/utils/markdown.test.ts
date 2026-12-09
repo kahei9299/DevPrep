@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { renderMarkdown, renderMarkdownPlain, htmlToMarkdown, highlightCodeHtml, removeFencedCodeBlock, isUrlLike, normalizeUrl, linkHtml, parsePlaygroundFileId, playgroundFileHref } from './markdown';
+import { renderMarkdown, renderMarkdownPlain, htmlToMarkdown, highlightCodeHtml, removeFencedCodeBlock, isUrlLike, normalizeUrl, linkHtml, parsePlaygroundFileId, playgroundFileHref, splitMarkdownSections, sanitiseHtml } from './markdown';
 
 describe('markdown utils', () => {
     it('renders markdown with the interactive code-block renderer', () => {
@@ -325,5 +325,110 @@ describe('markdown utils', () => {
         const checked = htmlToMarkdown('<ul><li><input type="checkbox" checked=""> item</li></ul>');
         expect(unchecked).toMatch(/\[\s\]\s+item/);
         expect(checked).toMatch(/\[x\]\s+item/i);
+    });
+});
+
+describe('splitMarkdownSections', () => {
+    it('splits on H2 headings', () => {
+        const md = '## First\nContent 1\n## Second\nContent 2\n';
+        const sections = splitMarkdownSections(md);
+        expect(sections).toHaveLength(2);
+        expect(sections[0].title).toBe('First');
+        expect(sections[1].title).toBe('Second');
+    });
+
+    it('does NOT split on ## inside fenced code blocks', () => {
+        const md = '## Real Section\n\nSome text.\n\n```python\n## This is a comment\nprint("hello")\n```\n\n## Another Section\n\nMore text.\n';
+        const sections = splitMarkdownSections(md);
+        expect(sections).toHaveLength(2);
+        expect(sections[0].title).toBe('Real Section');
+        expect(sections[1].title).toBe('Another Section');
+        expect(sections[0].markdown).toContain('## This is a comment');
+    });
+
+    it('handles no H2 headings as a single section', () => {
+        const md = 'Just some text with no headings.\n';
+        const sections = splitMarkdownSections(md);
+        expect(sections).toHaveLength(1);
+        expect(sections[0].title).toBe('');
+    });
+
+    it('handles preamble before first H2', () => {
+        const md = 'Preamble text.\n\n## First Section\n\nContent.\n';
+        const sections = splitMarkdownSections(md);
+        expect(sections).toHaveLength(1);
+        expect(sections[0].title).toBe('First Section');
+        expect(sections[0].markdown).toContain('Preamble');
+    });
+
+    it('assigns IDs from sectionDefs when provided', () => {
+        const md = '## Intro\nText\n## Details\nMore\n';
+        const defs = [{ id: 's-intro', title: 'Intro' }, { id: 's-details', title: 'Details' }];
+        const sections = splitMarkdownSections(md, defs);
+        expect(sections[0].id).toBe('s-intro');
+        expect(sections[1].id).toBe('s-details');
+    });
+
+    it('generates IDs from titles when no defs', () => {
+        const md = '## Hello World\nText\n';
+        const sections = splitMarkdownSections(md);
+        expect(sections[0].id).toBe('s-hello-world');
+    });
+
+    it('handles triple-backtick with language specifier', () => {
+        const md = '## Section\n\n```cpp\n## not a heading\nint main() {}\n```\n';
+        const sections = splitMarkdownSections(md);
+        expect(sections).toHaveLength(1);
+    });
+});
+
+describe('sanitiseHtml', () => {
+    it('strips script tags', () => {
+        expect(sanitiseHtml('<script>alert("xss")</script>')).toBe('');
+    });
+
+    it('strips iframe tags', () => {
+        expect(sanitiseHtml('<iframe src="evil.com"></iframe>')).toBe('');
+    });
+
+    it('strips event handlers', () => {
+        const result = sanitiseHtml('<a href="ok.html" onclick="alert(1)">link</a>');
+        expect(result).not.toContain('onclick');
+        expect(result).toContain('href="ok.html"');
+    });
+
+    it('rejects javascript: links', () => {
+        expect(sanitiseHtml('<a href="javascript:alert(1)">click</a>')).toBe('click');
+    });
+
+    it('rejects data: links', () => {
+        expect(sanitiseHtml('<a href="data:text/html,<script>alert(1)</script>">click</a>')).toBe('click');
+    });
+
+    it('preserves details/summary tags', () => {
+        const html = '<details><summary>Click</summary><p>Content</p></details>';
+        const result = sanitiseHtml(html);
+        expect(result).toContain('<details>');
+        expect(result).toContain('<summary>');
+        expect(result).toContain('<p>');
+    });
+
+    it('preserves allowed tags', () => {
+        const html = '<p>Text <strong>bold</strong> <em>italic</em></p>';
+        expect(sanitiseHtml(html)).toBe(html);
+    });
+
+    it('preserves table tags', () => {
+        const html = '<table><tr><td>cell</td></tr></table>';
+        expect(sanitiseHtml(html)).toContain('<table>');
+        expect(sanitiseHtml(html)).toContain('<td>');
+    });
+
+    it('strips form tags', () => {
+        expect(sanitiseHtml('<form action="evil"><input type="text"></form>')).toBe('');
+    });
+
+    it('rejects vbscript: scheme', () => {
+        expect(sanitiseHtml('<a href="vbscript:msgbox">click</a>')).toBe('click');
     });
 });

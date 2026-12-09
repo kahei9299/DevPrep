@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -264,6 +264,119 @@ export async function listCourseIds(): Promise<string[]> {
 	return [...seen].sort();
 }
 
+// ── Lessons ──────────────────────────────────────────────────
+
+export function getLessonsDir(): string {
+	return path.join(getContentRoot(), 'lessons');
+}
+
+export function getBundledLessonsDir(): string {
+	return path.resolve('lessons');
+}
+
+export function resolveLessonDirSync(slug: string): string {
+	if (!isSafeSegment(slug)) throw new Error(`Invalid lesson ID: ${slug}`);
+	const userDir = path.join(getLessonsDir(), slug);
+	try {
+		if (existsSync(userDir)) return userDir;
+	} catch {
+		// ignore
+	}
+	return path.join(getBundledLessonsDir(), slug);
+}
+
+export function resolveLessonFileSync(slug: string, ...rest: string[]): string {
+	if (!isSafeSegment(slug)) throw new Error(`Invalid lesson ID: ${slug}`);
+	for (const segment of rest) {
+		if (!isSafeSegment(segment)) throw new Error(`Invalid path segment: ${segment}`);
+	}
+	const userPath = path.join(getLessonsDir(), slug, ...rest);
+	try {
+		if (existsSync(userPath)) return userPath;
+	} catch {
+		// ignore
+	}
+	const bundledPath = path.join(getBundledLessonsDir(), slug, ...rest);
+	try {
+		if (existsSync(bundledPath)) return bundledPath;
+	} catch {
+		// ignore
+	}
+	return userPath;
+}
+
+export async function listLessonSlugs(): Promise<string[]> {
+	const seen = new Set<string>();
+	for (const dir of [getLessonsDir(), getBundledLessonsDir()]) {
+		try {
+			const entries = await fs.readdir(dir, { withFileTypes: true });
+			for (const entry of entries) {
+				if (entry.isDirectory()) seen.add(entry.name);
+			}
+		} catch {
+			// missing dir is fine
+		}
+	}
+	return [...seen].sort();
+}
+
+// ── Learning Paths ───────────────────────────────────────────
+
+export function getLearnDir(): string {
+	return path.join(getContentRoot(), 'learn');
+}
+
+export function getBundledLearnDir(): string {
+	return path.resolve('learn');
+}
+
+export function resolveLearnFileSync(pathId: string, ...rest: string[]): string {
+	if (!isSafeSegment(pathId)) throw new Error(`Invalid path ID: ${pathId}`);
+	for (const segment of rest) {
+		if (!isSafeSegment(segment)) throw new Error(`Invalid path segment: ${segment}`);
+	}
+	const userPath = path.join(getLearnDir(), pathId, ...rest);
+	try {
+		if (existsSync(userPath)) return userPath;
+	} catch {
+		// ignore
+	}
+	const bundledPath = path.join(getBundledLearnDir(), pathId, ...rest);
+	try {
+		if (existsSync(bundledPath)) return bundledPath;
+	} catch {
+		// ignore
+	}
+	return userPath;
+}
+
+export async function listPathIds(): Promise<string[]> {
+	const seen = new Set<string>();
+	for (const dir of [getLearnDir(), getBundledLearnDir()]) {
+		try {
+			const entries = await fs.readdir(dir, { withFileTypes: true });
+			for (const entry of entries) {
+				if (entry.isDirectory()) seen.add(entry.name);
+			}
+		} catch {
+			// missing dir is fine
+		}
+	}
+	return [...seen].sort();
+}
+
+// ── Tags ─────────────────────────────────────────────────────
+
+export function resolveTagsFileSync(): string {
+	const userPath = path.join(getContentRoot(), 'tags.json');
+	try {
+		if (existsSync(userPath)) return userPath;
+	} catch {
+		// ignore
+	}
+	return path.resolve('tags.json');
+}
+
 const USER_README = `# Cojudge content
 
 This folder is yours. Cojudge reads problems and courses from here first.
@@ -367,21 +480,30 @@ async function collectFilesRecursive(
 	}
 }
 
-/** All bundled files under problems/ and courses/, keyed by posix-style rel path. */
+/** All bundled files under problems/, courses/, lessons/, learn/, and tags.json. */
 async function collectBundledFiles(): Promise<Map<string, { abs: string; hash: string }>> {
 	const out = new Map<string, { abs: string; hash: string }>();
 	await collectFilesRecursive(getBundledProblemsDir(), 'problems', out);
 	await collectFilesRecursive(getBundledCoursesDir(), 'courses', out);
+	await collectFilesRecursive(getBundledLessonsDir(), 'lessons', out);
+	await collectFilesRecursive(getBundledLearnDir(), 'learn', out);
+	const bundledTags = path.resolve('tags.json');
+	const tagsHash = await hashFileOrNull(bundledTags);
+	if (tagsHash !== null) out.set('tags.json', { abs: bundledTags, hash: tagsHash });
 	return out;
 }
 
 async function pruneEmptyParents(startPath: string, root: string): Promise<void> {
 	const stop = path.resolve(root);
-	const problemsDir = path.join(stop, 'problems');
-	const coursesDir = path.join(stop, 'courses');
+	const protectedDirs = new Set([
+		path.join(stop, 'problems'),
+		path.join(stop, 'courses'),
+		path.join(stop, 'lessons'),
+		path.join(stop, 'learn'),
+	]);
 	let dir = path.dirname(startPath);
 	while (dir.startsWith(stop) && path.resolve(dir) !== stop) {
-		if (path.resolve(dir) === problemsDir || path.resolve(dir) === coursesDir) break;
+		if (protectedDirs.has(path.resolve(dir))) break;
 		try {
 			const entries = await fs.readdir(dir);
 			if (entries.length > 0) break;
@@ -392,6 +514,43 @@ async function pruneEmptyParents(startPath: string, root: string): Promise<void>
 		const parent = path.dirname(dir);
 		if (parent === dir) break;
 		dir = parent;
+	}
+}
+
+const LESSON_FILES = ['lesson.json', 'content.md'] as const
+
+function isLessonFileWithModifiedSibling(
+	rel: string,
+	prevFiles: Record<string, string>,
+	bundled: Map<string, { abs: string; hash: string }>,
+	root: string
+): boolean {
+	const match = rel.match(/^lessons\/([^/]+)\/(lesson\.json|content\.md)$/)
+	if (!match) return false
+	const [, slug, file] = match
+	const sibling = file === 'lesson.json' ? 'content.md' : 'lesson.json'
+	const siblingRel = `lessons/${slug}/${sibling}`
+	const siblingPrev = prevFiles[siblingRel]
+	if (siblingPrev === undefined) return false
+	const siblingBundled = bundled.get(siblingRel)
+	if (!siblingBundled || siblingBundled.hash === siblingPrev) return false
+	// Sibling's bundled hash changed — check if user copy is modified
+	const siblingUserPath = path.join(root, 'lessons', slug, sibling)
+	try {
+		const siblingUserBuf = readFileSyncSafe(siblingUserPath)
+		if (!siblingUserBuf) return false
+		const siblingUserHash = createHash('sha256').update(siblingUserBuf).digest('hex')
+		return siblingUserHash !== siblingPrev
+	} catch {
+		return false
+	}
+}
+
+function readFileSyncSafe(filePath: string): Buffer | null {
+	try {
+		return readFileSync(filePath)
+	} catch {
+		return null
 	}
 }
 
@@ -418,6 +577,8 @@ async function syncUserContent(): Promise<void> {
 	const root = getContentRoot();
 	await fs.mkdir(path.join(root, 'problems'), { recursive: true });
 	await fs.mkdir(path.join(root, 'courses'), { recursive: true });
+	await fs.mkdir(path.join(root, 'lessons'), { recursive: true });
+	await fs.mkdir(path.join(root, 'learn'), { recursive: true });
 	const prev = await readSeedManifest();
 	const bundled = await collectBundledFiles();
 	const next: Record<string, string> = {};
@@ -449,13 +610,19 @@ async function syncUserContent(): Promise<void> {
 			await fs.mkdir(path.dirname(userPath), { recursive: true });
 			await fs.copyFile(abs, userPath);
 		} else if (userHash === prevHash) {
+			// Coherent lesson sync: if this file is in a lesson dir and its
+			// sibling (lesson.json ↔ content.md) has been user-modified, skip
+			// the update to avoid mixing updated questions with stale prose.
+			if (isLessonFileWithModifiedSibling(rel, prev.files, bundled, root)) {
+				continue;
+			}
 			await fs.copyFile(abs, userPath);
 		}
 		// Else: user-edited (or already matching the new bundled file) — preserve.
 	}
 	for (const rel of Object.keys(prev.files)) {
 		if (bundled.has(rel)) continue;
-		if (!rel.startsWith('problems/') && !rel.startsWith('courses/')) continue;
+		if (!rel.startsWith('problems/') && !rel.startsWith('courses/') && !rel.startsWith('lessons/') && !rel.startsWith('learn/') && rel !== 'tags.json') continue;
 		const userPath = path.join(root, ...rel.split('/'));
 		const userHash = await hashFileOrNull(userPath);
 		if (userHash === null) continue;
@@ -533,8 +700,12 @@ export function ensureUserContentSeeded(): Promise<void> {
 					const root = getContentRoot();
 					await fs.mkdir(path.join(root, 'problems'), { recursive: true });
 					await fs.mkdir(path.join(root, 'courses'), { recursive: true });
+					await fs.mkdir(path.join(root, 'lessons'), { recursive: true });
+					await fs.mkdir(path.join(root, 'learn'), { recursive: true });
 					await copyMissingRecursive(getBundledProblemsDir(), getProblemsDir());
 					await copyMissingRecursive(getBundledCoursesDir(), getCoursesDir());
+					await copyMissingRecursive(getBundledLessonsDir(), getLessonsDir());
+					await copyMissingRecursive(getBundledLearnDir(), getLearnDir());
 					const readmePath = path.join(root, 'README.md');
 					try {
 						await fs.access(readmePath);

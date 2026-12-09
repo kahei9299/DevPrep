@@ -1024,3 +1024,136 @@ export function removeFencedCodeBlock(markdown: string, language: string, conten
     if (start >= 0) kept.push(...lines.slice(start));
     return (removed ? kept.join('\n') : markdown).replace(/\n{3,}/g, '\n\n');
 }
+
+// ── H2 Section Splitting ──────────────────────────────────────
+
+export interface MarkdownSection {
+    id: string
+    title: string
+    markdown: string
+}
+
+/**
+ * Split Markdown into sections at H2 (`##`) boundaries using marked's lexer.
+ * Code-fence-safe: `##` inside fenced blocks is not treated as a heading.
+ * Content before the first H2 is included in the first section (preamble).
+ */
+export function splitMarkdownSections(
+    md: string,
+    sectionDefs?: Array<{ id: string; title: string }>
+): MarkdownSection[] {
+    const tokens = marked.lexer(md)
+    const sections: MarkdownSection[] = []
+    let currentRaw = ''
+    let currentTitle = ''
+
+    for (const token of tokens) {
+        if (token.type === 'heading' && (token as { depth: number }).depth === 2) {
+            if (currentTitle || currentRaw.trim()) {
+                sections.push({ id: '', title: currentTitle, markdown: currentRaw })
+            }
+            currentTitle = token.text ?? ''
+            currentRaw = token.raw ?? ''
+        } else {
+            currentRaw += token.raw ?? ''
+        }
+    }
+    if (currentTitle || currentRaw.trim()) {
+        sections.push({ id: '', title: currentTitle, markdown: currentRaw })
+    }
+
+    // Strip preamble (content before first H2) — fold into first section if it exists
+    if (sections.length > 0 && !sections[0].title) {
+        if (sections.length > 1) {
+            sections[1].markdown = sections[0].markdown + sections[1].markdown
+            sections.shift()
+        }
+    }
+
+    // Assign IDs from sectionDefs or generate from titles
+    for (let i = 0; i < sections.length; i++) {
+        if (sectionDefs && i < sectionDefs.length) {
+            sections[i].id = sectionDefs[i].id
+        } else {
+            sections[i].id = `s-${sections[i].title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
+        }
+    }
+
+    return sections
+}
+
+// ── HTML Sanitisation ─────────────────────────────────────────
+
+const ALLOWED_TAGS = new Set([
+    'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+    'p', 'br', 'hr', 'blockquote', 'pre', 'code',
+    'strong', 'b', 'em', 'i', 'u', 's', 'del',
+    'ul', 'ol', 'li',
+    'table', 'thead', 'tbody', 'tr', 'th', 'td',
+    'a', 'img',
+    'details', 'summary',
+    'div', 'span',
+    'sup', 'sub',
+])
+
+const UNSAFE_SCHEMES = /^\s*(javascript|data|vbscript)\s*:/i
+const EVENT_HANDLER = /^on[a-z]/i
+
+const STRIP_CONTENT_TAGS = new Set(['script', 'style', 'iframe', 'object', 'embed', 'form'])
+
+/**
+ * Sanitise HTML for safe rendering. Strips disallowed tags (and their content
+ * for dangerous elements), event handler attributes, and unsafe link schemes.
+ * Allowlist-based: only known-safe tags pass through.
+ */
+export function sanitiseHtml(html: string): string {
+    // 1. Strip dangerous elements entirely (tag + content)
+    let result = html
+    for (const tag of STRIP_CONTENT_TAGS) {
+        const pattern = new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}>`, 'gi')
+        result = result.replace(pattern, '')
+        // Self-closing or unclosed
+        result = result.replace(new RegExp(`<${tag}\\b[^>]*/?>`, 'gi'), '')
+    }
+
+    // 2. Strip <a> tags with unsafe schemes (keep content, remove tags)
+    result = result.replace(/<a\s+[^>]*href\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))[^>]*>([\s\S]*?)<\/a>/gi, (match, h1, h2, h3, content) => {
+        const href = h1 ?? h2 ?? h3 ?? ''
+        if (UNSAFE_SCHEMES.test(href)) return content
+        return match
+    })
+
+    // 3. Filter remaining tags: allowlist + attribute cleaning
+    result = result.replace(/<\/?([a-zA-Z][a-zA-Z0-9]*)((?:\s+[^>]*)?)\s*\/?>/g, (match, tagName: string, attrs: string) => {
+        const tag = tagName.toLowerCase()
+        if (!ALLOWED_TAGS.has(tag)) return ''
+
+        const cleanAttrs = (attrs || '').replace(/\s+([a-zA-Z-]+)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/g, (_: string, attrName: string) => {
+            if (EVENT_HANDLER.test(attrName)) return ''
+            return _
+        })
+
+        if (tag === 'a') {
+            const hrefMatch = cleanAttrs.match(/href\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))/)
+            if (hrefMatch) {
+                const href = hrefMatch[1] ?? hrefMatch[2] ?? hrefMatch[3] ?? ''
+                if (UNSAFE_SCHEMES.test(href)) return ''
+            }
+        }
+
+        if (tag === 'img') {
+            const srcMatch = cleanAttrs.match(/src\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))/)
+            if (srcMatch) {
+                const src = srcMatch[1] ?? srcMatch[2] ?? srcMatch[3] ?? ''
+                if (UNSAFE_SCHEMES.test(src)) return ''
+            }
+        }
+
+        const isClosing = match.startsWith('</')
+        const isSelfClosing = match.endsWith('/>')
+        if (isClosing) return `</${tag}>`
+        return `<${tag}${cleanAttrs}${isSelfClosing ? ' /' : ''}>`
+    })
+
+    return result
+}
