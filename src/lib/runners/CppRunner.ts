@@ -67,7 +67,7 @@ export class CppRunner extends ProgramRunner {
             await ProgramRunner.ensureTimeInstalled(this.container);
 
             const exec = await this.container.exec({
-                Cmd: ['/bin/sh', '-c', 'g++ -std=c++17 -O2 -pipe -g -rdynamic -o main Main.cpp'],
+                Cmd: ['/bin/sh', '-c', 'g++ -std=c++20 -O2 -pipe -g -rdynamic -o main Main.cpp'],
                 AttachStdout: true,
                 AttachStderr: true
             });

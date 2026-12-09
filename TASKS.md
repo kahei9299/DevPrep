@@ -289,6 +289,37 @@ This is the authoritative development milestone tracker for DevPrep. Each milest
 
 ---
 
+## C++20 Reference Solutions & Language Standardisation
+
+**Objective:** Standardise DevPrep's C++ environment on C++20 (GCC 13) and add C++20 reference solutions for all 250 NeetCode problems.
+
+**Status:** Complete (pending review). Runtime verification pending Docker availability.
+
+**Scope:**
+- C++20 compiler standardisation across all C++ execution paths.
+- Reference solution viewer with Python/C++20 language selector.
+- 250 C++20 reference solutions with approach, complexity, edge cases.
+- C++20 cheatsheet upgrade.
+- UI label consistency.
+- Verification manifest.
+
+**Acceptance criteria:**
+
+- [x] GCC 13 uses -std=c++20 in CppRunner, PlaygroundRunners, DebugRunner.
+- [x] C++20 cheatsheet with containers, ranges, span, popcount, bit_width.
+- [x] Reference viewer supports Python and C++20 with language tabs.
+- [x] 250/250 NeetCode problems have solution.cpp.md files.
+- [x] 250/250 statically checked (code fence, required headings).
+- [ ] Runtime verification pending — requires Docker.
+- [x] Existing Python solutions preserved (250/250 unchanged).
+- [x] 424 tests pass, 0 new TypeScript errors, build succeeds.
+
+**Evidence:**
+- Verification manifest: docs/cpp-reference-manifest.json
+- Verification script: scripts/verify-cpp-references.mjs
+
+---
+
 ## M5 — Learning Platform Expansion
 
 **Objective:** Add CS fundamentals, programming language lessons, and MCQs.

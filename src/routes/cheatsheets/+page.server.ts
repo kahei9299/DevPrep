@@ -5,7 +5,7 @@ import type { PageServerLoad } from './$types'
 
 const LANGUAGES = [
   { id: 'python', label: 'Python 3.11' },
-  { id: 'cpp', label: 'C++17' },
+  { id: 'cpp', label: 'C++20' },
   { id: 'java', label: 'Java 22' }
 ] as const
 

@@ -1,8 +1,16 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { error } from '@sveltejs/kit';
-import { ensureUserContentSeeded, getProblemSource, resolveProblemDir } from '$lib/server/contentPaths';
+import { ensureUserContentSeeded, getProblemSource, resolveProblemDir, resolveProblemFile } from '$lib/server/contentPaths';
 import type { PageServerLoad } from './$types';
+
+async function readOptionalFile(filePath: string): Promise<string | null> {
+    try {
+        return await fs.readFile(filePath, 'utf-8');
+    } catch {
+        return null;
+    }
+}
 
 export const load: PageServerLoad = async ({ params }) => {
     try {
@@ -15,23 +23,16 @@ export const load: PageServerLoad = async ({ params }) => {
 
         // Load statement.md if present and attach as problem.statement
         const statementPath = path.join(baseDir, 'statement.md');
-        try {
-            const statementMd = await fs.readFile(statementPath, 'utf-8');
-            // Preserve compatibility with the Svelte page expecting problem.statement
-            problem.statement = statementMd;
-        } catch {
-            // If missing, default to empty string
-            problem.statement = '';
-        }
+        problem.statement = (await readOptionalFile(statementPath)) ?? '';
 
-        // Load solution.md if present and attach as problem.solution
-        const solutionPath = path.join(baseDir, 'solution.md');
-        try {
-            const solutionMd = await fs.readFile(solutionPath, 'utf-8');
-            problem.solution = solutionMd;
-        } catch {
-            problem.solution = null;
-        }
+        // Load solution files using per-file resolution (falls back to bundled
+        // even when the user has a modified problem directory)
+        const [solutionPath, solutionCppPath] = await Promise.all([
+            resolveProblemFile(params.slug, 'solution.md'),
+            resolveProblemFile(params.slug, 'solution.cpp.md')
+        ]);
+        problem.solution = await readOptionalFile(solutionPath);
+        problem.solutionCpp = await readOptionalFile(solutionCppPath);
 
         // Normalize hints to an array of strings to ensure UI always works consistently
         if (Array.isArray(problem.hints)) {

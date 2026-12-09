@@ -211,6 +211,14 @@
     let workspaceElement: HTMLElement;
     let openedHints = new Set<number>([]);
     let viewMode: 'statement' | 'solution' | 'notes' | 'history' | 'reflections' = 'statement';
+    let solutionLang: 'python' | 'cpp' = 'python';
+    $: {
+        if (language === 'cpp' && data.problem.solutionCpp) solutionLang = 'cpp';
+        else if (data.problem.solution) solutionLang = 'python';
+        else if (data.problem.solutionCpp) solutionLang = 'cpp';
+    }
+    $: activeSolution = solutionLang === 'cpp' ? data.problem.solutionCpp : data.problem.solution;
+    $: hasSolution = !!data.problem.solution || !!data.problem.solutionCpp;
     let noteContent = '';
     let noteSaving = false;
     let noteSaveError = false;
@@ -1079,20 +1087,12 @@
     <!-- Left Pane: Problem Statement -->
     <div class="problem-pane" class:hide={($leftPaneWidthStore === null ? 50 : $leftPaneWidthStore) < 5}>
         <div class="prose">
-            <Tooltip text={viewMode === 'solution' ? 'Back to Statement' : 'Back'} pos={viewMode === 'solution' ? 'right' : 'bottom'}>
-                {#if viewMode === 'solution'}
-                    <button class="back-button" aria-label="Back to Statement" on:click={() => viewMode = 'statement'}>
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                            <path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                    </button>
-                {:else}
-                    <a class="back-button" href="/" aria-label="Back">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                            <path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                    </a>
-                {/if}
+            <Tooltip text="Back" pos="bottom">
+                <a class="back-button" href="/" aria-label="Back">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </a>
             </Tooltip>
             <div class="title-row">
                 <h1>{data.problem.title}</h1>
@@ -1150,16 +1150,29 @@
             </Tooltip>
 
             <div class="left-pane-tabs" role="tablist">
-                <button class:active={viewMode === 'statement' || viewMode === 'solution'} on:click={() => (viewMode = 'statement')} role="tab">Description</button>
+                <button class:active={viewMode === 'statement'} on:click={() => (viewMode = 'statement')} role="tab">Description</button>
+                {#if hasSolution}
+                    <button class:active={viewMode === 'solution'} on:click={openReferenceSolution} role="tab">Solution</button>
+                {/if}
                 <button class:active={viewMode === 'notes'} on:click={() => { viewMode = 'notes'; loadNotes(); }} role="tab">Notes</button>
                 <button class:active={viewMode === 'history'} on:click={() => { viewMode = 'history'; loadHistory(); }} role="tab">History</button>
                 <button class:active={viewMode === 'reflections'} on:click={() => { viewMode = 'reflections'; loadReflections(); }} role="tab">Reflections</button>
             </div>
 
             {#if viewMode === 'solution'}
-                <div class="markdown-body">
-                    {@html renderMarkdown(data.problem.solution, { codeBlockControls: { collapse: false, delete: false } })}
-                </div>
+                {#if data.problem.solution && data.problem.solutionCpp}
+                    <div class="solution-lang-tabs">
+                        <button class:active={solutionLang === 'python'} on:click={() => solutionLang = 'python'}>Python</button>
+                        <button class:active={solutionLang === 'cpp'} on:click={() => solutionLang = 'cpp'}>C++20</button>
+                    </div>
+                {/if}
+                {#if activeSolution}
+                    <div class="markdown-body">
+                        {@html renderMarkdown(activeSolution, { codeBlockControls: { collapse: false, delete: false } })}
+                    </div>
+                {:else}
+                    <p class="no-solution">No reference solution available for this language.</p>
+                {/if}
             {:else if viewMode === 'notes'}
                 <div class="notes-editor">
                     <textarea
@@ -1294,18 +1307,6 @@
                     {/each}
                 {/if}
 
-                {#if data.problem.solution}
-                    <div class="hint-item">
-                        <button
-                            class="hint-header"
-                            class:unsolved={!($userStore && $userStore[fileKey()])}
-                            on:click={openReferenceSolution}
-                        >
-                            <span>Reference Solution</span>
-                            <span class="chevron">▸</span>
-                        </button>
-                    </div>
-                {/if}
             {/if}
         </div>
     </div>
@@ -2229,6 +2230,32 @@
         font-family: inherit;
     }
 
+    .solution-lang-tabs {
+        display: flex;
+        gap: 0.25rem;
+        margin-bottom: 0.75rem;
+    }
+    .solution-lang-tabs button {
+        padding: 0.3rem 0.75rem;
+        font-size: 0.8rem;
+        border: 1px solid var(--color-border);
+        border-radius: 4px;
+        background: transparent;
+        color: var(--color-text-secondary);
+        cursor: pointer;
+    }
+    .solution-lang-tabs button.active {
+        background: var(--color-primary);
+        color: var(--color-primary-text);
+        border-color: var(--color-primary);
+        font-weight: 600;
+    }
+    .no-solution {
+        color: var(--color-text-secondary);
+        font-size: 0.9rem;
+        text-align: center;
+        padding: 2rem 0;
+    }
     /* Hints section */
     .hint-item {
         margin-top: var(--spacing-3);
@@ -2286,12 +2313,16 @@
         gap: 0;
         border-bottom: 1px solid var(--color-border);
         margin: var(--spacing-2) 0 var(--spacing-3) 0;
+        overflow-x: auto;
+        scrollbar-width: none;
     }
+    .left-pane-tabs::-webkit-scrollbar { display: none; }
     .left-pane-tabs button {
         background: none;
         border: none;
-        padding: var(--spacing-1) var(--spacing-3);
-        font-size: 0.85rem;
+        padding: var(--spacing-1) var(--spacing-2);
+        font-size: 0.82rem;
+        white-space: nowrap;
         cursor: pointer;
         color: var(--color-text-secondary);
         border-bottom: 2px solid transparent;

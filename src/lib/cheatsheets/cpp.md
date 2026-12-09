@@ -1,4 +1,4 @@
-# C++17 — LeetCode Cheatsheet
+# C++20 — LeetCode Cheatsheet
 
 ## Core Syntax
 
@@ -526,6 +526,50 @@ long long big = 1LL << 40;
 const int MOD = 1e9 + 7;
 long long ans = ((long long)a * b) % MOD;
 ans = (ans + MOD) % MOD;  // handle negative mod
+```
+
+### C++20 Features
+
+```cpp
+#include <ranges>
+#include <bit>
+#include <span>
+
+// .contains() on associative containers
+unordered_map<int,int> m;
+if (m.contains(key)) {}  // cleaner than m.find(key) != m.end()
+unordered_set<int> s;
+if (s.contains(val)) {}
+
+// ranges::sort — works on containers directly
+vector<int> v = {3, 1, 2};
+ranges::sort(v);
+ranges::sort(v, greater<>());  // descending
+
+// ranges with projections
+vector<pair<int,int>> intervals;
+ranges::sort(intervals, {}, &pair<int,int>::first);  // sort by first element
+
+// std::span — non-owning view over contiguous data
+void process(span<const int> data) {
+    for (int x : data) {}
+}
+vector<int> nums = {1, 2, 3};
+process(nums);             // implicit conversion
+process(span(nums).subspan(1));  // view of [2, 3]
+
+// std::popcount / std::bit_width
+int bits = popcount(static_cast<unsigned>(n));  // number of set bits
+int width = bit_width(static_cast<unsigned>(n)); // floor(log2(n)) + 1
+
+// structured bindings (C++17, commonly used with C++20)
+auto [key, value] = *m.begin();
+for (auto& [k, v] : m) {}
+
+// string_view — non-owning string reference
+void search(string_view sv) {
+    sv.substr(1, 3);  // no allocation
+}
 ```
 
 ### Common Pitfalls
