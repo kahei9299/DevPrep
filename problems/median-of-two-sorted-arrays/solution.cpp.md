@@ -13,6 +13,8 @@ Binary search on a partition in the shorter array. For each partition position i
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <climits>
+#include <cstdio>
 using namespace std;
 
 class Solution {
@@ -25,21 +27,20 @@ public:
         while (lo <= hi) {
             int i = lo + (hi - lo) / 2;
             int j = half - i;
-            int left1 = (i > 0) ? nums1[i - 1] : INT_MIN;
-            int right1 = (i < m) ? nums1[i] : INT_MAX;
-            int left2 = (j > 0) ? nums2[j - 1] : INT_MIN;
-            int right2 = (j < n) ? nums2[j] : INT_MAX;
+            int left1  = (i > 0) ? nums1[i - 1] : INT_MIN;
+            int right1 = (i < m) ? nums1[i]     : INT_MAX;
+            int left2  = (j > 0) ? nums2[j - 1] : INT_MIN;
+            int right2 = (j < n) ? nums2[j]     : INT_MAX;
             if (left1 <= right2 && left2 <= right1) {
                 int maxLeft = max(left1, left2);
                 if ((m + n) % 2 == 1) {
                     return to_string(maxLeft) + ".0";
                 }
                 int minRight = min(right1, right2);
-                int sum = maxLeft + minRight;
-                if (sum % 2 == 0) {
-                    return to_string(sum / 2) + ".0";
-                }
-                return to_string(sum / 2) + ".5";
+                double median = ((long long)maxLeft + minRight) / 2.0;
+                char buf[32];
+                snprintf(buf, sizeof(buf), "%.1f", median);
+                return buf;
             }
             if (left1 > right2) hi = i - 1;
             else lo = i + 1;
@@ -51,7 +52,7 @@ public:
 
 ## Important Edge Cases
 
-- One array is empty.
-- Arrays of different lengths.
-- Odd vs even total length.
-- Negative numbers — sum for average can be negative.
+- One array is empty — binary search still works with sentinel values.
+- All negative numbers — sum for average can be negative; integer division truncates toward zero.
+- Both arrays have one element — total length 2, always even case.
+- Large values near INT_MAX/INT_MIN — use `long long` to avoid overflow in sum.
