@@ -219,9 +219,57 @@ describe('validation hard errors', () => {
 
 describe('validation warnings', () => {
   it('warns on unresolved cross-links', () => {
-    const tags = loadTagsSync()
-    const result = validateLesson('hash-maps-and-sets', tags)
-    expect(result.warnings.some(w => w.includes('relatedLessons') && w.includes('arrays-and-strings'))).toBe(true)
+    const dir = tmpDir()
+    const origEnv = process.env.COJUDGE_CONTENT_DIR
+    process.env.COJUDGE_CONTENT_DIR = dir
+    try {
+      fs.mkdirSync(path.join(dir, 'lessons', 'warn-test'), { recursive: true })
+      fs.writeFileSync(path.join(dir, 'lessons', 'warn-test', 'lesson.json'), JSON.stringify({
+        schemaVersion: 1, id: 'warn-test', title: 'Warning Test', difficulty: 'beginner',
+        domain: 'cs-fundamentals', topic: 'Test', tags: ['array'],
+        sections: [{ id: 's-intro', title: 'Intro' }],
+        questions: [{ id: 'q-1', sectionId: 's-intro', type: 'mcq', stem: 'Q?', options: ['A', 'B'], correctIndex: 0, explanation: 'A is correct because...' }],
+        activeRecall: [{ id: 'ar-1', sectionId: 's-intro', prompt: 'Think about this', referenceAnswer: 'Answer here' }],
+        relatedProblems: [], relatedLessons: ['nonexistent-lesson'], exerciseSlugs: [], references: ['Ref']
+      }))
+      fs.writeFileSync(path.join(dir, 'lessons', 'warn-test', 'content.md'), '## Intro\nContent here')
+      const result = validateLesson('warn-test', ['array'])
+      expect(result.errors).toEqual([])
+      expect(result.warnings.some(w => w.includes('relatedLessons') && w.includes('nonexistent-lesson'))).toBe(true)
+    } finally {
+      process.env.COJUDGE_CONTENT_DIR = origEnv ?? undefined
+      if (!origEnv) delete process.env.COJUDGE_CONTENT_DIR
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('no warning when cross-links resolve', () => {
+    const dir = tmpDir()
+    const origEnv = process.env.COJUDGE_CONTENT_DIR
+    process.env.COJUDGE_CONTENT_DIR = dir
+    try {
+      // Create target lesson directory (just needs to exist)
+      fs.mkdirSync(path.join(dir, 'lessons', 'target-lesson'), { recursive: true })
+      fs.writeFileSync(path.join(dir, 'lessons', 'target-lesson', 'lesson.json'), '{}')
+      // Create source lesson
+      fs.mkdirSync(path.join(dir, 'lessons', 'link-test'), { recursive: true })
+      fs.writeFileSync(path.join(dir, 'lessons', 'link-test', 'lesson.json'), JSON.stringify({
+        schemaVersion: 1, id: 'link-test', title: 'Link Test', difficulty: 'beginner',
+        domain: 'cs-fundamentals', topic: 'Test', tags: ['array'],
+        sections: [{ id: 's-intro', title: 'Intro' }],
+        questions: [{ id: 'q-1', sectionId: 's-intro', type: 'mcq', stem: 'Q?', options: ['A', 'B'], correctIndex: 0, explanation: 'A is correct because...' }],
+        activeRecall: [{ id: 'ar-1', sectionId: 's-intro', prompt: 'Think about this', referenceAnswer: 'Answer here' }],
+        relatedProblems: [], relatedLessons: ['target-lesson'], exerciseSlugs: [], references: ['Ref']
+      }))
+      fs.writeFileSync(path.join(dir, 'lessons', 'link-test', 'content.md'), '## Intro\nContent here')
+      const result = validateLesson('link-test', ['array'])
+      expect(result.errors).toEqual([])
+      expect(result.warnings.filter(w => w.includes('relatedLessons'))).toEqual([])
+    } finally {
+      process.env.COJUDGE_CONTENT_DIR = origEnv ?? undefined
+      if (!origEnv) delete process.env.COJUDGE_CONTENT_DIR
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 
