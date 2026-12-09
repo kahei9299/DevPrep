@@ -180,9 +180,15 @@ async function startIsolatedServer() {
   fs.mkdirSync(ISOLATED_DATA_DIR, { recursive: true })
   const logPath = path.join(ISOLATED_DATA_DIR, 'server.log')
   const logStream = fs.createWriteStream(logPath)
+  // Isolate both database AND content directory. Setting COJUDGE_CONTENT_DIR
+  // to the repo root makes getContentRoot() == getBundledProblemsDir() parent,
+  // so the user ~/cojudge/ overlay is never consulted — only bundled official
+  // tests and metadata are used.
+  const repoRoot = path.resolve('.')
   const env = {
     ...process.env,
     DEVPREP_DATA_DIR: ISOLATED_DATA_DIR,
+    COJUDGE_CONTENT_DIR: repoRoot,
     PORT: String(ISOLATED_PORT)
   }
   const child = spawn('node', ['node_modules/.bin/vite', 'dev', '--port', String(ISOLATED_PORT)], {
@@ -235,8 +241,9 @@ async function main() {
 
   if (!noServer) {
     console.log('Launching isolated verification server...')
-    console.log(`  Database: ${ISOLATED_DATA_DIR}`)
-    console.log(`  Port: ${ISOLATED_PORT}`)
+    console.log(`  Database:  ${ISOLATED_DATA_DIR}`)
+    console.log(`  Content:   ${path.resolve('.')} (bundled only, no ~/cojudge overlay)`)
+    console.log(`  Port:      ${ISOLATED_PORT}`)
     const server = await startIsolatedServer()
     serverChild = server.child
     baseUrl = server.url
