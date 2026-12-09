@@ -596,7 +596,7 @@ export async function startDebugSession(language: string, code: string, debugLin
         pack.finalize();
         await container.putArchive(pack as any, { path: '/app' });
 
-        const compile = await runExec(container, ['/bin/sh', '-c', 'g++ -std=c++17 -g -rdynamic -o main main.cpp']);
+        const compile = await runExec(container, ['/bin/sh', '-c', 'g++ -std=c++20 -g -rdynamic -o main main.cpp']);
         if (compile.exitCode !== 0) {
             await ContainerPool.markForCleanup(container);
             throw new Error(`Compilation failed:\n${compile.stderr || compile.stdout}`);
@@ -868,7 +868,7 @@ export async function startProblemDebugSession(problemId: string, language: stri
         // compile Solution.cpp as a standalone TU where the judge type
         // (Master, GuessGame, ...) is not declared, breaking every C++
         // interactive problem in debug mode.
-        const compile = await runExec(container, ['/bin/sh', '-c', 'g++ -std=c++17 -g -rdynamic -o main Main.cpp']);
+        const compile = await runExec(container, ['/bin/sh', '-c', 'g++ -std=c++20 -g -rdynamic -o main Main.cpp']);
         if (compile.exitCode !== 0) {
             await ContainerPool.markForCleanup(container);
             throw new Error(`Compilation failed:\n${compile.stderr || compile.stdout}`);
