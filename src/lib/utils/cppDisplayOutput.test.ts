@@ -32,11 +32,34 @@ describe('Marker fixes', () => {
     expect(marker).not.toMatch(/expected\.equals\(output\)/)
   })
 
+  it('reorganize-string: isValidRearrangement checks length, chars, and no adjacent duplicates', () => {
+    const marker = fs.readFileSync('problems/reorganize-string/Marker.java', 'utf-8')
+    expect(marker).toContain('candidate.length() != s.length()')
+    expect(marker).toContain('candidate.charAt(i - 1) == c')
+    expect(marker).toContain('count[i] != 0')
+  })
+
+  it('reorganize-string: empty candidate accepted when rearrangement is impossible', () => {
+    const marker = fs.readFileSync('problems/reorganize-string/Marker.java', 'utf-8')
+    expect(marker).toContain('candidate.isEmpty()')
+    expect(marker).toContain('max > (s.length() + 1) / 2')
+  })
+
   it('longest-happy-string Marker validates correctness and length', () => {
     const marker = fs.readFileSync('problems/longest-happy-string/Marker.java', 'utf-8')
     expect(marker).toContain('isValidHappyString(a, b, c, output)')
     expect(marker).toContain('output.length() == expectedLen')
     expect(marker).not.toMatch(/expected\.equals\(output\)/)
+  })
+
+  it('longest-happy-string: validator rejects three consecutive identical chars', () => {
+    const marker = fs.readFileSync('problems/longest-happy-string/Marker.java', 'utf-8')
+    expect(marker).toContain('candidate.charAt(i - 1) == ch && candidate.charAt(i - 2) == ch')
+  })
+
+  it('longest-happy-string: validator checks used counts do not exceed inputs', () => {
+    const marker = fs.readFileSync('problems/longest-happy-string/Marker.java', 'utf-8')
+    expect(marker).toContain('used[0] <= a && used[1] <= b && used[2] <= c')
   })
 })
 
