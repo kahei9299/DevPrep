@@ -19,6 +19,13 @@
  *   node scripts/verify-cpp-runtime.mjs --resume
  *
  * Results: docs/cpp-runtime-results.json
+ *
+ * RESUME INTEGRITY: --resume skips accepted results only when the source hash
+ * matches. If you change solution.cpp.md, the problem is re-tested. However,
+ * changes to the judge, official test cases, or compiler are NOT tracked — after
+ * such changes, delete docs/cpp-runtime-results.json and re-run from scratch.
+ *
+ * CLEANUP: rm -rf data/verify-tmp
  */
 
 import fs from 'node:fs'
@@ -115,6 +122,9 @@ async function pollJob(baseUrl, jobId) {
 }
 
 async function runProblem(baseUrl, slug, code) {
+  // tcNo = absolute test-case offset (0-based index into official-tests.json)
+  // The API's passedTc is batch-relative: number of tests processed in the current job.
+  // Next offset = tcNo + passedTc (matching ExecutionPanel line 841).
   let tcNo = 0
   let totalTc = null
   const MAX_BATCHES = 50
@@ -127,29 +137,49 @@ async function runProblem(baseUrl, slug, code) {
     if (result.status) return { ...result, passedTc: tcNo, totalTc }
 
     totalTc = result.totalTc ?? totalTc
+    const batchPassed = result.passedTc ?? 0
 
     if (result.allAccepted) {
-      return { status: 'accepted', passedTc: result.passedTc, totalTc }
+      return { status: 'accepted', passedTc: tcNo + batchPassed, totalTc }
     }
 
     if (!result.accepted) {
-      return { status: 'wrong_answer', passedTc: result.passedTc, totalTc }
+      return { status: 'wrong_answer', passedTc: tcNo + batchPassed, totalTc }
     }
 
-    // Partial batch accepted — continue with next
-    const nextTcNo = result.passedTc ?? 0
-    if (nextTcNo <= tcNo) {
-      return { status: 'error', error: `Stuck at tc ${tcNo}`, passedTc: tcNo, totalTc }
+    // Partial batch accepted — advance by the batch-relative count
+    if (batchPassed <= 0) {
+      return { status: 'error', error: `Stuck at tc ${tcNo} (batch returned 0 passed)`, passedTc: tcNo, totalTc }
     }
-    tcNo = nextTcNo
+    tcNo += batchPassed
   }
   return { status: 'error', error: `Exceeded ${MAX_BATCHES} batches`, passedTc: tcNo, totalTc }
 }
 
 // ── Isolated server management ───────────────────────────────────
 
+async function checkPortFree(port) {
+  try {
+    const res = await fetch(`http://localhost:${port}`, { signal: AbortSignal.timeout(2000) })
+    // If we get a response, port is occupied
+    return false
+  } catch (e) {
+    if (e.name === 'AbortError' || e.cause?.code === 'ECONNREFUSED') return true
+    return true // Network error likely means nothing is listening
+  }
+}
+
 async function startIsolatedServer() {
+  if (!await checkPortFree(ISOLATED_PORT)) {
+    throw new Error(
+      `Port ${ISOLATED_PORT} is already in use. ` +
+      `Stop the existing server or use --no-server with JUDGE_URL.`
+    )
+  }
+
   fs.mkdirSync(ISOLATED_DATA_DIR, { recursive: true })
+  const logPath = path.join(ISOLATED_DATA_DIR, 'server.log')
+  const logStream = fs.createWriteStream(logPath)
   const env = {
     ...process.env,
     DEVPREP_DATA_DIR: ISOLATED_DATA_DIR,
@@ -160,20 +190,29 @@ async function startIsolatedServer() {
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: false
   })
-  // Wait for server to be ready
+  // Drain stdout/stderr to prevent pipe-buffer blocking
+  child.stdout.pipe(logStream)
+  child.stderr.pipe(logStream)
+
+  let earlyExit = false
+  child.on('exit', (code) => { earlyExit = true })
+
   const url = `http://localhost:${ISOLATED_PORT}`
   for (let i = 0; i < 30; i++) {
+    if (earlyExit) {
+      throw new Error(`Server exited early. Check ${logPath}`)
+    }
     await sleep(2000)
     try {
-      const res = await fetch(url)
+      const res = await fetch(url, { signal: AbortSignal.timeout(3000) })
       if (res.ok || res.status === 200 || res.status === 302) {
-        console.log(`Isolated server ready at ${url}`)
+        console.log(`Isolated server ready at ${url} (log: ${logPath})`)
         return { child, url }
       }
     } catch { /* not ready yet */ }
   }
   child.kill()
-  throw new Error('Isolated server failed to start')
+  throw new Error(`Server startup timed out. Check ${logPath}`)
 }
 
 function stopServer(child) {
