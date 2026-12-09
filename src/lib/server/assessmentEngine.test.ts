@@ -1030,8 +1030,127 @@ describe('assessment engine', () => {
       expect(getReviewSchedule('lesson', TEST_SLUG)).not.toBeNull()
     })
 
+    it('review completion retry does not change schedule', () => {
+      const s1 = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s1) throw new Error(s1.error)
+      submitAnswer(s1.sessionId, 'q-1', 1)
+      submitAnswer(s1.sessionId, 'q-2', 1)
+      completeAssessment(s1.sessionId, 4)
+
+      db.prepare("UPDATE review_schedule SET next_review = '2020-01-01' WHERE type = 'lesson' AND slug = ?").run(TEST_SLUG)
+      const s2 = startOrResumeSession(TEST_SLUG, 'review')
+      if ('error' in s2) throw new Error(s2.error)
+      submitAnswer(s2.sessionId, 'q-1', 1)
+      submitAnswer(s2.sessionId, 'q-2', 1)
+      completeAssessment(s2.sessionId, 3)
+      const scheduleAfter = getReviewSchedule('lesson', TEST_SLUG)!
+
+      const retry = completeAssessment(s2.sessionId, 3)
+      expect(retry.status).toBe('already_completed')
+      const scheduleRetry = getReviewSchedule('lesson', TEST_SLUG)!
+      expect(scheduleRetry.ease_factor).toBe(scheduleAfter.ease_factor)
+      expect(scheduleRetry.repetitions).toBe(scheduleAfter.repetitions)
+      expect(scheduleRetry.interval_days).toBe(scheduleAfter.interval_days)
+    })
+
+    it('deleted schedule during review causes transactional failure', () => {
+      const s1 = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s1) throw new Error(s1.error)
+      submitAnswer(s1.sessionId, 'q-1', 1)
+      submitAnswer(s1.sessionId, 'q-2', 1)
+      completeAssessment(s1.sessionId, 4)
+
+      db.prepare("UPDATE review_schedule SET next_review = '2020-01-01' WHERE type = 'lesson' AND slug = ?").run(TEST_SLUG)
+      const s2 = startOrResumeSession(TEST_SLUG, 'review')
+      if ('error' in s2) throw new Error(s2.error)
+      submitAnswer(s2.sessionId, 'q-1', 1)
+      submitAnswer(s2.sessionId, 'q-2', 1)
+
+      db.prepare("DELETE FROM review_schedule WHERE type = 'lesson' AND slug = ?").run(TEST_SLUG)
+
+      let threw = false
+      try { completeAssessment(s2.sessionId, 3) } catch { threw = true }
+      expect(threw).toBe(true)
+
+      const session = getSession(s2.sessionId)!
+      expect(session.completed).toBe(0)
+      expect(session.final_accuracy).toBeNull()
+      expect(session.final_confidence).toBeNull()
+    })
+
+    it('review scheduling failure rollback preserves existing schedule', () => {
+      const s1 = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s1) throw new Error(s1.error)
+      submitAnswer(s1.sessionId, 'q-1', 1)
+      submitAnswer(s1.sessionId, 'q-2', 1)
+      completeAssessment(s1.sessionId, 4)
+
+      db.prepare("UPDATE review_schedule SET next_review = '2020-01-01' WHERE type = 'lesson' AND slug = ?").run(TEST_SLUG)
+      const scheduleBefore = getReviewSchedule('lesson', TEST_SLUG)!
+
+      const s2 = startOrResumeSession(TEST_SLUG, 'review')
+      if ('error' in s2) throw new Error(s2.error)
+      submitAnswer(s2.sessionId, 'q-1', 1)
+      submitAnswer(s2.sessionId, 'q-2', 1)
+
+      db.exec(`
+        CREATE TRIGGER test_review_rollback
+        BEFORE UPDATE ON review_schedule
+        WHEN NEW.type = 'lesson'
+        BEGIN SELECT RAISE(ABORT, 'injected review scheduling failure'); END
+      `)
+      let threw = false
+      try { completeAssessment(s2.sessionId, 3) } catch { threw = true }
+      expect(threw).toBe(true)
+      db.exec('DROP TRIGGER test_review_rollback')
+
+      const scheduleAfter = getReviewSchedule('lesson', TEST_SLUG)!
+      expect(scheduleAfter.ease_factor).toBe(scheduleBefore.ease_factor)
+      expect(scheduleAfter.repetitions).toBe(scheduleBefore.repetitions)
+      expect(scheduleAfter.next_review).toBe(scheduleBefore.next_review)
+      expect(scheduleAfter.updated_at).toBe(scheduleBefore.updated_at)
+    })
+
+    it('voluntary practice preserves complete schedule', () => {
+      const s1 = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s1) throw new Error(s1.error)
+      submitAnswer(s1.sessionId, 'q-1', 1)
+      submitAnswer(s1.sessionId, 'q-2', 1)
+      completeAssessment(s1.sessionId, 4)
+      const scheduleBefore = getReviewSchedule('lesson', TEST_SLUG)!
+
+      const s2 = startOrResumeSession(TEST_SLUG, 'voluntary')
+      if ('error' in s2) throw new Error(s2.error)
+      submitAnswer(s2.sessionId, 'q-1', 0)
+      submitAnswer(s2.sessionId, 'q-2', 0)
+      completeAssessment(s2.sessionId, 2)
+
+      const scheduleAfter = getReviewSchedule('lesson', TEST_SLUG)!
+      expect(scheduleAfter.next_review).toBe(scheduleBefore.next_review)
+      expect(scheduleAfter.updated_at).toBe(scheduleBefore.updated_at)
+      expect(scheduleAfter.ease_factor).toBe(scheduleBefore.ease_factor)
+    })
+
+    it('abandonment preserves complete schedule', () => {
+      const s1 = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s1) throw new Error(s1.error)
+      submitAnswer(s1.sessionId, 'q-1', 1)
+      submitAnswer(s1.sessionId, 'q-2', 1)
+      completeAssessment(s1.sessionId, 4)
+      const scheduleBefore = getReviewSchedule('lesson', TEST_SLUG)!
+
+      db.prepare("UPDATE review_schedule SET next_review = '2020-01-01' WHERE type = 'lesson' AND slug = ?").run(TEST_SLUG)
+      const s2 = startOrResumeSession(TEST_SLUG, 'review')
+      if ('error' in s2) throw new Error(s2.error)
+      submitAnswer(s2.sessionId, 'q-1', 1)
+      abandonSession(s2.sessionId)
+
+      const scheduleAfter = getReviewSchedule('lesson', TEST_SLUG)!
+      expect(scheduleAfter.ease_factor).toBe(scheduleBefore.ease_factor)
+      expect(scheduleAfter.repetitions).toBe(scheduleBefore.repetitions)
+    })
+
     it('confidence does not affect scheduling parameters', () => {
-      // Complete with confidence=1
       const s1 = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in s1) throw new Error(s1.error)
       submitAnswer(s1.sessionId, 'q-1', 1)
@@ -1040,12 +1159,10 @@ describe('assessment engine', () => {
 
       const r1 = getReviewSchedule('lesson', TEST_SLUG)!
 
-      // Reset for a fresh test: delete progress and schedule
       db.prepare("DELETE FROM review_schedule WHERE type = 'lesson' AND slug = ?").run(TEST_SLUG)
       db.prepare("DELETE FROM lesson_progress WHERE slug = ?").run(TEST_SLUG)
       db.prepare("DELETE FROM lesson_sessions WHERE slug = ?").run(TEST_SLUG)
 
-      // Complete with confidence=5 and same accuracy
       const s2 = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in s2) throw new Error(s2.error)
       submitAnswer(s2.sessionId, 'q-1', 1)

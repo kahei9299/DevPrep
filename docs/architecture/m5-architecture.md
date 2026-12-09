@@ -408,12 +408,12 @@ Interval capped at 365 days. This matches standard SM-2 without the custom Again
 - Second review (80%): q=4. EF = 2.7 + (0.1 - 1×0.1) = 2.7. Interval = round(6 × 2.7) = 16 days. Reps = 3.
 
 **Example 2 — Low score, then recovery:**
-- Accuracy: 33% → q=1. EF = 2.5 + (0.1 - 4×0.4) = 0.9 → clamped to 1.3. Interval = 1 day. Reps = 0.
-- Review (100%): q=5. EF = 1.3 + 0.1 = 1.4. Interval = 1 day. Reps = 1.
-- Review (100%): q=5. EF = 1.5. Interval = 6 days. Reps = 2.
+- Accuracy: 33% → q=1. EF = 2.5 + (0.1 - 4×(0.08 + 4×0.02)) = 2.5 + (0.1 - 4×0.16) = 2.5 - 0.54 = 1.96. Interval = 1 day. Reps = 0.
+- Review (100%): q=5. EF = 1.96 + 0.1 = 2.06. Interval = 1 day. Reps = 1.
+- Review (100%): q=5. EF = 2.06 + 0.1 = 2.16. Interval = 6 days. Reps = 2.
 
 **Example 3 — Total failure:**
-- Accuracy: 0% → q=0. EF = 2.5 + (0.1 - 5×0.5) = 0.1 → clamped to 1.3. Interval = 1 day. Reps = 0.
+- Accuracy: 0% → q=0. EF = 2.5 + (0.1 - 5×(0.08 + 5×0.02)) = 2.5 + (0.1 - 5×0.18) = 2.5 - 0.8 = 1.70. Interval = 1 day. Reps = 0.
 
 ### 4.4 Review Queue Queries
 

@@ -291,7 +291,10 @@ export function completeAssessment(sessionId: string, confidence: number): Compl
       })
       initializeAndScheduleLessonReview(session.slug, accuracy)
     } else if (session.mode === 'review') {
-      updateLessonReviewSchedule(session.slug, accuracy)
+      const updated = updateLessonReviewSchedule(session.slug, accuracy)
+      if (!updated) {
+        throw new Error(`Review scheduling failed: no existing schedule for lesson "${session.slug}"`)
+      }
     }
 
     return { status: 'completed' as const, accuracy, confidence }

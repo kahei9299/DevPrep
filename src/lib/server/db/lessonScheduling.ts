@@ -27,6 +27,11 @@ function roundEF(ef: number): number {
   return Math.round(ef * 100) / 100
 }
 
+function addDaysUTC(date: Date, days: number): string {
+  const ms = date.getTime() + days * 86400000
+  return new Date(ms).toISOString().slice(0, 10)
+}
+
 export function initializeAndScheduleLessonReview(slug: string, accuracy: number, referenceDate?: Date): ReviewScheduleRow {
   const q = mapAccuracyToQuality(accuracy)
   const ef = computeEF(2.5, q)
@@ -34,8 +39,7 @@ export function initializeAndScheduleLessonReview(slug: string, accuracy: number
   const reps = q < 3 ? 0 : 1
 
   const now = referenceDate ?? new Date()
-  const nextReview = new Date(now)
-  nextReview.setDate(nextReview.getDate() + interval)
+  const nextReviewStr = addDaysUTC(now, interval)
 
   getDb().prepare(`
     INSERT INTO review_schedule (type, slug, next_review, interval_days, ease_factor, repetitions, updated_at)
@@ -46,7 +50,7 @@ export function initializeAndScheduleLessonReview(slug: string, accuracy: number
       ease_factor = excluded.ease_factor,
       repetitions = excluded.repetitions,
       updated_at = excluded.updated_at
-  `).run(slug, nextReview.toISOString().slice(0, 10), interval, roundEF(ef), reps, now.toISOString())
+  `).run(slug, nextReviewStr, interval, roundEF(ef), reps, now.toISOString())
 
   return getReviewSchedule('lesson', slug)!
 }
@@ -76,14 +80,13 @@ export function updateLessonReviewSchedule(slug: string, accuracy: number, refer
   interval = Math.min(interval, 365)
 
   const now = referenceDate ?? new Date()
-  const nextReview = new Date(now)
-  nextReview.setDate(nextReview.getDate() + interval)
+  const nextReviewStr = addDaysUTC(now, interval)
 
   getDb().prepare(`
     UPDATE review_schedule
     SET next_review = ?, interval_days = ?, ease_factor = ?, repetitions = ?, updated_at = ?
     WHERE type = 'lesson' AND slug = ?
-  `).run(nextReview.toISOString().slice(0, 10), interval, roundEF(ef), reps, now.toISOString(), slug)
+  `).run(nextReviewStr, interval, roundEF(ef), reps, now.toISOString(), slug)
 
   return getReviewSchedule('lesson', slug)!
 }

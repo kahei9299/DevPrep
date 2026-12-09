@@ -191,3 +191,36 @@ describe('existing coding problem regression', () => {
     expect(problemAfter.interval_days).toBe(problemBefore.interval_days)
   })
 })
+
+describe('UTC date consistency', () => {
+  let db: Database.Database
+  beforeEach(() => { db = createTestDb(); _setDb(db) })
+  afterEach(() => { db.close(); _resetDb() })
+
+  it('month boundary: Jan 31 + 6 days = Feb 6', () => {
+    initializeAndScheduleLessonReview('test', 1.0, new Date('2027-01-31T23:59:00Z'))
+    const r1 = updateLessonReviewSchedule('test', 1.0, new Date('2027-01-31T23:59:00Z'))!
+    expect(r1.next_review).toBe('2027-02-06')
+  })
+
+  it('year boundary: Dec 30 + 6 days = Jan 5', () => {
+    initializeAndScheduleLessonReview('test', 1.0, new Date('2026-12-30T23:59:00Z'))
+    const r1 = updateLessonReviewSchedule('test', 1.0, new Date('2026-12-30T23:59:00Z'))!
+    expect(r1.next_review).toBe('2027-01-05')
+  })
+
+  it('DST spring forward: March 9 + 1 day = March 10', () => {
+    const r = initializeAndScheduleLessonReview('test', 1.0, new Date('2027-03-09T07:00:00Z'))
+    expect(r.next_review).toBe('2027-03-10')
+  })
+
+  it('DST fall back: Nov 1 + 1 day = Nov 2', () => {
+    const r = initializeAndScheduleLessonReview('test', 1.0, new Date('2026-11-01T06:00:00Z'))
+    expect(r.next_review).toBe('2026-11-02')
+  })
+
+  it('leap year: Feb 28 2028 + 1 day = Feb 29', () => {
+    const r = initializeAndScheduleLessonReview('test', 1.0, new Date('2028-02-28T12:00:00Z'))
+    expect(r.next_review).toBe('2028-02-29')
+  })
+})
