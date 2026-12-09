@@ -10,12 +10,12 @@ We need the n-th smallest number whose AND with all previous numbers in the sequ
 ## C++20 Implementation
 
 ```cpp
-#include <string>
+#include <cstdint>
 using namespace std;
 
 class Solution {
 public:
-    string minEnd(int n, int x) {
+    long long minEnd(int n, int x) {
         long long result = x;
         long long remaining = n - 1;
         long long bit = 1;
@@ -27,7 +27,7 @@ public:
             }
             bit <<= 1;
         }
-        return to_string(result);
+        return result;
     }
 };
 ```

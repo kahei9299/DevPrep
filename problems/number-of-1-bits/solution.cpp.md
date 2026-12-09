@@ -15,8 +15,8 @@ using namespace std;
 
 class Solution {
 public:
-    int hammingWeight(int n) {
-        return popcount(static_cast<unsigned int>(n));
+    int hammingWeight(uint32_t n) {
+        return popcount(n);
     }
 };
 ```

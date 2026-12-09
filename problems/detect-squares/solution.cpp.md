@@ -1,10 +1,10 @@
 ## Approach
 
-Store all added points in a map of counts. For a query point (qx, qy), iterate over all stored points (px, py) that form a diagonal — both coordinates differ and `|qx-px| == |qy-py|`. Check if the two other corners (qx, py) and (px, qy) exist. Multiply the counts of the diagonal partner and the two corners.
+Store point multiplicities in maps grouped by y-coordinate. For each `count` query `(qx, qy)`, enumerate every stored point `(ox, qy)` on the same row. The horizontal distance determines two possible vertical offsets for the opposite row. Multiply the frequencies of the three required corners.
 
 ## Complexity Analysis
 
-- **Time Complexity:** O(n) per count query where n is the number of added points.
+- **Time Complexity:** O(1) average per `add`, O(k) per `count` where k is distinct x-values on the query row.
 - **Space Complexity:** O(n) for point storage.
 
 ## C++20 Implementation
@@ -16,22 +16,27 @@ Store all added points in a map of counts. For a query point (qx, qy), iterate o
 using namespace std;
 
 class DetectSquares {
-    unordered_map<long long, int> cnt;
-    vector<pair<int,int>> pts;
-    long long key(int x, int y) { return (long long)x * 100001 + y; }
+    // rows[y][x] = frequency of point (x, y)
+    unordered_map<int, unordered_map<int, int>> rows;
 public:
     DetectSquares() {}
-    void add(int x, int y) {
-        cnt[key(x, y)]++;
-        pts.push_back({x, y});
-    }
+    void add(int x, int y) { rows[y][x]++; }
     int count(int qx, int qy) {
-        int res = 0;
-        for (auto& [px, py] : pts) {
-            if (abs(qx - px) != abs(qy - py) || qx == px || qy == py) continue;
-            res += cnt[key(qx, py)] * cnt[key(px, qy)];
+        int total = 0;
+        if (!rows.contains(qy)) return 0;
+        for (auto& [ox, sameRowCnt] : rows[qy]) {
+            if (ox == qx) continue;
+            int side = ox - qx;
+            auto freq = [&](int y, int x) -> int {
+                auto it = rows.find(y);
+                if (it == rows.end()) return 0;
+                auto it2 = it->second.find(x);
+                return it2 == it->second.end() ? 0 : it2->second;
+            };
+            total += sameRowCnt * freq(qy + side, qx) * freq(qy + side, ox);
+            total += sameRowCnt * freq(qy - side, qx) * freq(qy - side, ox);
         }
-        return res;
+        return total;
     }
 };
 
@@ -40,12 +45,13 @@ public:
     vector<int> runDetectSquares(vector<string>& operations, vector<vector<int>>& points) {
         DetectSquares ds;
         vector<int> result;
-        for (int i = 0; i < (int)operations.size(); i++) {
+        // Skip index 0 (constructor operation)
+        for (int i = 1; i < (int)operations.size(); i++) {
+            int x = points[i][0], y = points[i][1];
             if (operations[i] == "add") {
-                ds.add(points[i][0], points[i][1]);
-                result.push_back(-1);
+                ds.add(x, y);
             } else {
-                result.push_back(ds.count(points[i][0], points[i][1]));
+                result.push_back(ds.count(x, y));
             }
         }
         return result;
@@ -55,6 +61,7 @@ public:
 
 ## Important Edge Cases
 
-- Duplicate points: each occurrence contributes to square count.
-- No valid squares: return 0.
-- Only count operations contribute to the returned result; add operations push -1.
+- Constructor operation at index 0 is skipped — only `add` and `count` after it.
+- Only `count` operations produce output; `add` does not append to results.
+- Duplicate points: each occurrence multiplies the square count.
+- No valid squares for a query: returns 0.

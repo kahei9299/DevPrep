@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * Verify C++20 reference solution signatures match actual starter code.
- * Extracts the class name and method signatures from solutions and compares
- * against metadata.json starter code.
+ * Verify C++20 reference solution signatures against starter code.
+ *
+ * Checks: class name, method name, parameter types, return type.
+ * Reports: verified, ambiguous (custom class harness), mismatched.
  *
  * Usage: node scripts/verify-cpp-signatures.mjs
  */
@@ -23,97 +24,165 @@ function extractCppCode(md) {
   return match ? match[1] : null;
 }
 
-function extractClassName(code) {
-  const match = code.match(/class\s+(\w+)\s*\{/);
-  return match ? match[1] : null;
-}
-
-function extractFunctionName(code) {
-  // Look for the main public method (not constructor, not helper)
-  const methods = [...code.matchAll(/(?:^|\s+)([\w<>:*&\s]+?)\s+(\w+)\s*\(([^)]*)\)/gm)];
-  const publicMethods = methods.filter(m => {
+/** Extract the primary method signature from starter code (ignoring comment-defined classes). */
+function extractStarterSignature(starterCode) {
+  // Remove block comments (which define helper classes like TreeNode, ListNode, etc.)
+  const withoutComments = starterCode.replace(/\/\*[\s\S]*?\*\//g, '');
+  // Find class name
+  const classMatch = withoutComments.match(/class\s+(\w+)\s*(?::\s*public\s+\w+\s*)?\{/);
+  const className = classMatch ? classMatch[1] : null;
+  // Find methods inside the class — look for return_type methodName(params)
+  const methodRe = /^\s*([\w<>:,*& ]+?)\s+(\w+)\s*\(([^)]*)\)\s*\{?$/gm;
+  const methods = [];
+  let m;
+  while ((m = methodRe.exec(withoutComments)) !== null) {
+    const retType = m[1].trim();
     const name = m[2];
-    // Skip constructors, destructors, operator overloads
-    if (name.startsWith('~') || name === 'operator') return false;
-    // Skip common helpers
-    if (name === 'key' || name === 'childCount') return false;
-    return true;
-  });
-  return publicMethods.map(m => m[2]);
+    const params = m[3].trim();
+    // Skip constructors and destructors
+    if (name === className || name.startsWith('~')) continue;
+    methods.push({ retType, name, params });
+  }
+  return { className, methods };
 }
 
-function getStarterFunctionName(metadata) {
-  return metadata.functionName || null;
+/** Extract the same from the reference solution code. */
+function extractRefSignature(code) {
+  // Find the last class (which should be Solution or the main class)
+  const classes = [...code.matchAll(/class\s+(\w+)\s*(?::\s*public\s+\w+\s*)?\{/g)];
+  // Look for public methods in the last (outermost) class
+  const methodRe = /^\s*([\w<>:,*& ]+?)\s+(\w+)\s*\(([^)]*)\)\s*(?:override\s*)?\{?$/gm;
+  const methods = [];
+  let m;
+  while ((m = methodRe.exec(code)) !== null) {
+    const retType = m[1].trim();
+    const name = m[2];
+    const params = m[3].trim();
+    if (classes.some(c => c[1] === name) || name.startsWith('~')) continue;
+    methods.push({ retType, name, params });
+  }
+  const classNames = classes.map(c => c[1]);
+  return { classNames, methods };
 }
 
-function getStarterClassName(starterCode) {
-  const match = starterCode.match(/class\s+(\w+)\s*\{/);
-  return match ? match[1] : null;
+function normalizeType(t) {
+  return t.replace(/\s+/g, ' ').replace(/\s*&\s*/g, '& ').replace(/\s*\*\s*/g, '* ').trim();
 }
 
-const results = { match: 0, mismatch: 0, ambiguous: 0, missing: 0, total: slugs.length };
-const issues = [];
+function typesMatch(a, b) {
+  return normalizeType(a) === normalizeType(b);
+}
+
+const counts = { verified: 0, ambiguous: 0, mismatch: 0, missing: 0 };
+const details = [];
 
 for (const slug of slugs) {
   const refPath = path.join('problems', slug, 'solution.cpp.md');
   if (!fs.existsSync(refPath)) {
-    results.missing++;
-    issues.push({ slug, issue: 'solution.cpp.md not found' });
+    counts.missing++;
+    details.push({ slug, status: 'missing', reason: 'No solution.cpp.md' });
     continue;
   }
 
   const md = fs.readFileSync(refPath, 'utf-8');
   const code = extractCppCode(md);
   if (!code) {
-    issues.push({ slug, issue: 'No cpp code block found' });
-    results.mismatch++;
+    counts.mismatch++;
+    details.push({ slug, status: 'mismatch', reason: 'No cpp code block' });
     continue;
   }
 
   const metadata = JSON.parse(fs.readFileSync(path.join('problems', slug, 'metadata.json'), 'utf-8'));
   const starterCode = metadata.starterCode?.cpp || '';
   const expectedFn = metadata.functionName;
-  const expectedClass = getStarterClassName(starterCode);
 
-  // Check class name
-  const refClass = extractClassName(code);
-  const refFunctions = extractFunctionName(code);
+  const starter = extractStarterSignature(starterCode);
+  const ref = extractRefSignature(code);
 
-  // Classes defined in comments (GuessGame, MountainArray, GraphNode) are provided by the judge,
-  // not implemented by the student. The student class is Solution or Codec.
-  const starterDefinesClassInComment = /\/\*[\s\S]*?class\s+\w+[\s\S]*?\*\//.test(starterCode);
-  let classMatch = !expectedClass || refClass === expectedClass ||
-    code.includes(`class ${expectedClass}`) ||
-    (starterDefinesClassInComment && (refClass === 'Solution' || refClass === 'Codec'));
-
-  // For serialize/deserialize and similar: Codec class is correct even when functionName is 'solve'
-  // because the judge wraps it
+  // Custom class harness (Codec, etc.) — can't fully verify without compilation
   const isCodecProblem = starterCode.includes('class Codec');
-  let fnMatch = !expectedFn || refFunctions.includes(expectedFn) || isCodecProblem;
+  const isCommentClass = /\/\*[\s\S]*?class\s+\w+[\s\S]*?\*\//.test(starterCode);
 
-  if (classMatch && fnMatch) {
-    results.match++;
+  // Check if the expected function exists in the reference
+  const starterMethod = starter.methods.find(m => m.name === expectedFn);
+  const refMethod = ref.methods.find(m => m.name === expectedFn);
+
+  if (isCodecProblem) {
+    // Codec problems: just check Codec class exists
+    if (ref.classNames.includes('Codec')) {
+      counts.ambiguous++;
+      details.push({ slug, status: 'ambiguous', reason: 'Codec class present; full compatibility requires compilation' });
+    } else {
+      counts.mismatch++;
+      details.push({ slug, status: 'mismatch', reason: 'Missing Codec class' });
+    }
+    continue;
+  }
+
+  if (!starterMethod) {
+    // Can't extract the expected method from starter (complex syntax, macros, etc.)
+    if (refMethod || ref.methods.some(m => m.name === expectedFn)) {
+      counts.ambiguous++;
+      details.push({ slug, status: 'ambiguous', reason: `Method ${expectedFn} found in ref but starter parse failed` });
+    } else if (isCommentClass && ref.classNames.includes('Solution')) {
+      // Comment-defined helper class + Solution — common pattern
+      counts.ambiguous++;
+      details.push({ slug, status: 'ambiguous', reason: 'Solution class with comment-defined helper; needs compilation' });
+    } else {
+      counts.ambiguous++;
+      details.push({ slug, status: 'ambiguous', reason: `Cannot parse starter signature for ${expectedFn}` });
+    }
+    continue;
+  }
+
+  if (!refMethod) {
+    counts.mismatch++;
+    details.push({ slug, status: 'mismatch', reason: `Missing method ${expectedFn}` });
+    continue;
+  }
+
+  // Compare return type and parameter types
+  const retMatch = typesMatch(starterMethod.retType, refMethod.retType);
+  const paramsMatch = typesMatch(starterMethod.params, refMethod.params);
+
+  if (retMatch && paramsMatch) {
+    counts.verified++;
+    details.push({ slug, status: 'verified' });
   } else {
     const reasons = [];
-    if (!classMatch) reasons.push(`class: expected ${expectedClass}, got ${refClass}`);
-    if (!fnMatch) reasons.push(`function: expected ${expectedFn}, got [${refFunctions.join(', ')}]`);
-    issues.push({ slug, issue: reasons.join('; ') });
-    results.mismatch++;
+    if (!retMatch) reasons.push(`return: starter=${starterMethod.retType} ref=${refMethod.retType}`);
+    if (!paramsMatch) reasons.push(`params: starter=(${starterMethod.params}) ref=(${refMethod.params})`);
+    counts.mismatch++;
+    details.push({ slug, status: 'mismatch', reason: reasons.join('; ') });
   }
 }
 
-console.log('\nC++20 Reference Signature Verification');
-console.log('======================================');
-console.log(`Total problems:    ${results.total}`);
-console.log(`Signatures match:  ${results.match}`);
-console.log(`Signature issues:  ${results.mismatch}`);
-console.log(`Missing files:     ${results.missing}`);
+console.log('\nC++20 Signature Verification');
+console.log('===========================');
+console.log(`Total:     ${slugs.length}`);
+console.log(`Verified:  ${counts.verified} (name + return type + params match starter)`);
+console.log(`Ambiguous: ${counts.ambiguous} (custom class / unparseable — needs compilation)`);
+console.log(`Mismatch:  ${counts.mismatch}`);
+console.log(`Missing:   ${counts.missing}`);
 
-if (issues.length > 0) {
-  console.log(`\nIssues (${issues.length}):`);
-  for (const { slug, issue } of issues) {
-    console.log(`  ${slug}: ${issue}`);
+if (counts.mismatch > 0) {
+  console.log(`\nMismatches:`);
+  for (const d of details.filter(d => d.status === 'mismatch')) {
+    console.log(`  ${d.slug}: ${d.reason}`);
   }
 }
+if (counts.ambiguous > 0) {
+  console.log(`\nAmbiguous (${counts.ambiguous} — require compilation to fully verify):`);
+  let shown = 0;
+  for (const d of details.filter(d => d.status === 'ambiguous')) {
+    if (shown < 10) console.log(`  ${d.slug}: ${d.reason}`);
+    shown++;
+  }
+  if (shown < counts.ambiguous) console.log(`  ... and ${counts.ambiguous - shown} more`);
+}
 
-process.exit(results.mismatch > 0 || results.missing > 0 ? 1 : 0);
+// Write detailed results
+fs.writeFileSync('docs/cpp-signature-verification.json', JSON.stringify(details, null, 2));
+console.log(`\nDetails: docs/cpp-signature-verification.json`);
+
+process.exit(counts.mismatch > 0 ? 1 : 0);

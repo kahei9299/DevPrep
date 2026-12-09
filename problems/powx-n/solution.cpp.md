@@ -15,13 +15,14 @@ using namespace std;
 
 class Solution {
 public:
-    string myPow(double x, int n) {
+    string myPow(string x, int n) {
+        double base = stod(x);
         long long exp = n;
-        if (exp < 0) { x = 1.0 / x; exp = -exp; }
+        if (exp < 0) { base = 1.0 / base; exp = -exp; }
         double result = 1.0;
         while (exp > 0) {
-            if (exp & 1) result *= x;
-            x *= x;
+            if (exp & 1) result *= base;
+            base *= base;
             exp >>= 1;
         }
         // Format to avoid trailing zeros while maintaining precision

@@ -1,0 +1,1007 @@
+[
+  {
+    "slug": "concatenation-of-array",
+    "status": "verified"
+  },
+  {
+    "slug": "contains-duplicate",
+    "status": "verified"
+  },
+  {
+    "slug": "valid-anagram",
+    "status": "verified"
+  },
+  {
+    "slug": "two-sum",
+    "status": "verified"
+  },
+  {
+    "slug": "longest-common-prefix",
+    "status": "verified"
+  },
+  {
+    "slug": "group-anagrams",
+    "status": "verified"
+  },
+  {
+    "slug": "remove-element",
+    "status": "verified"
+  },
+  {
+    "slug": "majority-element",
+    "status": "verified"
+  },
+  {
+    "slug": "design-hashset",
+    "status": "verified"
+  },
+  {
+    "slug": "design-hashmap",
+    "status": "verified"
+  },
+  {
+    "slug": "sort-an-array",
+    "status": "verified"
+  },
+  {
+    "slug": "sort-colors",
+    "status": "verified"
+  },
+  {
+    "slug": "top-k-frequent-elements",
+    "status": "verified"
+  },
+  {
+    "slug": "encode-and-decode-strings",
+    "status": "ambiguous",
+    "reason": "Codec class present; full compatibility requires compilation"
+  },
+  {
+    "slug": "range-sum-query-2d-immutable",
+    "status": "verified"
+  },
+  {
+    "slug": "product-of-array-except-self",
+    "status": "verified"
+  },
+  {
+    "slug": "valid-sudoku",
+    "status": "verified"
+  },
+  {
+    "slug": "longest-consecutive-sequence",
+    "status": "verified"
+  },
+  {
+    "slug": "best-time-to-buy-and-sell-stock-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "majority-element-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "subarray-sum-equals-k",
+    "status": "verified"
+  },
+  {
+    "slug": "first-missing-positive",
+    "status": "verified"
+  },
+  {
+    "slug": "reverse-string",
+    "status": "verified"
+  },
+  {
+    "slug": "valid-palindrome",
+    "status": "verified"
+  },
+  {
+    "slug": "valid-palindrome-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "merge-strings-alternately",
+    "status": "verified"
+  },
+  {
+    "slug": "merge-sorted-array",
+    "status": "verified"
+  },
+  {
+    "slug": "remove-duplicates-from-sorted-array",
+    "status": "verified"
+  },
+  {
+    "slug": "two-sum-ii-input-array-is-sorted",
+    "status": "verified"
+  },
+  {
+    "slug": "3sum",
+    "status": "verified"
+  },
+  {
+    "slug": "4sum",
+    "status": "verified"
+  },
+  {
+    "slug": "rotate-array",
+    "status": "verified"
+  },
+  {
+    "slug": "container-with-most-water",
+    "status": "verified"
+  },
+  {
+    "slug": "boats-to-save-people",
+    "status": "verified"
+  },
+  {
+    "slug": "trapping-rain-water",
+    "status": "verified"
+  },
+  {
+    "slug": "contains-duplicate-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "best-time-to-buy-and-sell-stock",
+    "status": "verified"
+  },
+  {
+    "slug": "longest-substring-without-repeating-characters",
+    "status": "verified"
+  },
+  {
+    "slug": "longest-repeating-character-replacement",
+    "status": "verified"
+  },
+  {
+    "slug": "permutation-in-string",
+    "status": "verified"
+  },
+  {
+    "slug": "minimum-size-subarray-sum",
+    "status": "verified"
+  },
+  {
+    "slug": "find-k-closest-elements",
+    "status": "verified"
+  },
+  {
+    "slug": "minimum-window-substring",
+    "status": "verified"
+  },
+  {
+    "slug": "sliding-window-maximum",
+    "status": "verified"
+  },
+  {
+    "slug": "baseball-game",
+    "status": "verified"
+  },
+  {
+    "slug": "valid-parentheses",
+    "status": "verified"
+  },
+  {
+    "slug": "implement-stack-using-queues",
+    "status": "verified"
+  },
+  {
+    "slug": "implement-queue-using-stacks",
+    "status": "verified"
+  },
+  {
+    "slug": "min-stack",
+    "status": "verified"
+  },
+  {
+    "slug": "evaluate-reverse-polish-notation",
+    "status": "verified"
+  },
+  {
+    "slug": "asteroid-collision",
+    "status": "verified"
+  },
+  {
+    "slug": "daily-temperatures",
+    "status": "verified"
+  },
+  {
+    "slug": "online-stock-span",
+    "status": "verified"
+  },
+  {
+    "slug": "car-fleet",
+    "status": "verified"
+  },
+  {
+    "slug": "simplify-path",
+    "status": "verified"
+  },
+  {
+    "slug": "decode-string",
+    "status": "verified"
+  },
+  {
+    "slug": "maximum-frequency-stack",
+    "status": "verified"
+  },
+  {
+    "slug": "largest-rectangle-in-histogram",
+    "status": "verified"
+  },
+  {
+    "slug": "generate-parentheses",
+    "status": "verified"
+  },
+  {
+    "slug": "binary-search",
+    "status": "verified"
+  },
+  {
+    "slug": "search-insert-position",
+    "status": "verified"
+  },
+  {
+    "slug": "guess-number-higher-or-lower",
+    "status": "verified"
+  },
+  {
+    "slug": "sqrtx",
+    "status": "verified"
+  },
+  {
+    "slug": "search-a-2d-matrix",
+    "status": "verified"
+  },
+  {
+    "slug": "koko-eating-bananas",
+    "status": "verified"
+  },
+  {
+    "slug": "capacity-to-ship-packages-within-d-days",
+    "status": "verified"
+  },
+  {
+    "slug": "find-minimum-in-rotated-sorted-array",
+    "status": "verified"
+  },
+  {
+    "slug": "search-in-rotated-sorted-array",
+    "status": "verified"
+  },
+  {
+    "slug": "search-in-rotated-sorted-array-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "time-based-key-value-store",
+    "status": "verified"
+  },
+  {
+    "slug": "split-array-largest-sum",
+    "status": "verified"
+  },
+  {
+    "slug": "median-of-two-sorted-arrays",
+    "status": "verified"
+  },
+  {
+    "slug": "find-in-mountain-array",
+    "status": "verified"
+  },
+  {
+    "slug": "reverse-linked-list",
+    "status": "verified"
+  },
+  {
+    "slug": "merge-two-sorted-lists",
+    "status": "verified"
+  },
+  {
+    "slug": "linked-list-cycle",
+    "status": "verified"
+  },
+  {
+    "slug": "reorder-list",
+    "status": "verified"
+  },
+  {
+    "slug": "remove-nth-node-from-end-of-list",
+    "status": "verified"
+  },
+  {
+    "slug": "copy-list-with-random-pointer",
+    "status": "verified"
+  },
+  {
+    "slug": "add-two-numbers",
+    "status": "verified"
+  },
+  {
+    "slug": "find-the-duplicate-number",
+    "status": "verified"
+  },
+  {
+    "slug": "reverse-linked-list-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "design-circular-queue",
+    "status": "verified"
+  },
+  {
+    "slug": "lru-cache",
+    "status": "verified"
+  },
+  {
+    "slug": "lfu-cache",
+    "status": "verified"
+  },
+  {
+    "slug": "merge-k-sorted-lists",
+    "status": "verified"
+  },
+  {
+    "slug": "reverse-nodes-in-k-group",
+    "status": "verified"
+  },
+  {
+    "slug": "binary-tree-inorder-traversal",
+    "status": "verified"
+  },
+  {
+    "slug": "binary-tree-preorder-traversal",
+    "status": "verified"
+  },
+  {
+    "slug": "binary-tree-postorder-traversal",
+    "status": "verified"
+  },
+  {
+    "slug": "invert-binary-tree",
+    "status": "verified"
+  },
+  {
+    "slug": "maximum-depth-of-binary-tree",
+    "status": "verified"
+  },
+  {
+    "slug": "diameter-of-binary-tree",
+    "status": "verified"
+  },
+  {
+    "slug": "balanced-binary-tree",
+    "status": "verified"
+  },
+  {
+    "slug": "same-tree",
+    "status": "verified"
+  },
+  {
+    "slug": "subtree-of-another-tree",
+    "status": "verified"
+  },
+  {
+    "slug": "lowest-common-ancestor-of-a-binary-search-tree",
+    "status": "verified"
+  },
+  {
+    "slug": "insert-into-a-binary-search-tree",
+    "status": "verified"
+  },
+  {
+    "slug": "delete-node-in-a-bst",
+    "status": "verified"
+  },
+  {
+    "slug": "binary-tree-level-order-traversal",
+    "status": "verified"
+  },
+  {
+    "slug": "binary-tree-right-side-view",
+    "status": "verified"
+  },
+  {
+    "slug": "construct-quad-tree",
+    "status": "verified"
+  },
+  {
+    "slug": "count-good-nodes-in-binary-tree",
+    "status": "verified"
+  },
+  {
+    "slug": "validate-binary-search-tree",
+    "status": "verified"
+  },
+  {
+    "slug": "kth-smallest-element-in-a-bst",
+    "status": "verified"
+  },
+  {
+    "slug": "construct-binary-tree-from-preorder-and-inorder-traversal",
+    "status": "verified"
+  },
+  {
+    "slug": "house-robber-iii",
+    "status": "verified"
+  },
+  {
+    "slug": "delete-leaves-with-a-given-value",
+    "status": "verified"
+  },
+  {
+    "slug": "binary-tree-maximum-path-sum",
+    "status": "verified"
+  },
+  {
+    "slug": "serialize-and-deserialize-binary-tree",
+    "status": "ambiguous",
+    "reason": "Codec class present; full compatibility requires compilation"
+  },
+  {
+    "slug": "kth-largest-element-in-a-stream",
+    "status": "verified"
+  },
+  {
+    "slug": "last-stone-weight",
+    "status": "verified"
+  },
+  {
+    "slug": "k-closest-points-to-origin",
+    "status": "verified"
+  },
+  {
+    "slug": "kth-largest-element-in-an-array",
+    "status": "verified"
+  },
+  {
+    "slug": "task-scheduler",
+    "status": "verified"
+  },
+  {
+    "slug": "design-twitter",
+    "status": "verified"
+  },
+  {
+    "slug": "single-threaded-cpu",
+    "status": "verified"
+  },
+  {
+    "slug": "reorganize-string",
+    "status": "verified"
+  },
+  {
+    "slug": "longest-happy-string",
+    "status": "verified"
+  },
+  {
+    "slug": "car-pooling",
+    "status": "verified"
+  },
+  {
+    "slug": "find-median-from-data-stream",
+    "status": "ambiguous",
+    "reason": "Method solve found in ref but starter parse failed"
+  },
+  {
+    "slug": "ipo",
+    "status": "verified"
+  },
+  {
+    "slug": "sum-of-all-subset-xor-totals",
+    "status": "verified"
+  },
+  {
+    "slug": "subsets",
+    "status": "verified"
+  },
+  {
+    "slug": "combination-sum",
+    "status": "verified"
+  },
+  {
+    "slug": "combination-sum-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "combinations",
+    "status": "verified"
+  },
+  {
+    "slug": "permutations",
+    "status": "verified"
+  },
+  {
+    "slug": "subsets-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "permutations-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "word-search",
+    "status": "verified"
+  },
+  {
+    "slug": "palindrome-partitioning",
+    "status": "verified"
+  },
+  {
+    "slug": "letter-combinations-of-a-phone-number",
+    "status": "verified"
+  },
+  {
+    "slug": "matchsticks-to-square",
+    "status": "verified"
+  },
+  {
+    "slug": "partition-to-k-equal-sum-subsets",
+    "status": "verified"
+  },
+  {
+    "slug": "n-queens",
+    "status": "verified"
+  },
+  {
+    "slug": "n-queens-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "word-break-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "implement-trie-prefix-tree",
+    "status": "ambiguous",
+    "reason": "Method solve found in ref but starter parse failed"
+  },
+  {
+    "slug": "design-add-and-search-words-data-structure",
+    "status": "ambiguous",
+    "reason": "Method solve found in ref but starter parse failed"
+  },
+  {
+    "slug": "extra-characters-in-a-string",
+    "status": "verified"
+  },
+  {
+    "slug": "word-search-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "island-perimeter",
+    "status": "verified"
+  },
+  {
+    "slug": "verifying-an-alien-dictionary",
+    "status": "verified"
+  },
+  {
+    "slug": "find-the-town-judge",
+    "status": "verified"
+  },
+  {
+    "slug": "number-of-islands",
+    "status": "verified"
+  },
+  {
+    "slug": "max-area-of-island",
+    "status": "verified"
+  },
+  {
+    "slug": "clone-graph",
+    "status": "verified"
+  },
+  {
+    "slug": "walls-and-gates",
+    "status": "verified"
+  },
+  {
+    "slug": "rotting-oranges",
+    "status": "verified"
+  },
+  {
+    "slug": "pacific-atlantic-water-flow",
+    "status": "verified"
+  },
+  {
+    "slug": "surrounded-regions",
+    "status": "verified"
+  },
+  {
+    "slug": "open-the-lock",
+    "status": "verified"
+  },
+  {
+    "slug": "course-schedule",
+    "status": "verified"
+  },
+  {
+    "slug": "course-schedule-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "graph-valid-tree",
+    "status": "verified"
+  },
+  {
+    "slug": "course-schedule-iv",
+    "status": "verified"
+  },
+  {
+    "slug": "number-of-connected-components-in-an-undirected-graph",
+    "status": "verified"
+  },
+  {
+    "slug": "redundant-connection",
+    "status": "verified"
+  },
+  {
+    "slug": "accounts-merge",
+    "status": "verified"
+  },
+  {
+    "slug": "evaluate-division",
+    "status": "verified"
+  },
+  {
+    "slug": "minimum-height-trees",
+    "status": "verified"
+  },
+  {
+    "slug": "word-ladder",
+    "status": "verified"
+  },
+  {
+    "slug": "path-with-minimum-effort",
+    "status": "verified"
+  },
+  {
+    "slug": "network-delay-time",
+    "status": "verified"
+  },
+  {
+    "slug": "reconstruct-itinerary",
+    "status": "verified"
+  },
+  {
+    "slug": "min-cost-to-connect-all-points",
+    "status": "verified"
+  },
+  {
+    "slug": "swim-in-rising-water",
+    "status": "verified"
+  },
+  {
+    "slug": "alien-dictionary",
+    "status": "verified"
+  },
+  {
+    "slug": "cheapest-flights-within-k-stops",
+    "status": "verified"
+  },
+  {
+    "slug": "find-critical-and-pseudo-critical-edges-in-minimum-spanning-tree",
+    "status": "verified"
+  },
+  {
+    "slug": "build-a-matrix-with-conditions",
+    "status": "verified"
+  },
+  {
+    "slug": "greatest-common-divisor-traversal",
+    "status": "verified"
+  },
+  {
+    "slug": "climbing-stairs",
+    "status": "verified"
+  },
+  {
+    "slug": "min-cost-climbing-stairs",
+    "status": "verified"
+  },
+  {
+    "slug": "n-th-tribonacci-number",
+    "status": "verified"
+  },
+  {
+    "slug": "house-robber",
+    "status": "verified"
+  },
+  {
+    "slug": "house-robber-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "longest-palindromic-substring",
+    "status": "verified"
+  },
+  {
+    "slug": "palindromic-substrings",
+    "status": "verified"
+  },
+  {
+    "slug": "decode-ways",
+    "status": "verified"
+  },
+  {
+    "slug": "coin-change",
+    "status": "verified"
+  },
+  {
+    "slug": "maximum-product-subarray",
+    "status": "verified"
+  },
+  {
+    "slug": "word-break",
+    "status": "verified"
+  },
+  {
+    "slug": "longest-increasing-subsequence",
+    "status": "verified"
+  },
+  {
+    "slug": "partition-equal-subset-sum",
+    "status": "verified"
+  },
+  {
+    "slug": "combination-sum-iv",
+    "status": "verified"
+  },
+  {
+    "slug": "perfect-squares",
+    "status": "verified"
+  },
+  {
+    "slug": "integer-break",
+    "status": "verified"
+  },
+  {
+    "slug": "stone-game-iii",
+    "status": "verified"
+  },
+  {
+    "slug": "unique-paths",
+    "status": "verified"
+  },
+  {
+    "slug": "unique-paths-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "minimum-path-sum",
+    "status": "verified"
+  },
+  {
+    "slug": "longest-common-subsequence",
+    "status": "verified"
+  },
+  {
+    "slug": "last-stone-weight-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "best-time-to-buy-and-sell-stock-with-cooldown",
+    "status": "verified"
+  },
+  {
+    "slug": "coin-change-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "target-sum",
+    "status": "verified"
+  },
+  {
+    "slug": "interleaving-string",
+    "status": "verified"
+  },
+  {
+    "slug": "stone-game",
+    "status": "verified"
+  },
+  {
+    "slug": "stone-game-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "longest-increasing-path-in-a-matrix",
+    "status": "verified"
+  },
+  {
+    "slug": "distinct-subsequences",
+    "status": "verified"
+  },
+  {
+    "slug": "edit-distance",
+    "status": "verified"
+  },
+  {
+    "slug": "burst-balloons",
+    "status": "verified"
+  },
+  {
+    "slug": "regular-expression-matching",
+    "status": "verified"
+  },
+  {
+    "slug": "lemonade-change",
+    "status": "verified"
+  },
+  {
+    "slug": "maximum-subarray",
+    "status": "verified"
+  },
+  {
+    "slug": "maximum-sum-circular-subarray",
+    "status": "verified"
+  },
+  {
+    "slug": "longest-turbulent-subarray",
+    "status": "verified"
+  },
+  {
+    "slug": "jump-game",
+    "status": "verified"
+  },
+  {
+    "slug": "jump-game-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "jump-game-vii",
+    "status": "verified"
+  },
+  {
+    "slug": "gas-station",
+    "status": "verified"
+  },
+  {
+    "slug": "hand-of-straights",
+    "status": "verified"
+  },
+  {
+    "slug": "dota2-senate",
+    "status": "verified"
+  },
+  {
+    "slug": "merge-triplets-to-form-target-triplet",
+    "status": "verified"
+  },
+  {
+    "slug": "partition-labels",
+    "status": "verified"
+  },
+  {
+    "slug": "valid-parenthesis-string",
+    "status": "verified"
+  },
+  {
+    "slug": "candy",
+    "status": "verified"
+  },
+  {
+    "slug": "insert-interval",
+    "status": "verified"
+  },
+  {
+    "slug": "merge-intervals",
+    "status": "verified"
+  },
+  {
+    "slug": "non-overlapping-intervals",
+    "status": "verified"
+  },
+  {
+    "slug": "meeting-rooms",
+    "status": "verified"
+  },
+  {
+    "slug": "meeting-rooms-ii",
+    "status": "verified"
+  },
+  {
+    "slug": "meeting-rooms-iii",
+    "status": "verified"
+  },
+  {
+    "slug": "minimum-interval-to-include-each-query",
+    "status": "verified"
+  },
+  {
+    "slug": "excel-sheet-column-title",
+    "status": "verified"
+  },
+  {
+    "slug": "greatest-common-divisor-of-strings",
+    "status": "verified"
+  },
+  {
+    "slug": "insert-greatest-common-divisors-in-linked-list",
+    "status": "verified"
+  },
+  {
+    "slug": "transpose-matrix",
+    "status": "verified"
+  },
+  {
+    "slug": "rotate-image",
+    "status": "verified"
+  },
+  {
+    "slug": "spiral-matrix",
+    "status": "verified"
+  },
+  {
+    "slug": "set-matrix-zeroes",
+    "status": "verified"
+  },
+  {
+    "slug": "happy-number",
+    "status": "verified"
+  },
+  {
+    "slug": "plus-one",
+    "status": "verified"
+  },
+  {
+    "slug": "roman-to-integer",
+    "status": "verified"
+  },
+  {
+    "slug": "powx-n",
+    "status": "verified"
+  },
+  {
+    "slug": "multiply-strings",
+    "status": "verified"
+  },
+  {
+    "slug": "detect-squares",
+    "status": "verified"
+  },
+  {
+    "slug": "single-number",
+    "status": "verified"
+  },
+  {
+    "slug": "number-of-1-bits",
+    "status": "verified"
+  },
+  {
+    "slug": "counting-bits",
+    "status": "verified"
+  },
+  {
+    "slug": "add-binary",
+    "status": "verified"
+  },
+  {
+    "slug": "reverse-bits",
+    "status": "verified"
+  },
+  {
+    "slug": "missing-number",
+    "status": "verified"
+  },
+  {
+    "slug": "sum-of-two-integers",
+    "status": "verified"
+  },
+  {
+    "slug": "reverse-integer",
+    "status": "verified"
+  },
+  {
+    "slug": "bitwise-and-of-numbers-range",
+    "status": "verified"
+  },
+  {
+    "slug": "minimum-array-end",
+    "status": "verified"
+  }
+]
