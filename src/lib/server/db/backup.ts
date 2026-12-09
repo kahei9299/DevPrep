@@ -10,7 +10,7 @@ import Database from 'better-sqlite3'
 import fs from 'node:fs'
 import path from 'node:path'
 import { getDb, getDbPath, closeDb, initDb, _setDb, SCHEMA_VERSION } from './index'
-import { REQUIRED_TABLES } from './schema'
+import { getRequiredTablesForVersion } from './schema'
 
 const BACKUP_SUFFIX = '.backup'
 const PREVIOUS_SUFFIX = '.previous'
@@ -73,7 +73,8 @@ export function validateBackup(backupPath: string): void {
       .prepare("SELECT name FROM sqlite_master WHERE type='table'")
       .all() as { name: string }[]
     const tableNames = new Set(tables.map(t => t.name))
-    const missing = REQUIRED_TABLES.filter(t => !tableNames.has(t))
+    const requiredForVersion = getRequiredTablesForVersion(version)
+    const missing = requiredForVersion.filter(t => !tableNames.has(t))
     if (missing.length > 0) {
       throw new Error(`Backup is missing required tables: ${missing.join(', ')}`)
     }

@@ -1,14 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import Database from 'better-sqlite3'
-import { SCHEMA_V1 } from './schema'
+import { SCHEMA_V1, SCHEMA_V3_NEW_TABLES, SCHEMA_V3_REVIEW_MIGRATION } from './schema'
 import { _setDb, _resetDb, getDb } from './index'
 import {
   getReviewSchedule,
   getAllReviewSchedules,
   getDueReviews,
   getUpcomingReviews,
-  updateReviewSchedule,
-  ensureReviewScheduled,
+  updateProblemReviewSchedule,
+  ensureProblemReviewScheduled,
   recordSubmissionAndSolve
 } from './dao'
 
@@ -17,7 +17,9 @@ function createTestDb(): Database.Database {
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
   db.exec(SCHEMA_V1)
-  db.pragma('user_version = 2')
+  db.exec(SCHEMA_V3_NEW_TABLES)
+  db.exec(SCHEMA_V3_REVIEW_MIGRATION)
+  db.pragma('user_version = 3')
   return db
 }
 
@@ -34,9 +36,9 @@ describe('review_schedule DAO', () => {
     _resetDb()
   })
 
-  it('ensureReviewScheduled creates initial schedule', () => {
-    ensureReviewScheduled('two-sum')
-    const schedule = getReviewSchedule('two-sum')
+  it('ensureProblemReviewScheduled creates initial schedule', () => {
+    ensureProblemReviewScheduled('two-sum')
+    const schedule = getReviewSchedule('problem', 'two-sum')
     expect(schedule).not.toBeNull()
     expect(schedule!.slug).toBe('two-sum')
     expect(schedule!.interval_days).toBe(1)
@@ -45,78 +47,78 @@ describe('review_schedule DAO', () => {
     expect(schedule!.next_review).toBeTruthy()
   })
 
-  it('ensureReviewScheduled is idempotent', () => {
-    ensureReviewScheduled('two-sum')
-    const first = getReviewSchedule('two-sum')
-    ensureReviewScheduled('two-sum')
-    const second = getReviewSchedule('two-sum')
+  it('ensureProblemReviewScheduled is idempotent', () => {
+    ensureProblemReviewScheduled('two-sum')
+    const first = getReviewSchedule('problem', 'two-sum')
+    ensureProblemReviewScheduled('two-sum')
+    const second = getReviewSchedule('problem', 'two-sum')
     expect(first!.next_review).toBe(second!.next_review)
   })
 
-  it('updateReviewSchedule with Again resets repetitions', () => {
-    ensureReviewScheduled('two-sum')
-    updateReviewSchedule('two-sum', 3) // Good
-    const afterGood = getReviewSchedule('two-sum')!
+  it('updateProblemReviewSchedule with Again resets repetitions', () => {
+    ensureProblemReviewScheduled('two-sum')
+    updateProblemReviewSchedule('two-sum', 3) // Good
+    const afterGood = getReviewSchedule('problem', 'two-sum')!
     expect(afterGood.repetitions).toBe(1)
 
-    updateReviewSchedule('two-sum', 1) // Again
-    const afterAgain = getReviewSchedule('two-sum')!
+    updateProblemReviewSchedule('two-sum', 1) // Again
+    const afterAgain = getReviewSchedule('problem', 'two-sum')!
     expect(afterAgain.repetitions).toBe(0)
     expect(afterAgain.interval_days).toBe(1)
   })
 
-  it('updateReviewSchedule with Good increases interval', () => {
-    ensureReviewScheduled('two-sum')
-    const r1 = updateReviewSchedule('two-sum', 3)!
+  it('updateProblemReviewSchedule with Good increases interval', () => {
+    ensureProblemReviewScheduled('two-sum')
+    const r1 = updateProblemReviewSchedule('two-sum', 3)!
     expect(r1.interval_days).toBe(1)
     expect(r1.repetitions).toBe(1)
 
-    const r2 = updateReviewSchedule('two-sum', 3)!
+    const r2 = updateProblemReviewSchedule('two-sum', 3)!
     expect(r2.interval_days).toBe(6)
     expect(r2.repetitions).toBe(2)
 
-    const r3 = updateReviewSchedule('two-sum', 3)!
+    const r3 = updateProblemReviewSchedule('two-sum', 3)!
     expect(r3.interval_days).toBeGreaterThan(6)
     expect(r3.repetitions).toBe(3)
   })
 
-  it('updateReviewSchedule with Easy gives longer intervals', () => {
-    ensureReviewScheduled('two-sum')
-    updateReviewSchedule('two-sum', 3)
-    updateReviewSchedule('two-sum', 3)
-    const afterGood = getReviewSchedule('two-sum')!
+  it('updateProblemReviewSchedule with Easy gives longer intervals', () => {
+    ensureProblemReviewScheduled('two-sum')
+    updateProblemReviewSchedule('two-sum', 3)
+    updateProblemReviewSchedule('two-sum', 3)
+    const afterGood = getReviewSchedule('problem', 'two-sum')!
 
-    ensureReviewScheduled('3sum')
-    updateReviewSchedule('3sum', 4)
-    updateReviewSchedule('3sum', 4)
-    const afterEasy = updateReviewSchedule('3sum', 4)!
+    ensureProblemReviewScheduled('3sum')
+    updateProblemReviewSchedule('3sum', 4)
+    updateProblemReviewSchedule('3sum', 4)
+    const afterEasy = updateProblemReviewSchedule('3sum', 4)!
     expect(afterEasy.interval_days).toBeGreaterThan(afterGood.interval_days)
   })
 
-  it('updateReviewSchedule with Hard gives shorter intervals', () => {
-    ensureReviewScheduled('two-sum')
-    const r = updateReviewSchedule('two-sum', 2)!
+  it('updateProblemReviewSchedule with Hard gives shorter intervals', () => {
+    ensureProblemReviewScheduled('two-sum')
+    const r = updateProblemReviewSchedule('two-sum', 2)!
     expect(r.interval_days).toBe(1)
     expect(r.repetitions).toBe(1)
   })
 
   it('ease factor does not go below 1.3', () => {
-    ensureReviewScheduled('two-sum')
+    ensureProblemReviewScheduled('two-sum')
     // Multiple "Again" ratings should not lower ease below 1.3
     for (let i = 0; i < 10; i++) {
-      updateReviewSchedule('two-sum', 1)
+      updateProblemReviewSchedule('two-sum', 1)
     }
-    const schedule = getReviewSchedule('two-sum')!
+    const schedule = getReviewSchedule('problem', 'two-sum')!
     expect(schedule.ease_factor).toBeGreaterThanOrEqual(1.3)
   })
 
   it('interval is capped at 365 days', () => {
-    ensureReviewScheduled('two-sum')
+    ensureProblemReviewScheduled('two-sum')
     // Push interval very high with many Easy ratings
     for (let i = 0; i < 20; i++) {
-      updateReviewSchedule('two-sum', 4)
+      updateProblemReviewSchedule('two-sum', 4)
     }
-    const schedule = getReviewSchedule('two-sum')!
+    const schedule = getReviewSchedule('problem', 'two-sum')!
     expect(schedule.interval_days).toBeLessThanOrEqual(365)
   })
 
@@ -147,14 +149,14 @@ describe('review_schedule DAO', () => {
   })
 
   it('getAllReviewSchedules returns all scheduled problems', () => {
-    ensureReviewScheduled('two-sum')
-    ensureReviewScheduled('3sum')
+    ensureProblemReviewScheduled('two-sum')
+    ensureProblemReviewScheduled('3sum')
     const all = getAllReviewSchedules()
     expect(all).toHaveLength(2)
   })
 
   it('handles scheduling without prior record', () => {
-    const r = updateReviewSchedule('new-problem', 3)!
+    const r = updateProblemReviewSchedule('new-problem', 3)!
     expect(r.slug).toBe('new-problem')
     expect(r.repetitions).toBe(1)
     expect(r.interval_days).toBe(1)
@@ -176,7 +178,7 @@ describe('review_schedule DAO', () => {
       submit_nonce: 'nonce-1'
     }, true)
 
-    const schedule = getReviewSchedule('two-sum')
+    const schedule = getReviewSchedule('problem', 'two-sum')
     expect(schedule).not.toBeNull()
     expect(schedule!.slug).toBe('two-sum')
     expect(schedule!.interval_days).toBe(1)
@@ -194,8 +196,8 @@ describe('review_schedule DAO', () => {
     }, true)
 
     // Advance the schedule
-    updateReviewSchedule('two-sum', 3) // Good
-    const afterGood = getReviewSchedule('two-sum')!
+    updateProblemReviewSchedule('two-sum', 3) // Good
+    const afterGood = getReviewSchedule('problem', 'two-sum')!
     expect(afterGood.repetitions).toBe(1)
 
     // Submit again (new nonce)
@@ -209,7 +211,7 @@ describe('review_schedule DAO', () => {
     }, true)
 
     // Schedule should not have been reset
-    const afterSecond = getReviewSchedule('two-sum')!
+    const afterSecond = getReviewSchedule('problem', 'two-sum')!
     expect(afterSecond.repetitions).toBe(1)
     expect(afterSecond.interval_days).toBe(afterGood.interval_days)
   })
@@ -224,42 +226,42 @@ describe('review_schedule DAO', () => {
       submit_nonce: 'nonce-fail'
     }, false)
 
-    expect(getReviewSchedule('three-sum')).toBeNull()
+    expect(getReviewSchedule('problem', 'three-sum')).toBeNull()
   })
 
   it('idempotent: repeated rating with same ifUpdatedAt returns null', () => {
-    ensureReviewScheduled('two-sum')
-    const before = getReviewSchedule('two-sum')!
+    ensureProblemReviewScheduled('two-sum')
+    const before = getReviewSchedule('problem', 'two-sum')!
 
-    const result1 = updateReviewSchedule('two-sum', 3, before.updated_at)
+    const result1 = updateProblemReviewSchedule('two-sum', 3, before.updated_at)
     expect(result1).not.toBeNull()
     expect(result1!.repetitions).toBe(1)
 
     // Retry with the stale updated_at — should be rejected
-    const result2 = updateReviewSchedule('two-sum', 3, before.updated_at)
+    const result2 = updateProblemReviewSchedule('two-sum', 3, before.updated_at)
     expect(result2).toBeNull()
 
     // Schedule was not advanced twice
-    const final = getReviewSchedule('two-sum')!
+    const final = getReviewSchedule('problem', 'two-sum')!
     expect(final.repetitions).toBe(1)
   })
 
   it('idempotent: later review with fresh updated_at succeeds', () => {
-    ensureReviewScheduled('two-sum')
-    const r0 = getReviewSchedule('two-sum')!
-    const r1 = updateReviewSchedule('two-sum', 3, r0.updated_at)!
+    ensureProblemReviewScheduled('two-sum')
+    const r0 = getReviewSchedule('problem', 'two-sum')!
+    const r1 = updateProblemReviewSchedule('two-sum', 3, r0.updated_at)!
 
     // Genuine later review — passes because updated_at changed
-    const r2 = updateReviewSchedule('two-sum', 4, r1.updated_at)
+    const r2 = updateProblemReviewSchedule('two-sum', 4, r1.updated_at)
     expect(r2).not.toBeNull()
     expect(r2!.repetitions).toBe(2)
   })
 
   it('idempotent: omitting ifUpdatedAt always updates (backward compat)', () => {
-    ensureReviewScheduled('two-sum')
-    const r1 = updateReviewSchedule('two-sum', 3)
+    ensureProblemReviewScheduled('two-sum')
+    const r1 = updateProblemReviewSchedule('two-sum', 3)
     expect(r1).not.toBeNull()
-    const r2 = updateReviewSchedule('two-sum', 3)
+    const r2 = updateProblemReviewSchedule('two-sum', 3)
     expect(r2).not.toBeNull()
     expect(r2!.repetitions).toBe(2)
   })
