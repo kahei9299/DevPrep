@@ -1,9 +1,9 @@
 # M5 — Learning Platform Expansion: Requirements and Decisions
 
-This document consolidates all product and architectural decisions for M5, produced from a structured requirements interview (43 decisions). It serves as the basis for ADR-0006 and the M5 architecture specification.
+This document consolidates all product and architectural decisions for M5, produced from a structured requirements interview (55 decisions). It serves as the basis for ADR-0006 and the M5 architecture specification.
 
 **Date:** 2026-12-09
-**Status:** Requirements complete. Implementation not started.
+**Status:** Requirements finalised. Architecture and implementation planning pending.
 
 ---
 
@@ -11,57 +11,86 @@ This document consolidates all product and architectural decisions for M5, produ
 
 Expand DevPrep from an offline coding judge into a comprehensive technical interview preparation and learning platform. M5 adds structured lessons, assessments, and learning paths covering CS fundamentals, quant-specialized C++ (low-latency/HFT), quant-specialized Python, and system design.
 
+The platform remains single-user, offline-first, and locally deployed. No accounts, authentication, or cloud dependencies are introduced.
+
 ---
 
 ## 2. Sub-Milestone Structure
 
-M5 is delivered as phased sub-milestones. Each is independently usable. Milestones are gated on **platform engineering**, not content completeness — each ships with ≥5 validated lessons; remaining content is added as continuous drops.
+M5 is delivered as phased sub-milestones. Each is independently usable. Milestones are gated on **platform engineering**, not content completeness. Each sub-milestone must demonstrate its engineering deliverables end to end and ship with validated lessons per the content gates defined in §2.4. Remaining content is added as continuous drops.
 
-### M5.1 — Content Engine + CS Fundamentals + System Design
+### 2.1 M5.1 — Content Engine + CS Fundamentals + System Design
 
 **Engineering deliverables:**
 - Lesson content format (`lessons/<slug>/`, `lesson.json` + `content.md`)
-- Unified assessment engine (6 static MCQ question types)
+- Unified assessment engine (6 static MCQ question types + ungraded active-recall prompts)
 - Multi-step lesson renderer with H2-based section splitting
 - Path progress sidebar in lesson viewer
-- Lesson completion tracking (must attempt all questions, immediate feedback)
-- SM-2 integration for lessons (per-lesson scheduling, objective accuracy → quality score)
+- Lesson completion tracking (must attempt all graded questions, immediate feedback)
+- Assessment session persistence: incomplete learning and review sessions survive browser refresh, closure, and application restart
+- SM-2 integration for lessons (per-lesson scheduling via a separate scheduling adapter; see §8)
 - Confidence rating (1-5) after lesson completion (metadata for M6, does not affect scheduling)
 - `/learn` hub with path browser and progress visualization
 - `/learn/[path]/[slug]` lesson viewer with next/previous navigation
 - Learning path definitions (`pathinfo.json`, reusing `courseinfo.json` pattern)
 - Tags system (`tags.json` canonical list) + cross-links (explicit + automatic tag-based)
 - Review integration on existing `/reviews` page (filterable: All / Coding Problems / Lessons)
-- Unified search with grouped results (problems + lessons)
+- Search extended to cover lessons (grouped results alongside problems)
 - Homepage gateway card linking to `/learn` with aggregate progress
-- Content overlay from user directory (`~/cojudge/lessons/`)
+- Content overlay from configurable content root (see §3.5)
+- Content validation tooling
+- SQLite schema migration (from version 2) with data preservation and backup compatibility
+- Learning progress and assessment history included in SQLite backup and recovery
+
+**Content gates:**
+- At least 5 validated CS Fundamentals lessons
+- At least 5 validated System Design lessons
+- Each validated lesson passes automated checks and human technical review
 
 **Content domains:**
-- CS Fundamentals: 17 topics (≥5 lessons to validate, rest as content drops)
-- System Design: static lessons using the same engine (no separate infrastructure)
+- CS Fundamentals: 20 topics (see §9.1)
+- System Design: 9 topic groups using the same engine (see §9.4)
 
-**Not included:** Implementation exercises, Docker changes, free-text input.
+**Not included:** Implementation exercises, Docker changes.
 
-### M5.2 — C++ Quant Track + Implementation Exercises
+### 2.2 M5.2 — C++ Quant Track + Implementation Exercises
 
 **Engineering deliverables:**
-- Custom `devprep-cpp` Docker image (GCC 14, C++23 support)
+- Custom `devprep-cpp` Docker image (GCC 14, C++23 support) as an exercise-specific execution profile, configured alongside the existing GCC 13/C++20 baseline for NeetCode problems
 - Implementation exercise infrastructure at `/learn/exercises/[slug]`
 - Exercises stored in `problems/` with `"type": "exercise"` flag in `metadata.json`
 - Exercises validated via `Marker.java` (existing pipeline)
+- Exercise progress tracked separately from static lesson completion
 - C++ learning path definition
 
-**Content domain:**
-- C++ Quant: 15 topics (≥5 lessons to validate, rest as content drops)
+**Content gates:**
+- At least 5 validated C++ Quant lessons
 
-### M5.3 — Python Quant Track
+**Content domain:**
+- C++ Quant: 15 topics (see §9.2)
+
+### 2.3 M5.3 — Python Quant Track
 
 **Engineering deliverables:**
 - Custom `devprep-python` Docker image (NumPy, pandas, pybind11)
 - Python learning path definition
 
+**Content gates:**
+- At least 5 validated Python Quant lessons
+
 **Content domain:**
-- Python Quant: 10 topics (≥5 lessons to validate, rest as content drops)
+- Python Quant: 10 topics (see §9.3)
+
+### 2.4 Milestone Content Gates
+
+Each sub-milestone requires validated lessons per newly introduced domain:
+- M5.1: 5 CS Fundamentals + 5 System Design
+- M5.2: 5 C++ Quant
+- M5.3: 5 Python Quant
+
+A validated lesson passes automated structural checks and human technical review. Each sub-milestone must additionally demonstrate its engineering deliverables end to end.
+
+Content completion remains independent of platform engineering milestones. Progress percentages in the UI reflect currently available validated lessons, not unpublished planned content.
 
 ---
 
@@ -77,27 +106,44 @@ lessons/<slug>/
 └── content.md     # Lesson prose (Markdown)
 ```
 
-**Content resolution:** Server checks `~/cojudge/lessons/<slug>/` first, falls back to bundled `lessons/<slug>/`. Same overlay pattern as problems, extending `contentPaths.ts`.
+Lessons use **stable identifiers**: sections and questions have IDs independent of ordering or display labels. H2-based Markdown section rendering is retained for the multi-step viewer, but question-to-section associations use stable IDs, not positional indices. Question IDs must not be reused for materially different questions.
+
+Each lesson eligible for scored completion and review must contain at least one objectively graded question.
 
 ### 3.2 Content Structure
 
 Lessons use **layered content**: a brief interview refresher summary at the top, with expandable deep-dive sections below for learners who need more depth.
 
-**Multi-step rendering:** `content.md` is split into sections at H2 (`##`) headings. Each section is rendered one at a time. Questions from `lesson.json` are associated with sections by index and appear after the user reads each section.
+**Multi-step rendering:** `content.md` is split into sections at H2 (`##`) headings. Each section is rendered one at a time. Questions from `lesson.json` are associated with sections by stable ID and appear after the user reads each section.
 
-**Code rendering:** Code snippets in question stems and lesson prose are syntax-highlighted Markdown fenced code blocks. No Monaco editor in the lesson viewer.
+**Active-recall prompts:** Lessons may include ungraded active-recall prompts with revealable reference answers. These encourage independent code writing, verbal explanations, debugging, and technical reasoning. Active-recall prompts are a content convention within the existing lesson format, not a new assessment engine. They do not affect completion, accuracy, or review scheduling.
+
+**Code rendering:** Code snippets in question stems, active-recall prompts, and lesson prose are syntax-highlighted Markdown fenced code blocks. No Monaco editor in the lesson viewer.
 
 ### 3.3 Content Authoring
 
-Lessons are **AI-generated from open reference materials, then human-reviewed**. The AI generates Markdown prose and question JSON; the human verifies accuracy, adjusts examples, and checks question correctness.
+Lessons are **AI-generated from open reference materials, then human-reviewed**. The AI generates Markdown prose and question JSON; the human verifies accuracy, adjusts examples, and checks question correctness. Authoritative reference sources are recorded for authored lessons.
 
-### 3.4 Content Versioning
+### 3.4 Content Validation
+
+Automated validation is required alongside human technical review:
+- Validate required fields, unique identifiers, section associations, answer options, explanations, tags, path membership, and cross-links.
+- Bundled content must pass validation before release.
+- Invalid user content must not crash the application; actionable diagnostics are provided.
+
+### 3.5 Content Versioning
 
 **No reset on update.** When a lesson's content or questions change, the user's completion status and SR schedule are unaffected. Orphaned answer history for removed questions is harmless. No automatic version tracking or re-do triggers.
 
-### 3.5 Content Delivery
+Content changes must not silently alter an in-progress assessment's question set or scoring rules. An in-progress session uses the question set it was started with; content updates take effect on the next fresh session.
 
-New lessons are added by placing files in the bundled `lessons/` directory (requires rebuild) or the user overlay directory `~/cojudge/lessons/<slug>/` (no rebuild needed). The server discovers new lessons on page load.
+### 3.6 Content Delivery and Overlay
+
+Lessons are resolved using the existing configurable content root (`COJUDGE_CONTENT_DIR` / `COJUDGE_HOME`, defaulting to `~/cojudge/`), extending the overlay pattern from `contentPaths.ts`. Server checks the content root's `lessons/<slug>/` first, falls back to bundled `lessons/<slug>/`.
+
+Lesson Markdown and question JSON are resolved as a coherent content unit. Incompatible bundled and user-modified lesson files are not silently combined. User modifications are preserved while pristine content receives updates (matching the existing smart-sync behaviour for problems and courses). Actionable diagnostics are provided for incomplete or malformed user content.
+
+Path definitions (`pathinfo.json`) and the canonical tag list (`tags.json`) follow the same content discovery and overlay semantics.
 
 ---
 
@@ -105,7 +151,7 @@ New lessons are added by placing files in the bundled `lessons/` directory (requ
 
 ### 4.1 Unified Engine
 
-A single assessment engine handles all question types. Each question is a JSON object with a `type` field. The engine renders and grades by type. All static question types are **multiple-choice (MCQ)**: the user picks from options.
+A single assessment engine handles all graded question types. Each question is a JSON object with a `type` field and a stable identifier. The engine renders and grades by type. All static question types are **multiple-choice (MCQ)**: the user picks from options.
 
 ### 4.2 Question Types
 
@@ -119,16 +165,28 @@ A single assessment engine handles all question types. Each question is a JSON o
 | `scenario` — Architecture/scenario question | Pick from options (longer stem) | Compare to correct index | No |
 | `exercise` — Implementation exercise | Write code in editor | Docker execution + Marker.java | Yes |
 
-The first 6 types are static MCQ variants — identical grading, different rendering of the question stem. The 7th (implementation exercise) reuses the existing judge pipeline.
+The first 6 types are static MCQ variants — identical grading, different rendering of the question stem. The 7th (implementation exercise) reuses the existing judge pipeline and is deferred to M5.2.
+
+No free-text grading or AI-assisted grading is introduced.
 
 ### 4.3 Wrong-Answer Behavior
 
-- **Must attempt all questions** to complete a lesson (cannot skip).
+- **Must attempt all graded questions** to complete a lesson (cannot skip).
 - **Immediate feedback** on wrong answer: show the correct answer and explanation.
 - User continues to the next section after seeing feedback.
-- **First-attempt accuracy** (% correct on first try) is recorded and drives the SM-2 quality score.
+- **First-attempt accuracy** (% correct on first try) is recorded and drives the SM-2 quality score. First answers are immutable within an assessment session for scoring purposes.
 
-### 4.4 Implementation Exercises
+### 4.4 Assessment Session Persistence
+
+Incomplete learning and review sessions persist across browser refreshes, closures, and application restarts. Session state includes answers given and navigation position. First answers are immutable within a session for scoring purposes.
+
+Abandoning an incomplete session must not alter existing completion records or review schedules. Completing a session applies progress and scheduling updates atomically and at most once, including under duplicate requests and concurrent tabs.
+
+### 4.5 Voluntary Practice
+
+Three session modes are distinguished: initial learning, scheduled review, and voluntary practice. Users may retake any lesson at any time as voluntary practice. Voluntary practice does not advance the review schedule or overwrite initial completion accuracy.
+
+### 4.6 Implementation Exercises
 
 - Stored in `problems/<slug>/` with `"type": "exercise"` in `metadata.json`.
 - Use existing `metadata.json` schema (function signature, starter code, test cases).
@@ -136,7 +194,20 @@ The first 6 types are static MCQ variants — identical grading, different rende
 - Served at `/learn/exercises/[slug]` with the existing problem page layout (Monaco, test runner, output panel).
 - Linked from lessons: "Now implement this → [Go to exercise]".
 - Not shown in the main NeetCode problem list (filtered by type).
+- Excluded from ordinary coding practice selection and coding-course statistics.
+- Exercise slugs remain unique within the existing `problems/` namespace.
+- **Exercise completion is separate from static lesson completion.** Passing an exercise is not required to complete or review a static lesson. Exercise progress is tracked independently.
 - **Deferred to M5.2** — M5.1 is static-only.
+
+### 4.7 Execution Boundaries
+
+Implementation exercises are restricted to deterministic, reliably judge-compatible tasks:
+- Reuse the existing runner and Marker.java validation infrastructure.
+- Preserve current judge isolation, resource limits, and runtime defaults.
+- Use explicit execution profiles for exercise-specific Docker images (e.g., `devprep-cpp` via `COJUDGE_CPP_IMAGE` environment variable), distinct from the stock images used for NeetCode problems.
+- Prepared installations must be able to execute exercises entirely offline.
+- Do not introduce privileged execution, hardware-dependent performance verdicts, specialised profiling-based grading, or unsupported multi-file evaluation.
+- Teach unsupported exercise categories through static lessons or ungraded active-recall prompts.
 
 ---
 
@@ -154,7 +225,7 @@ The first 6 types are static MCQ variants — identical grading, different rende
 ### 5.2 `/learn` Hub
 
 Displays all learning paths with:
-- Per-path completion percentage
+- Per-path completion percentage (reflecting currently available validated lessons)
 - Topic-level breakdown (drill into a path → per-topic progress with checkmarks)
 - Review stats: lessons due for review, average score
 - Path selection to begin or continue a track
@@ -175,8 +246,9 @@ Displays all learning paths with:
 
 ### 5.5 Search
 
-- **Unified search** with grouped results: one search bar, results separated as "Problems (N results)" / "Lessons (N results)".
-- Extends existing search API to query both content types.
+- **Grouped results**: one search interaction, results separated as "Problems (N results)" / "Lessons (N results)".
+- Extends the existing client-side search with lazy index loading. The current search builds a per-course statement index on first keystroke; lesson search follows the same lazy-loading pattern. Full-content payloads are avoided.
+- Exercises are clearly distinguished from ordinary coding problems in search and discovery results.
 
 ### 5.6 Homepage
 
@@ -195,7 +267,7 @@ Displays all learning paths with:
 
 ### 6.1 Definition
 
-Learning paths use the existing `courseinfo.json` pattern. A path definition file (e.g., `learn/cs-fundamentals/pathinfo.json`) lists lesson slugs in order, grouped by topic.
+Learning paths use the existing `courseinfo.json` pattern. A path definition file (e.g., `learn/cs-fundamentals/pathinfo.json`) lists lesson slugs in order, grouped by topic. Path definitions follow the same content overlay semantics as lessons.
 
 ### 6.2 Progressive Difficulty
 
@@ -204,10 +276,10 @@ Implicit in the path ordering (earlier = easier). Each lesson has a `difficulty`
 ### 6.3 Paths Shipping in M5
 
 One path per domain:
-- CS Fundamentals (17 topics)
+- CS Fundamentals (20 topics)
 - C++ Quant (15 topics)
 - Python Quant (10 topics)
-- System Design (folded into M5.1 engine, content added alongside CS fundamentals)
+- System Design (9 topic groups, folded into M5.1 engine)
 
 **Goal-specific sub-paths** (e.g., "C++ Core Refresher", "Lock-Free Deep Dive") are deferred to M6 (adaptive learning).
 
@@ -217,7 +289,7 @@ One path per domain:
 
 ### 7.1 Canonical Tag List
 
-A `tags.json` file defines every valid tag. Both lessons and problems reference tags from this list. Flat namespace (no hierarchy).
+A `tags.json` file defines every valid tag. Both lessons and problems reference tags from this list. Flat namespace (no hierarchy). Tags follow the same content overlay semantics as other content files.
 
 ### 7.2 Usage
 
@@ -232,36 +304,44 @@ A `tags.json` file defines every valid tag. Both lessons and problems reference 
 
 ### 8.1 Scheduling Unit
 
-**Per-lesson.** The entire lesson (and its embedded questions) is one review item. This is the same granularity model as the existing per-problem SM-2 for coding.
+**Per-lesson.** The entire lesson (and its embedded questions) is one review item.
 
-### 8.2 SM-2 Quality Mapping
+### 8.2 Review Identity
 
-Objective first-attempt accuracy drives the SM-2 quality score (0-5):
+Review scheduling is extended to distinguish problems and lessons using `(type, slug)` as the composite identity, where `type` is `problem` or `lesson`. This replaces the current `slug`-only primary key in the `review_schedule` table. All existing review history is preserved during the schema migration (current rows receive `type = 'problem'`).
 
-| Accuracy | SM-2 Quality |
-|---|---|
-| 100% | 5 |
-| 80-99% | 4 |
-| 60-79% | 3 |
-| 40-59% | 2 |
-| 20-39% | 1 |
-| 0-19% | 0 |
+### 8.3 Scheduling Semantics
+
+Existing coding problem review behaviour is unchanged: the current four-rating system (1=Again, 2=Hard, 3=Good, 4=Easy) with custom interval rules (as implemented in `dao.ts:updateReviewSchedule`) is preserved.
+
+Lesson reviews use a **separate scheduling adapter** that maps objective first-attempt accuracy to SM-2 quality values. Exact percentage thresholds are used; non-perfect scores are not rounded to 100%.
+
+| Accuracy | SM-2 Quality | Semantic |
+|---|---|---|
+| 100% | 5 | Perfect recall |
+| 80–99% | 4 | Correct with hesitation |
+| 60–79% | 3 | Difficult but recalled |
+| 40–59% | 2 | Barely recalled |
+| 20–39% | 1 | Incorrect, remembered on reveal |
+| 0–19% | 0 | Complete failure |
+
+The scheduling adapter applies the standard SM-2 ease-factor formula to these quality values. The technical design must define scheduling behaviour for all six values, including interval calculation and ease-factor adjustment.
 
 Confidence rating (1-5) is recorded as metadata but **does not affect scheduling** in M5. It is stored for M6's adaptive learning to consume.
 
-### 8.3 Scheduling Trigger
+### 8.4 Scheduling Trigger
 
 A lesson is scheduled for review upon first completion. Subsequent reviews update the schedule based on review-session accuracy.
 
-### 8.4 Integration
+### 8.5 Voluntary Practice
 
-Lesson review items use the existing `review_schedule` table with a `type` discriminator (`problem` vs `lesson`). The `/reviews` page shows both types, filterable.
+Voluntary practice sessions (§4.5) do not advance the review schedule or overwrite the accuracy from the initial completion or last scheduled review.
 
 ---
 
 ## 9. Content Domains
 
-### 9.1 CS Fundamentals (17 topics)
+### 9.1 CS Fundamentals (20 topics)
 
 1. Arrays and Strings
 2. Hash Maps and Sets
@@ -278,51 +358,81 @@ Lesson review items use the existing `review_schedule` table with a `type` discr
 13. Tries
 14. Union-Find / Disjoint Sets
 15. Sliding Window / Two Pointers
-16. OS Basics (processes, threads, scheduling, memory)
-17. Networking Basics (TCP/UDP, HTTP, DNS)
+16. Computer Architecture (registers, cache hierarchy, branch prediction, memory hierarchy)
+17. OS Fundamentals (processes, threads, scheduling, virtual memory, paging, context switching, synchronisation, deadlocks)
+18. Networking (TCP/UDP, HTTP, DNS, sockets, TLS, connection lifecycle)
+19. Database Fundamentals (indexes, transactions, ACID, isolation, query execution)
+20. Software Engineering Fundamentals (OOP, SOLID, design patterns, testing)
+
+Data structure lessons (topics 1-8, 13-14) include underlying implementations, memory overhead, and complexity analysis. OS and networking topics have expanded scope compared to the original 17-topic list.
 
 ### 9.2 C++ Quant Track (15 topics)
 
-Foundation is C++20, progressing into C++23 where GCC 14 supports it. Examples and advanced modules are progressively relevant to quantitative development and low-latency systems.
+Foundation is C++20 on GCC 13 (the current DevPrep baseline per ADR-0002), progressing into C++23 where GCC 14 supports it via the exercise-specific `devprep-cpp` image. Examples and advanced modules are progressively relevant to quantitative development and low-latency systems.
 
-1. Modern C++ value categories (lvalue, rvalue, move semantics)
-2. Memory model and object lifetime (RAII, smart pointers, ownership)
-3. Templates and type traits (basics through SFINAE/concepts)
-4. Concurrency primitives (threads, mutexes, atomics, memory ordering)
-5. STL containers and algorithms (performance characteristics, iterator invalidation)
-6. Cache efficiency and data-oriented design
-7. Undefined behavior: the catalog
-8. Compiler behavior (optimization, inlining, devirtualization)
-9. C++20 features (concepts, ranges, coroutines, modules, `<=>`)
-10. C++23 features (where GCC 14 supports them)
-11. Lock-free data structures
-12. Linux systems programming (epoll, io_uring, signals, shared memory)
-13. Networking (sockets, zero-copy, kernel bypass)
-14. Profiling and performance analysis (perf, flamegraphs, cachegrind)
-15. Trading infrastructure (order books, matching engines, market data)
+The learning progression is organised around five curriculum groupings: core language proficiency, modern C++, performance engineering, concurrency and systems, and trading infrastructure. These are curriculum groupings within a single learning path, not separate adaptive learning paths.
+
+**Core Language Proficiency:**
+1. Modern C++ value categories (lvalue, rvalue, move semantics, copy elision, perfect forwarding)
+2. Memory model and object lifetime (RAII, smart pointers, ownership, stack/heap allocation, rule of zero/three/five)
+3. Pointers, references, const correctness, static and dynamic polymorphism (virtual functions, vtables, object slicing)
+4. Templates and type traits (basics through SFINAE/concepts)
+5. Object layout, alignment, padding, allocators, and memory pools
+
+**Modern C++ and Build:**
+6. Exception safety and noexcept
+7. Translation units, linkage, ODR, compilation pipeline, and build systems
+8. C++20 features (concepts, ranges, coroutines, modules, `<=>`)
+9. C++23 features (where GCC 14 supports them)
+
+**Performance Engineering:**
+10. STL containers and algorithms (performance characteristics, iterator invalidation)
+11. Cache efficiency and data-oriented design
+12. Undefined behavior: the catalog
+13. Compiler behavior (optimization, inlining, devirtualization)
+
+**Concurrency and Systems:**
+14. Concurrency primitives, lock-free data structures (threads, mutexes, atomics, memory ordering)
+
+**Systems and Trading Infrastructure:**
+15. Linux systems programming, networking, profiling, and trading infrastructure (epoll, io_uring, sockets, zero-copy, perf, flamegraphs, order books, matching engines, market data)
+
+The original 15-topic numbering is preserved; expanded sub-topics (pointers/references, polymorphism, object layout, allocators, exception safety, translation units, build systems) are incorporated into the existing topic structure rather than creating new top-level entries.
 
 ### 9.3 Python Quant Track (10 topics)
 
-Performance-aware Python for quantitative development, data processing, and C++ interoperability.
+Performance-aware Python for quantitative development, data processing, and C++ interoperability. Core language proficiency is established before advanced numerical libraries and C++ interoperability.
 
-1. Python performance fundamentals (profiling, timeit, CPython internals, GIL)
-2. NumPy core (arrays, vectorization, broadcasting, memory layout)
-3. pandas core (DataFrames, indexing, groupby, merge, performance pitfalls)
-4. Data processing pipelines (generators, itertools, streaming, chunked processing)
-5. Concurrency (threading, multiprocessing, asyncio, GIL workarounds)
-6. Networking (sockets, asyncio networking, protocol buffers, FIX protocol)
-7. C++ interoperability (ctypes, pybind11, Cython, shared memory, IPC)
-8. Market data engineering (tick data, time series, order book reconstruction)
-9. Quantitative infrastructure (backtesting patterns, risk calculation, signal processing)
-10. Testing and reliability (pytest, property-based testing, mocking, CI for quant code)
+1. Python performance fundamentals (profiling, timeit, CPython internals, GIL, object/reference semantics, mutability, hashing, equality, shallow/deep copying, mutable default arguments)
+2. Core language patterns (iterators, generators, decorators, context managers, closures, scoping, type hints, protocols)
+3. Built-in data structure implementations and complexity
+4. NumPy core (arrays, vectorization, broadcasting, memory layout)
+5. pandas core (DataFrames, indexing, groupby, merge, performance pitfalls)
+6. Data processing pipelines (generators, itertools, streaming, chunked processing)
+7. Concurrency (threading, multiprocessing, asyncio, GIL workarounds)
+8. Networking (sockets, asyncio networking, protocol buffers, FIX protocol)
+9. C++ interoperability (ctypes, pybind11, Cython, shared memory, IPC)
+10. Market data engineering, quantitative infrastructure, and testing (tick data, time series, order book reconstruction, backtesting patterns, risk calculation, signal processing, pytest, property-based testing)
 
-### 9.4 System Design
+The original 10-topic numbering is preserved; expanded sub-topics (object semantics, decorators, context managers, closures, type hints, data structure internals) are incorporated into the existing topic structure.
 
-Static lessons using the same content engine as CS fundamentals. No special infrastructure. Topics include load balancing, caching, database sharding, message queues, etc. Interactive diagramming deferred to a future milestone.
+### 9.4 System Design (9 topic groups)
+
+Static lessons using the same content engine as CS fundamentals. Interactive diagramming remains excluded.
+
+1. Requirements, capacity estimation, latency, and throughput
+2. Networking, proxies, load balancers, and API gateways
+3. Caching and cache invalidation
+4. Storage: SQL, NoSQL, indexing, replication, and partitioning
+5. Distributed systems: consistency, availability, and consensus
+6. Asynchronous systems: message queues, event streaming, and pub/sub
+7. Reliability: retries, idempotency, circuit breakers, and fault tolerance
+8. Observability: logging, metrics, tracing, and SLOs
+9. Case studies: rate limiter, URL shortener, payment system, and market data distribution
 
 ### 9.5 Practical Projects
 
-**Project specifications are included as lesson content** (design walkthroughs, architecture decisions, component MCQs). Examples: order books, ring buffers, market-data engines. Automated project evaluation (multi-file execution, benchmarking) is **deferred** to a future milestone.
+**Project specifications are included as lesson content** (design walkthroughs, architecture decisions, component MCQs, and ungraded active-recall prompts). Examples: order books, ring buffers, market-data engines. Automated project evaluation (multi-file execution, benchmarking) is **deferred** to a future milestone.
 
 ---
 
@@ -330,11 +440,13 @@ Static lessons using the same content engine as CS fundamentals. No special infr
 
 ### 10.1 Current Images (unchanged for M5.1)
 
-| Image | Purpose |
-|---|---|
-| `python:3.11-slim` | Python code execution |
-| `gcc:13` | C++ code execution (NeetCode problems) |
-| `alpine/java:22-jdk` | Java code execution + Marker validation |
+| Image | Purpose | Standard |
+|---|---|---|
+| `python:3.11-slim` | Python code execution | Python 3.11 |
+| `gcc:13` | C++ code execution (NeetCode problems) | C++20 (`-std=c++20`) |
+| `alpine/java:22-jdk` | Java code execution + Marker validation | JDK 22 |
+
+The existing GCC 13/C++20 baseline for NeetCode problems is preserved per ADR-0002. The C++20 standard flag (`-std=c++20`) is already applied across CppRunner, PlaygroundRunners, and DebugRunner.
 
 ### 10.2 Custom Images (M5.2+)
 
@@ -343,28 +455,42 @@ Static lessons using the same content engine as CS fundamentals. No special infr
 | `devprep-cpp:latest` | GCC 14, C++23 enabled, benchmark headers | M5.2 |
 | `devprep-python:latest` | Python 3.11 + NumPy + pandas + pybind11 | M5.3 |
 
-Custom images are built during `prepare-offline.sh` and stored locally. The runner code switches to custom images for learning exercises, keeps stock images for NeetCode problems.
+Custom images are built during `prepare-offline.sh` and stored locally. Exercises use explicit execution profiles: the runner selects the custom image for learning exercises (via `COJUDGE_CPP_IMAGE` or equivalent configuration) while keeping stock images for NeetCode problems. Prepared installations can execute exercises entirely offline.
 
 ### 10.3 Existing Judge Independence
 
 The existing runner/Marker pipeline is not modified for static assessments. Only implementation exercises (M5.2+) interact with Docker. The 6 static question types are graded entirely in the browser or server, with zero Docker involvement.
 
+Current judge isolation, resource limits (512 MB memory, 1 CPU, 256 PIDs), network isolation (`NetworkMode: 'none'`), and runtime defaults are preserved for all execution containers, including those using custom images.
+
 ---
 
 ## 11. Database Changes
 
-### 11.1 New Tables
+### 11.1 Migration
 
-Lesson progress, completion, and review scheduling require new tables in the existing SQLite database (`data/devprep.sqlite`). Detailed schema to be designed during implementation, following the patterns established in M3.
+The current SQLite schema is at **version 2** (`PRAGMA user_version = 2`). M5 requires a forward migration to add learning-related tables. The migration must:
+- Preserve all existing data.
+- Maintain compatibility with existing valid backups (backups from schema version 2 remain restorable).
+- Follow the existing transactional migration pattern in `db/index.ts:applyMigrations`.
+
+### 11.2 New Tables
+
+Lesson progress, completion, assessment sessions, and review scheduling require new tables in the existing SQLite database (`data/devprep.sqlite`). Detailed schema to be designed during implementation, following the patterns established in M3.
 
 **Expected tables:**
-- `lesson_progress` — per-user, per-lesson completion state and score
-- `lesson_answers` — per-user, per-question answer history
-- Extensions to `review_schedule` — `type` column to distinguish `problem` vs `lesson`
+- `lesson_progress` — per-lesson completion state and score
+- `lesson_answers` — per-question answer history
+- `lesson_sessions` — in-progress assessment session state (for session persistence)
+- `exercise_progress` — per-exercise completion tracking (separate from lesson progress)
 
-### 11.2 No Changes to Existing Tables
+### 11.3 Review Schedule Migration
 
-Existing tables (submissions, drafts, notes, reflections, progress) are unmodified. The `review_schedule` table gains a `type` discriminator column only.
+The existing `review_schedule` table has `slug TEXT NOT NULL PRIMARY KEY`. This must be migrated to use `(type, slug)` as the composite identity. All existing rows receive `type = 'problem'`. The migration preserves all existing review history, ease factors, intervals, and repetition counts.
+
+### 11.4 Backup and Recovery
+
+Learning progress and assessment history are included in the existing SQLite backup mechanism (`GET /api/backup`). The backup format naturally captures all new tables since it uses `db.backup()` for WAL-consistent snapshots.
 
 ---
 
@@ -372,16 +498,18 @@ Existing tables (submissions, drafts, notes, reflections, progress) are unmodifi
 
 | Feature | Reason | When |
 |---|---|---|
-| Java language track | Focus on C++/Python quant specialization | Reconsider post-M5 |
+| Java language track | Focus on C++/Python quant specialisation | Reconsider post-M5 |
 | Free-text question input | All static types are MCQ | Reconsider post-M5 |
+| Free-text grading or AI-assisted grading | Breaks offline-first requirement | Not planned |
 | Interactive system design diagramming | Major engineering effort | Future milestone |
 | Automated project evaluation | Multi-file execution, benchmarking infrastructure | Future milestone |
 | Cross-domain concept mastery | Requires concept graph, complex inference | M6 |
 | Goal-specific learning sub-paths | Requires adaptive learning | M6 |
 | Mixed daily review sessions | Requires cross-domain scheduling | M6 |
-| Language-native test harnesses | Exercises use Marker.java | Future optimization |
-| AI-assisted grading | Breaks offline-first requirement | Not planned |
+| Language-native test harnesses | Exercises use Marker.java | Future optimisation |
 | Confidence rating affecting SR scheduling | Stored as metadata only | M6 |
+| Multi-user, accounts, or authentication | Single-user local deployment | Not planned |
+| Privileged execution or hardware-dependent verdicts | Exercises restricted to deterministic judge-compatible tasks | Not planned |
 
 ---
 
@@ -389,7 +517,7 @@ Existing tables (submissions, drafts, notes, reflections, progress) are unmodifi
 
 This document serves as the basis for **ADR-0006** (Learning Platform Architecture). The ADR should reference this requirements document and record the key decisions in the standard ADR format.
 
-No changes to existing architectural decisions (ADR-0001 through ADR-0005). The judging architecture remains independent from learning modules (ADR-0001 reaffirmed). SQLite persistence (ADR-0005) extends naturally with new tables.
+No changes to existing architectural decisions (ADR-0001 through ADR-0005). The judging architecture remains independent from learning modules (ADR-0001 reaffirmed). SQLite persistence (ADR-0005) extends naturally with new tables. The GCC 13/C++20 baseline for NeetCode problems is preserved (ADR-0002 reaffirmed); the custom `devprep-cpp` image is additive for exercises only.
 
 ---
 
@@ -414,11 +542,11 @@ No changes to existing architectural decisions (ADR-0001 through ADR-0005). The 
 | Q15 | Completion model? | Must attempt all, immediate feedback, first-attempt % → SM-2 |
 | Q16 | Cross-link mechanism? | Explicit + automatic tag-based |
 | Q17 | Learning path structure? | Reuse `courseinfo.json` pattern |
-| Q18 | CS Fundamentals scope? | All 17 topics |
-| Q19 | C++ track scope? | All 15 topics |
+| Q18 | CS Fundamentals scope? | 20 topics (expanded from 17) |
+| Q19 | C++ track scope? | 15 topics (with expanded sub-topics) |
 | Q20 | Exercise routing? | `/learn/exercises/[slug]` |
-| Q21 | Content gating? | Gate on platform, not content (≥5 lessons to ship) |
-| Q22 | Python track scope? | 10 topics (confirmed) |
+| Q21 | Content gating? | Gate on platform, not content (validated lessons per §2.4) |
+| Q22 | Python track scope? | 10 topics (with expanded sub-topics) |
 | Q23 | Docker images? | Custom `devprep-cpp` (GCC 14) for M5.2; defer `devprep-python` to M5.3 |
 | Q24 | Section format? | H2 heading-based delimiters in Markdown |
 | Q25 | Review UX? | Questions only, prose on demand |
@@ -432,7 +560,7 @@ No changes to existing architectural decisions (ADR-0001 through ADR-0005). The 
 | Q33 | Content delivery? | Bundled + user directory overlay |
 | Q34 | ADR? | ADR-0006 based on this requirements document |
 | Q35 | Question input? | All MCQ (no free-text) |
-| Q36 | Search? | Unified, grouped results by type |
+| Q36 | Search? | Grouped results alongside existing search |
 | Q37 | Homepage? | Gateway card linking to `/learn` |
 | Q38 | System design timing? | Folds into M5.1 (same engine, just content) |
 | Q39 | Lesson navigation? | Path progress sidebar + next/previous |
@@ -440,3 +568,15 @@ No changes to existing architectural decisions (ADR-0001 through ADR-0005). The 
 | Q41 | Exercise filesystem? | In `problems/` with `"type": "exercise"` flag |
 | Q42 | Content versioning? | No reset on update |
 | Q43 | Code rendering? | Syntax-highlighted Markdown code blocks |
+| Q44 | Assessment persistence? | Sessions persist across refresh/restart; atomic completion; no side effects from abandonment |
+| Q45 | Stable identities? | Stable section/question IDs; no index-based associations; no ID reuse for different questions |
+| Q46 | Review identity? | `(type, slug)` composite key; existing review behaviour preserved; separate lesson scheduling adapter |
+| Q47 | Voluntary practice? | Three modes: initial, review, voluntary; voluntary does not affect SR |
+| Q48 | Exercise completion? | Separate from lesson completion; excluded from coding practice and stats |
+| Q49 | Content overlay? | Respect configurable content root; coherent unit resolution; actionable diagnostics |
+| Q50 | Content validation? | Automated + human review; bundled must pass; invalid user content must not crash |
+| Q51 | Curriculum expansion? | CS: 20 topics; C++/Python: expanded sub-topics within existing structure |
+| Q52 | System design curriculum? | 9 topic groups defined |
+| Q53 | Active recall? | Ungraded prompts with revealable answers; content convention, not new engine |
+| Q54 | Milestone gates? | 5 validated lessons per domain per sub-milestone; engineering demonstrated end to end |
+| Q55 | Execution boundaries? | Deterministic exercises only; reuse existing judge; explicit execution profiles; offline-capable |
