@@ -56,8 +56,8 @@ async function pollJob(fetchFn: FetchFn, baseUrl: string, jobId: string) {
   }
 }
 
-// passedTc from API is batch-relative (tests in this job), not absolute.
-// Next offset = tcNo + batchPassed.
+// For allAccepted, final count = totalTc (the terminal response's passedTc is NOT a delta).
+// For partial batches, passedTc IS batch-relative — advance tcNo += batchPassed.
 async function runProblem(fetchFn: FetchFn, baseUrl: string, slug: string, code: string) {
   let tcNo = 0
   let totalTc: number | null = null
@@ -67,8 +67,8 @@ async function runProblem(fetchFn: FetchFn, baseUrl: string, slug: string, code:
     const result = await pollJob(fetchFn, baseUrl, sub.jobId!)
     if (result.status) return { ...result, passedTc: tcNo, totalTc }
     totalTc = result.totalTc ?? totalTc
+    if (result.allAccepted) return { status: 'accepted', passedTc: totalTc, totalTc }
     const batchPassed = result.passedTc ?? 0
-    if (result.allAccepted) return { status: 'accepted', passedTc: tcNo + batchPassed, totalTc }
     if (!result.accepted) return { status: 'wrong_answer', passedTc: tcNo + batchPassed, totalTc }
     if (batchPassed <= 0) return { status: 'error', error: `Stuck at tc ${tcNo}`, passedTc: tcNo, totalTc }
     tcNo += batchPassed
@@ -180,6 +180,37 @@ describe('verify-cpp-runtime: multi-batch polling', () => {
     ])
     const r = await runProblem(f, B, 'slug', 'code')
     expect(r.status).toBe('error')
+  })
+
+  it('single 31-test batch: accepted then terminal allAccepted — no double count', async () => {
+    // Batch 0: all 31 tests pass (accepted: true, but NOT allAccepted)
+    // Batch 1: startTcNo=31 >= totalTc → terminal allAccepted with passedTc=31
+    // Final count should be 31, not 62
+    const f = sequenceFetch([
+      mockResponse(200, { jobId: 'j1' }),
+      mockResponse(200, { ready: true, accepted: true, allAccepted: false, totalTc: 31, passedTc: 31 }),
+      mockResponse(200, { jobId: 'j2' }),
+      mockResponse(200, { ready: true, allAccepted: true, totalTc: 31, passedTc: 31 })
+    ])
+    const r = await runProblem(f, B, 'slug', 'code')
+    expect(r.status).toBe('accepted')
+    expect(r.passedTc).toBe(31)
+    expect(r.totalTc).toBe(31)
+  })
+
+  it('unequal batches (20, 15, terminal) — correct cumulative count', async () => {
+    const f = sequenceFetch([
+      mockResponse(200, { jobId: 'j1' }),
+      mockResponse(200, { ready: true, accepted: true, allAccepted: false, totalTc: 35, passedTc: 20 }),
+      mockResponse(200, { jobId: 'j2' }),
+      mockResponse(200, { ready: true, accepted: true, allAccepted: false, totalTc: 35, passedTc: 15 }),
+      mockResponse(200, { jobId: 'j3' }),
+      mockResponse(200, { ready: true, allAccepted: true, totalTc: 35, passedTc: 35 })
+    ])
+    const r = await runProblem(f, B, 'slug', 'code')
+    expect(r.status).toBe('accepted')
+    expect(r.passedTc).toBe(35)
+    expect(r.totalTc).toBe(35)
   })
 })
 

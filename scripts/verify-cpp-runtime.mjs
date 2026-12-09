@@ -123,9 +123,16 @@ async function pollJob(baseUrl, jobId) {
 }
 
 async function runProblem(baseUrl, slug, code) {
-  // tcNo = absolute test-case offset (0-based index into official-tests.json)
-  // The API's passedTc is batch-relative: number of tests processed in the current job.
-  // Next offset = tcNo + passedTc (matching ExecutionPanel line 841).
+  // tcNo tracks the absolute starting offset for the next batch.
+  //
+  // The submit API has two distinct passedTc sources:
+  //   1. Normal batch completion (line 365): passedTc = batch size (tests run in this job).
+  //      The client advances: tcNo += passedTc.
+  //   2. Terminal "already done" (line 174): when startTcNo >= totalTc, the API returns
+  //      allAccepted with passedTc = totalTc (NOT the number of new tests — it's the global total).
+  //
+  // For allAccepted, the final count is simply totalTc. We do NOT add passedTc to tcNo
+  // because the terminal response's passedTc is the total, not a delta.
   let tcNo = 0
   let totalTc = null
   const MAX_BATCHES = 50
@@ -138,11 +145,12 @@ async function runProblem(baseUrl, slug, code) {
     if (result.status) return { ...result, passedTc: tcNo, totalTc }
 
     totalTc = result.totalTc ?? totalTc
-    const batchPassed = result.passedTc ?? 0
 
     if (result.allAccepted) {
-      return { status: 'accepted', passedTc: tcNo + batchPassed, totalTc }
+      return { status: 'accepted', passedTc: totalTc, totalTc }
     }
+
+    const batchPassed = result.passedTc ?? 0
 
     if (!result.accepted) {
       return { status: 'wrong_answer', passedTc: tcNo + batchPassed, totalTc }
