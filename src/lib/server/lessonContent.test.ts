@@ -228,4 +228,27 @@ describe('listAvailableLessons', () => {
     const result = await listAvailableLessons()
     expect(result.available).toContain('hash-maps-and-sets')
   })
+
+  it('tag config errors prevent lessons from being classified as available', async () => {
+    const dir = tmpDir()
+    const origEnv = process.env.COJUDGE_CONTENT_DIR
+    process.env.COJUDGE_CONTENT_DIR = dir
+    try {
+      // Create tags.json with duplicates (config error) alongside valid tags
+      fs.writeFileSync(path.join(dir, 'tags.json'), JSON.stringify(['hash-map', 'hash-map', 'array']))
+      const result = await listAvailableLessons()
+      // Even though hash-map is a valid tag used by the bundled lesson,
+      // the duplicate makes the config invalid → lesson not available
+      expect(result.tagErrors.length).toBeGreaterThan(0)
+      expect(result.available).not.toContain('hash-maps-and-sets')
+      expect(result.diagnostics.some(d =>
+        d.slug === 'hash-maps-and-sets' &&
+        d.errors.some(e => e.includes('tag configuration has errors'))
+      )).toBe(true)
+    } finally {
+      if (origEnv !== undefined) process.env.COJUDGE_CONTENT_DIR = origEnv
+      else delete process.env.COJUDGE_CONTENT_DIR
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })

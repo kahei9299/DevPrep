@@ -16,7 +16,7 @@ import type { ContentContext } from '../src/lib/server/lessonContent'
 const bundledOnly = process.argv.includes('--bundled-only')
 const context: ContentContext | undefined = bundledOnly ? { mode: 'bundled-only' } : undefined
 
-const tagsResult = validateTagsConfig()
+const tagsResult = validateTagsConfig(context)
 if (tagsResult.errors.length > 0) {
   console.error('Tags configuration errors:')
   for (const e of tagsResult.errors) console.error(`  - ${e}`)
@@ -60,7 +60,7 @@ try {
 
 const pathResults = pathIds.map(id => {
   try {
-    return validatePath(id)
+    return validatePath(id, context)
   } catch (e) {
     return { slug: id, errors: [`Validation crashed: ${e instanceof Error ? e.message : String(e)}`], warnings: [] as string[] }
   }

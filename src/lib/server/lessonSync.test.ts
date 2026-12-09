@@ -3,8 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import { createHash } from 'node:crypto'
-import { __syncWithRootsForTest, computeLessonSyncStates } from './contentPaths'
-import type { __SyncRoots } from './contentPaths'
+import { syncContentRoots, syncContentRoots, computeLessonSyncStates } from './contentPaths'
+import type { SyncRoots } from './contentPaths'
 
 function tmpDir() { return fs.mkdtempSync(path.join(os.tmpdir(), 'devprep-sync-')) }
 function cleanup(dir: string) { fs.rmSync(dir, { recursive: true, force: true }) }
@@ -33,7 +33,7 @@ function readManifest(userRoot: string): Record<string, string> {
   } catch { return {} }
 }
 
-function makeRoots(dir: string): __SyncRoots {
+function makeRoots(dir: string): SyncRoots {
   const bundled = path.join(dir, 'bundled')
   const user = path.join(dir, 'user')
   for (const sub of ['problems', 'courses', 'lessons', 'learn']) {
@@ -50,9 +50,9 @@ function makeRoots(dir: string): __SyncRoots {
   }
 }
 
-describe('lesson sync integration — __syncWithRootsForTest', () => {
+describe('lesson sync integration — syncContentRoots', () => {
   let dir: string
-  let roots: __SyncRoots
+  let roots: SyncRoots
   beforeEach(() => { dir = tmpDir(); roots = makeRoots(dir) })
   afterEach(() => cleanup(dir))
 
@@ -60,7 +60,7 @@ describe('lesson sync integration — __syncWithRootsForTest', () => {
     writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
     writeFile(roots.bundledLessons, 'test', 'content.md', '## Hello\nWorld')
 
-    await __syncWithRootsForTest(roots)
+    await syncContentRoots(roots)
 
     expect(readFile(roots.userRoot, 'lessons', 'test', 'lesson.json')).toBe('{"v":1}')
     expect(readFile(roots.userRoot, 'lessons', 'test', 'content.md')).toBe('## Hello\nWorld')
@@ -70,13 +70,13 @@ describe('lesson sync integration — __syncWithRootsForTest', () => {
     writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
     writeFile(roots.bundledLessons, 'test', 'content.md', '## V1')
 
-    await __syncWithRootsForTest(roots) // seed
+    await syncContentRoots(roots) // seed
 
     // Update bundled
     writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":2}')
     writeFile(roots.bundledLessons, 'test', 'content.md', '## V2')
 
-    await __syncWithRootsForTest(roots) // sync
+    await syncContentRoots(roots) // sync
 
     expect(readFile(roots.userRoot, 'lessons', 'test', 'lesson.json')).toBe('{"v":2}')
     expect(readFile(roots.userRoot, 'lessons', 'test', 'content.md')).toBe('## V2')
@@ -86,7 +86,7 @@ describe('lesson sync integration — __syncWithRootsForTest', () => {
     writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
     writeFile(roots.bundledLessons, 'test', 'content.md', '## V1')
 
-    await __syncWithRootsForTest(roots) // seed
+    await syncContentRoots(roots) // seed
 
     // User modifies lesson.json
     writeFile(roots.userRoot, 'lessons', 'test', 'lesson.json', '{"v":1,"edited":true}')
@@ -94,7 +94,7 @@ describe('lesson sync integration — __syncWithRootsForTest', () => {
     // Upstream updates content.md
     writeFile(roots.bundledLessons, 'test', 'content.md', '## V2 updated')
 
-    const result = await __syncWithRootsForTest(roots)
+    const result = await syncContentRoots(roots)
 
     // Both user files preserved — no mixing
     expect(readFile(roots.userRoot, 'lessons', 'test', 'lesson.json')).toBe('{"v":1,"edited":true}')
@@ -109,7 +109,7 @@ describe('lesson sync integration — __syncWithRootsForTest', () => {
     // Create empty user dir before sync
     fs.mkdirSync(path.join(roots.userRoot, 'lessons', 'test'), { recursive: true })
 
-    const result = await __syncWithRootsForTest(roots)
+    const result = await syncContentRoots(roots)
 
     // Empty dir treated as partial override — no files seeded
     expect(readFile(roots.userRoot, 'lessons', 'test', 'lesson.json')).toBeNull()
@@ -124,7 +124,7 @@ describe('lesson sync integration — __syncWithRootsForTest', () => {
     // User has only lesson.json (no content.md)
     writeFile(roots.userRoot, 'lessons', 'test', 'lesson.json', '{"custom":true}')
 
-    const result = await __syncWithRootsForTest(roots)
+    const result = await syncContentRoots(roots)
 
     // content.md NOT seeded into the partial override
     expect(readFile(roots.userRoot, 'lessons', 'test', 'lesson.json')).toBe('{"custom":true}')
@@ -136,13 +136,13 @@ describe('lesson sync integration — __syncWithRootsForTest', () => {
     writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
     writeFile(roots.bundledLessons, 'test', 'content.md', '## Content')
 
-    await __syncWithRootsForTest(roots) // seed
+    await syncContentRoots(roots) // seed
     expect(fileExists(roots.userRoot, 'lessons', 'test', 'lesson.json')).toBe(true)
 
     // Remove from bundled
     fs.rmSync(path.join(roots.bundledLessons, 'test'), { recursive: true })
 
-    await __syncWithRootsForTest(roots) // sync
+    await syncContentRoots(roots) // sync
 
     // Both user files removed
     expect(fileExists(roots.userRoot, 'lessons', 'test', 'lesson.json')).toBe(false)
@@ -153,7 +153,7 @@ describe('lesson sync integration — __syncWithRootsForTest', () => {
     writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
     writeFile(roots.bundledLessons, 'test', 'content.md', '## Content')
 
-    await __syncWithRootsForTest(roots) // seed
+    await syncContentRoots(roots) // seed
 
     // User modifies content.md
     writeFile(roots.userRoot, 'lessons', 'test', 'content.md', '## USER EDIT')
@@ -161,7 +161,7 @@ describe('lesson sync integration — __syncWithRootsForTest', () => {
     // Remove from bundled
     fs.rmSync(path.join(roots.bundledLessons, 'test'), { recursive: true })
 
-    await __syncWithRootsForTest(roots) // sync
+    await syncContentRoots(roots) // sync
 
     // Both files preserved since one was modified
     expect(readFile(roots.userRoot, 'lessons', 'test', 'lesson.json')).toBe('{"v":1}')
@@ -172,7 +172,7 @@ describe('lesson sync integration — __syncWithRootsForTest', () => {
     writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
     writeFile(roots.bundledLessons, 'test', 'content.md', '## V1')
 
-    await __syncWithRootsForTest(roots) // seed
+    await syncContentRoots(roots) // seed
     const afterSeed = readManifest(roots.userRoot)
     const originalJsonHash = afterSeed['lessons/test/lesson.json']
     const originalMdHash = afterSeed['lessons/test/content.md']
@@ -183,7 +183,7 @@ describe('lesson sync integration — __syncWithRootsForTest', () => {
     // Upstream updates content.md
     writeFile(roots.bundledLessons, 'test', 'content.md', '## V2')
 
-    await __syncWithRootsForTest(roots) // sync — skipped because modified
+    await syncContentRoots(roots) // sync — skipped because modified
 
     const afterSkip = readManifest(roots.userRoot)
     // Manifest should preserve ORIGINAL baselines, not advance to V2
@@ -195,11 +195,11 @@ describe('lesson sync integration — __syncWithRootsForTest', () => {
     writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
     writeFile(roots.bundledLessons, 'test', 'content.md', '## Content')
 
-    await __syncWithRootsForTest(roots) // first sync
+    await syncContentRoots(roots) // first sync
     const content1 = readFile(roots.userRoot, 'lessons', 'test', 'lesson.json')
     const manifest1 = readManifest(roots.userRoot)
 
-    await __syncWithRootsForTest(roots) // second sync
+    await syncContentRoots(roots) // second sync
     const content2 = readFile(roots.userRoot, 'lessons', 'test', 'lesson.json')
     const manifest2 = readManifest(roots.userRoot)
 
@@ -213,7 +213,7 @@ describe('lesson sync integration — __syncWithRootsForTest', () => {
     writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
     writeFile(roots.bundledLessons, 'test', 'content.md', '## Content')
 
-    await __syncWithRootsForTest(roots)
+    await syncContentRoots(roots)
 
     expect(readFile(roots.userRoot, 'problems', 'two-sum', 'metadata.json')).toBe('{"id":"two-sum"}')
     expect(readFile(roots.userRoot, 'lessons', 'test', 'lesson.json')).toBe('{"v":1}')
@@ -223,7 +223,6 @@ describe('lesson sync integration — __syncWithRootsForTest', () => {
     writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
     writeFile(roots.bundledLessons, 'test', 'content.md', '## Content')
 
-    // Create a symlink in user lessons dir pointing outside
     const escapePath = path.join(dir, 'escape-target')
     fs.mkdirSync(escapePath, { recursive: true })
     fs.mkdirSync(path.join(roots.userRoot, 'lessons'), { recursive: true })
@@ -231,18 +230,49 @@ describe('lesson sync integration — __syncWithRootsForTest', () => {
     try {
       fs.symlinkSync(escapePath, path.join(roots.userRoot, 'lessons', 'evil'), 'dir')
     } catch {
-      // Symlinks may not be supported on all platforms — skip test
-      return
+      return // symlinks not supported
     }
 
     writeFile(roots.bundledLessons, 'evil', 'lesson.json', '{"evil":true}')
     writeFile(roots.bundledLessons, 'evil', 'content.md', '## Evil')
 
-    await __syncWithRootsForTest(roots)
+    await syncContentRoots(roots)
 
-    // The symlink target should NOT have files written to it
     expect(fileExists(escapePath, 'lesson.json')).toBe(false)
     expect(fileExists(escapePath, 'content.md')).toBe(false)
+  })
+
+  it('escaping symlink with pristine-matching files does not cause updates or removals', async () => {
+    const content = '{"pristine":true}'
+    const md = '## Pristine'
+    writeFile(roots.bundledLessons, 'test', 'lesson.json', content)
+    writeFile(roots.bundledLessons, 'test', 'content.md', md)
+
+    // Seed first
+    await syncContentRoots(roots)
+
+    // Set up: create external target with files matching manifest hashes
+    const external = path.join(dir, 'external-target')
+    fs.mkdirSync(external, { recursive: true })
+    fs.writeFileSync(path.join(external, 'lesson.json'), content)
+    fs.writeFileSync(path.join(external, 'content.md'), md)
+
+    // Replace user lesson dir with symlink to external
+    fs.rmSync(path.join(roots.userRoot, 'lessons', 'test'), { recursive: true })
+    try {
+      fs.symlinkSync(external, path.join(roots.userRoot, 'lessons', 'test'), 'dir')
+    } catch {
+      return // symlinks not supported
+    }
+
+    // Update bundled content
+    writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"updated":true}')
+    const result = await syncContentRoots(roots)
+
+    // External files must NOT have been modified
+    expect(fs.readFileSync(path.join(external, 'lesson.json'), 'utf-8')).toBe(content)
+    expect(fs.readFileSync(path.join(external, 'content.md'), 'utf-8')).toBe(md)
+    expect(result.diagnostics.some(d => d.includes('escapes content root'))).toBe(true)
   })
 })
 

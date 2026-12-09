@@ -17,29 +17,35 @@ const SLUG_RE = /^[a-z0-9][a-z0-9-]*[a-z0-9]$/
 const SECTION_ID_RE = /^s-[a-z0-9][a-z0-9-]*$/
 const QUESTION_ID_RE = /^q-[a-z0-9][a-z0-9-]*$/
 const AR_ID_RE = /^ar-[a-z0-9][a-z0-9-]*$/
-const MAX_SLUG_LENGTH = 100
+const MIN_SLUG_LENGTH = 3
+const MAX_SLUG_LENGTH = 80
 
-function problemExists(slug: string): boolean {
+function problemExists(slug: string, context?: ContentContext): boolean {
   if (!isSafeSegment(slug)) return false
   try {
+    if (context?.mode === 'bundled-only') return existsSync(path.join(getBundledProblemsDir(), slug))
     return existsSync(path.join(getProblemsDir(), slug)) || existsSync(path.join(getBundledProblemsDir(), slug))
   } catch {
     return false
   }
 }
 
-function lessonExists(slug: string): boolean {
+function lessonExists(slug: string, context?: ContentContext): boolean {
   if (!isSafeSegment(slug)) return false
   try {
+    if (context?.mode === 'bundled-only') return existsSync(path.join(getBundledLessonsDir(), slug))
     return existsSync(path.join(getLessonsDir(), slug)) || existsSync(path.join(getBundledLessonsDir(), slug))
   } catch {
     return false
   }
 }
 
-function exerciseHasType(slug: string): boolean {
-  if (!problemExists(slug)) return false
-  for (const dir of [getProblemsDir(), getBundledProblemsDir()]) {
+function exerciseHasType(slug: string, context?: ContentContext): boolean {
+  if (!problemExists(slug, context)) return false
+  const dirs = context?.mode === 'bundled-only'
+    ? [getBundledProblemsDir()]
+    : [getProblemsDir(), getBundledProblemsDir()]
+  for (const dir of dirs) {
     const metaPath = path.join(dir, slug, 'metadata.json')
     try {
       const raw = readFileSync(metaPath, 'utf-8')
@@ -76,6 +82,9 @@ export function validateLesson(slug: string, opts?: string[] | ValidateLessonOpt
   // ID format and match
   if (!SLUG_RE.test(lesson.id)) {
     errors.push(`id "${lesson.id}" must be lowercase kebab-case (a-z0-9 and hyphens)`)
+  }
+  if (lesson.id.length < MIN_SLUG_LENGTH) {
+    errors.push(`id "${lesson.id}" must be at least ${MIN_SLUG_LENGTH} characters`)
   }
   if (lesson.id.length > MAX_SLUG_LENGTH) {
     errors.push(`id exceeds maximum length of ${MAX_SLUG_LENGTH}`)
@@ -239,17 +248,17 @@ export function validateLesson(slug: string, opts?: string[] | ValidateLessonOpt
   // Cross-link warnings
   for (const s of lesson.relatedProblems) {
     if (!isSafeSegment(s)) { warnings.push(`relatedProblems: "${s}" is invalid`); continue }
-    if (!problemExists(s)) warnings.push(`relatedProblems: "${s}" not found`)
+    if (!problemExists(s, options.context)) warnings.push(`relatedProblems: "${s}" not found`)
   }
   for (const s of lesson.relatedLessons) {
     if (!isSafeSegment(s)) { warnings.push(`relatedLessons: "${s}" is invalid`); continue }
-    if (!lessonExists(s)) warnings.push(`relatedLessons: "${s}" not found`)
+    if (!lessonExists(s, options.context)) warnings.push(`relatedLessons: "${s}" not found`)
   }
   for (const s of lesson.exerciseSlugs) {
     if (!isSafeSegment(s)) { warnings.push(`exerciseSlugs: "${s}" is invalid`); continue }
-    if (!problemExists(s)) {
+    if (!problemExists(s, options.context)) {
       warnings.push(`exerciseSlugs: "${s}" not found`)
-    } else if (!exerciseHasType(s)) {
+    } else if (!exerciseHasType(s, options.context)) {
       warnings.push(`exerciseSlugs: "${s}" exists but does not have type "exercise"`)
     }
   }
@@ -259,15 +268,18 @@ export function validateLesson(slug: string, opts?: string[] | ValidateLessonOpt
 
 // ── Path Validation ─────────────────────────────────────────
 
-export function validatePath(pathId: string): ValidationResult {
+export function validatePath(pathId: string, context?: ContentContext): ValidationResult {
   const errors: string[] = []
   const warnings: string[] = []
 
-  const result = loadPathDefinitionSync(pathId)
+  const result = loadPathDefinitionSync(pathId, context)
   if ('error' in result) {
     return { slug: pathId, errors: [result.error], warnings }
   }
 
+  if (result.id && result.id !== pathId) {
+    errors.push(`Path id "${result.id}" does not match directory "${pathId}"`)
+  }
   if (!result.title.trim()) errors.push('title is required')
   if (result.topicOrder.length === 0) errors.push('topic-order must not be empty')
 
@@ -298,8 +310,8 @@ export function validatePath(pathId: string): ValidationResult {
 
 // ── Tags Config Validation ──────────────────────────────────
 
-export function validateTagsConfig(): ValidationResult {
-  const result = loadTagsWithDiagnostics()
+export function validateTagsConfig(context?: ContentContext): ValidationResult {
+  const result = loadTagsWithDiagnostics(context)
   const errors = [...result.errors]
   if (result.tags.length === 0 && result.errors.length === 0) {
     errors.push('tags.json is empty — at least one tag is required')

@@ -336,13 +336,18 @@ export async function listAvailableLessons(context?: ContentContext): Promise<Di
   const tagsResult = loadTagsWithDiagnostics(context)
   const available: string[] = []
   const diagnostics: Array<{ slug: string; errors: string[] }> = []
+  const tagConfigInvalid = tagsResult.errors.length > 0
   for (const slug of slugs) {
     try {
       const result = validateLesson(slug, { canonicalTags: tagsResult.tags, context })
-      if (result.errors.length === 0) {
+      const allErrors = [...result.errors]
+      if (tagConfigInvalid) {
+        allErrors.push('Canonical tag configuration has errors — tag validation unreliable')
+      }
+      if (allErrors.length === 0) {
         available.push(slug)
       } else {
-        diagnostics.push({ slug, errors: result.errors })
+        diagnostics.push({ slug, errors: allErrors })
       }
     } catch (e) {
       diagnostics.push({ slug, errors: [`Validation crashed: ${e instanceof Error ? e.message : String(e)}`] })

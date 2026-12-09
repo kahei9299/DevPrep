@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, lstatSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -565,7 +565,7 @@ export async function computeLessonSyncStates(
 
 // ── Sync Roots ──────────────────────────────────────────────
 
-export interface __SyncRoots {
+export interface SyncRoots {
 	userRoot: string
 	bundledProblems: string
 	bundledCourses: string
@@ -574,14 +574,32 @@ export interface __SyncRoots {
 	bundledTags: string
 }
 
-export interface __SyncResult {
+/** @deprecated Use SyncRoots */
+export type __SyncRoots = SyncRoots
+
+export interface SyncResult {
 	diagnostics: string[]
 }
 
 function isContainedIn(target: string, container: string): boolean {
 	const resolved = path.resolve(target)
 	const containerResolved = path.resolve(container)
-	return resolved === containerResolved || resolved.startsWith(containerResolved + path.sep)
+	if (resolved !== containerResolved && !resolved.startsWith(containerResolved + path.sep)) return false
+	// Walk existing ancestors for escaping symlinks
+	let current = resolved
+	while (current !== containerResolved && current !== path.dirname(current)) {
+		try {
+			const stat = lstatSync(current)
+			if (stat.isSymbolicLink()) {
+				const real = realpathSync(current)
+				if (real !== containerResolved && !real.startsWith(containerResolved + path.sep)) return false
+			}
+		} catch {
+			// doesn't exist yet — continue checking ancestors
+		}
+		current = path.dirname(current)
+	}
+	return true
 }
 
 async function readManifestFrom(manifestPath: string): Promise<{ files: Record<string, string> }> {
@@ -618,7 +636,7 @@ async function writeManifestTo(manifestPath: string, files: Record<string, strin
 	)
 }
 
-async function collectBundledFilesFrom(roots: __SyncRoots): Promise<Map<string, { abs: string; hash: string }>> {
+async function collectBundledFilesFrom(roots: SyncRoots): Promise<Map<string, { abs: string; hash: string }>> {
 	const out = new Map<string, { abs: string; hash: string }>()
 	await collectFilesRecursive(roots.bundledProblems, 'problems', out)
 	await collectFilesRecursive(roots.bundledCourses, 'courses', out)
@@ -629,8 +647,8 @@ async function collectBundledFilesFrom(roots: __SyncRoots): Promise<Map<string, 
 	return out
 }
 
-/** Testable sync core. Production code calls this via syncUserContent(). */
-export async function __syncWithRootsForTest(roots: __SyncRoots): Promise<__SyncResult> {
+/** Core sync implementation. Accepts configurable roots for testability. */
+export async function syncContentRoots(roots: SyncRoots): Promise<SyncResult> {
 	const manifestPath = path.join(roots.userRoot, SEED_STATE_FILENAME)
 	const diagnostics: string[] = []
 
@@ -664,7 +682,10 @@ export async function __syncWithRootsForTest(roots: __SyncRoots): Promise<__Sync
 		}
 		next[rel] = bundledHash
 		const userPath = path.join(roots.userRoot, ...rel.split('/'))
-		if (!isContainedIn(userPath, roots.userRoot)) continue
+		if (!isContainedIn(userPath, roots.userRoot)) {
+			diagnostics.push(`Skipped ${rel}: path escapes content root`)
+			continue
+		}
 		let userExists = false
 		try { await fs.access(userPath); userExists = true } catch { userExists = false }
 		if (!userExists) {
@@ -688,7 +709,10 @@ export async function __syncWithRootsForTest(roots: __SyncRoots): Promise<__Sync
 		if (bundled.has(rel)) continue
 		if (!rel.startsWith('problems/') && !rel.startsWith('courses/') && !rel.startsWith('lessons/') && !rel.startsWith('learn/') && rel !== 'tags.json') continue
 		const userPath = path.join(roots.userRoot, ...rel.split('/'))
-		if (!isContainedIn(userPath, roots.userRoot)) continue
+		if (!isContainedIn(userPath, roots.userRoot)) {
+			diagnostics.push(`Skipped removal ${rel}: path escapes content root`)
+			continue
+		}
 		const userHash = await hashFileOrNull(userPath)
 		if (userHash === null) continue
 		if (userHash === prev.files[rel]) {
@@ -733,8 +757,11 @@ function getLessonSlugFromRel(rel: string): string | null {
  * against the current bundled hashes. Those show as `modified` until the
  * user resets them once via Manage Problems; afterwards auto-updates work.
  */
+/** @deprecated Use syncContentRoots */
+export const __syncWithRootsForTest = syncContentRoots
+
 async function syncUserContent(): Promise<void> {
-	const roots: __SyncRoots = {
+	const roots: SyncRoots = {
 		userRoot: getContentRoot(),
 		bundledProblems: getBundledProblemsDir(),
 		bundledCourses: getBundledCoursesDir(),
@@ -742,7 +769,8 @@ async function syncUserContent(): Promise<void> {
 		bundledLearn: getBundledLearnDir(),
 		bundledTags: path.resolve('tags.json'),
 	}
-	await __syncWithRootsForTest(roots)
+	const { diagnostics } = await syncContentRoots(roots)
+	for (const msg of diagnostics) console.info(`[content-sync] ${msg}`)
 	const readmePath = path.join(roots.userRoot, 'README.md')
 	try { await fs.access(readmePath) } catch { await fs.writeFile(readmePath, USER_README, 'utf-8') }
 }
