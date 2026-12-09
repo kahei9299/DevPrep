@@ -88,7 +88,7 @@ Each sub-milestone requires validated lessons per newly introduced domain:
 - M5.2: 5 C++ Quant
 - M5.3: 5 Python Quant
 
-A validated lesson passes automated structural checks and human technical review. Each sub-milestone must additionally demonstrate its engineering deliverables end to end.
+A validated lesson passes automated structural checks and human technical review. Each validated lesson must contain at least one meaningful ungraded active-recall prompt with a revealable reference answer. Each sub-milestone must additionally demonstrate its engineering deliverables end to end.
 
 Content completion remains independent of platform engineering milestones. Progress percentages in the UI reflect currently available validated lessons, not unpublished planned content.
 
@@ -114,7 +114,7 @@ Each lesson eligible for scored completion and review must contain at least one 
 
 Lessons use **layered content**: a brief interview refresher summary at the top, with expandable deep-dive sections below for learners who need more depth.
 
-**Multi-step rendering:** `content.md` is split into sections at H2 (`##`) headings. Each section is rendered one at a time. Questions from `lesson.json` are associated with sections by stable ID and appear after the user reads each section.
+**Multi-step rendering:** `content.md` is split into sections at H2 (`##`) headings. The splitting algorithm must respect fenced Markdown code blocks (triple-backtick regions): an `##` inside a code fence is literal text, not a section boundary. Each section is rendered one at a time. Questions from `lesson.json` are associated with sections by stable ID and appear after the user reads each section.
 
 **Active-recall prompts:** Lessons may include ungraded active-recall prompts with revealable reference answers. These encourage independent code writing, verbal explanations, debugging, and technical reasoning. Active-recall prompts are a content convention within the existing lesson format, not a new assessment engine. They do not affect completion, accuracy, or review scheduling.
 
@@ -180,7 +180,7 @@ No free-text grading or AI-assisted grading is introduced.
 
 Incomplete learning and review sessions persist across browser refreshes, closures, and application restarts. Session state includes answers given and navigation position. First answers are immutable within a session for scoring purposes.
 
-Abandoning an incomplete session must not alter existing completion records or review schedules. Completing a session applies progress and scheduling updates atomically and at most once, including under duplicate requests and concurrent tabs.
+Abandoning an incomplete session must not alter existing completion records or review schedules. Completing a session applies progress and scheduling updates atomically and at most once, including under duplicate requests and concurrent tabs. Historical assessment scores remain attributable to their original session and grading context; subsequent sessions do not retroactively alter previously recorded scores.
 
 ### 4.5 Voluntary Practice
 
@@ -204,7 +204,7 @@ Three session modes are distinguished: initial learning, scheduled review, and v
 Implementation exercises are restricted to deterministic, reliably judge-compatible tasks:
 - Reuse the existing runner and Marker.java validation infrastructure.
 - Preserve current judge isolation, resource limits, and runtime defaults.
-- Use explicit execution profiles for exercise-specific Docker images (e.g., `devprep-cpp` via `COJUDGE_CPP_IMAGE` environment variable), distinct from the stock images used for NeetCode problems.
+- Use per-exercise runtime selection to route exercises to their specific Docker image (e.g., `devprep-cpp`) while preserving ordinary problem runtime behaviour unchanged. The selection mechanism must not alter the global image configuration for NeetCode problems.
 - Prepared installations must be able to execute exercises entirely offline.
 - Do not introduce privileged execution, hardware-dependent performance verdicts, specialised profiling-based grading, or unsupported multi-file evaluation.
 - Teach unsupported exercise categories through static lessons or ungraded active-recall prompts.
@@ -314,16 +314,16 @@ Review scheduling is extended to distinguish problems and lessons using `(type, 
 
 Existing coding problem review behaviour is unchanged: the current four-rating system (1=Again, 2=Hard, 3=Good, 4=Easy) with custom interval rules (as implemented in `dao.ts:updateReviewSchedule`) is preserved.
 
-Lesson reviews use a **separate scheduling adapter** that maps objective first-attempt accuracy to SM-2 quality values. Exact percentage thresholds are used; non-perfect scores are not rounded to 100%.
+Lesson reviews use a **separate scheduling adapter** that maps objective first-attempt accuracy to SM-2 quality values. Thresholds are exact mathematical intervals on the percentage score. No subjective recall difficulty is inferred from the objective accuracy.
 
-| Accuracy | SM-2 Quality | Semantic |
-|---|---|---|
-| 100% | 5 | Perfect recall |
-| 80–99% | 4 | Correct with hesitation |
-| 60–79% | 3 | Difficult but recalled |
-| 40–59% | 2 | Barely recalled |
-| 20–39% | 1 | Incorrect, remembered on reveal |
-| 0–19% | 0 | Complete failure |
+| Accuracy (a) | SM-2 Quality |
+|---|---|
+| a = 100% | 5 |
+| 80% ≤ a < 100% | 4 |
+| 60% ≤ a < 80% | 3 |
+| 40% ≤ a < 60% | 2 |
+| 20% ≤ a < 40% | 1 |
+| 0% ≤ a < 20% | 0 |
 
 The scheduling adapter applies the standard SM-2 ease-factor formula to these quality values. The technical design must define scheduling behaviour for all six values, including interval calculation and ease-factor adjustment.
 
@@ -395,7 +395,7 @@ The learning progression is organised around five curriculum groupings: core lan
 14. Concurrency primitives, lock-free data structures (threads, mutexes, atomics, memory ordering)
 
 **Systems and Trading Infrastructure:**
-15. Linux systems programming, networking, profiling, and trading infrastructure (epoll, io_uring, sockets, zero-copy, perf, flamegraphs, order books, matching engines, market data)
+15. Linux systems programming, networking, profiling, and trading infrastructure (epoll, io_uring, signals, shared memory, sockets, zero-copy, kernel bypass networking, perf, flamegraphs, cachegrind, order books, matching engines, market data)
 
 The original 15-topic numbering is preserved; expanded sub-topics (pointers/references, polymorphism, object layout, allocators, exception safety, translation units, build systems) are incorporated into the existing topic structure rather than creating new top-level entries.
 
@@ -412,7 +412,7 @@ Performance-aware Python for quantitative development, data processing, and C++ 
 7. Concurrency (threading, multiprocessing, asyncio, GIL workarounds)
 8. Networking (sockets, asyncio networking, protocol buffers, FIX protocol)
 9. C++ interoperability (ctypes, pybind11, Cython, shared memory, IPC)
-10. Market data engineering, quantitative infrastructure, and testing (tick data, time series, order book reconstruction, backtesting patterns, risk calculation, signal processing, pytest, property-based testing)
+10. Market data engineering, quantitative infrastructure, and testing (tick data, time series, order book reconstruction, backtesting patterns, risk calculation, signal processing, pytest, property-based testing, mocking, CI for quantitative code)
 
 The original 10-topic numbering is preserved; expanded sub-topics (object semantics, decorators, context managers, closures, type hints, data structure internals) are incorporated into the existing topic structure.
 
@@ -455,7 +455,7 @@ The existing GCC 13/C++20 baseline for NeetCode problems is preserved per ADR-00
 | `devprep-cpp:latest` | GCC 14, C++23 enabled, benchmark headers | M5.2 |
 | `devprep-python:latest` | Python 3.11 + NumPy + pandas + pybind11 | M5.3 |
 
-Custom images are built during `prepare-offline.sh` and stored locally. Exercises use explicit execution profiles: the runner selects the custom image for learning exercises (via `COJUDGE_CPP_IMAGE` or equivalent configuration) while keeping stock images for NeetCode problems. Prepared installations can execute exercises entirely offline.
+Custom images are built during `prepare-offline.sh` and stored locally. Exercises use per-exercise runtime selection: the runner resolves the appropriate Docker image based on exercise metadata, while ordinary NeetCode problems continue to use their stock images unchanged. Prepared installations can execute exercises entirely offline.
 
 ### 10.3 Existing Judge Independence
 
@@ -517,7 +517,9 @@ Learning progress and assessment history are included in the existing SQLite bac
 
 This document serves as the basis for **ADR-0006** (Learning Platform Architecture). The ADR should reference this requirements document and record the key decisions in the standard ADR format.
 
-No changes to existing architectural decisions (ADR-0001 through ADR-0005). The judging architecture remains independent from learning modules (ADR-0001 reaffirmed). SQLite persistence (ADR-0005) extends naturally with new tables. The GCC 13/C++20 baseline for NeetCode problems is preserved (ADR-0002 reaffirmed); the custom `devprep-cpp` image is additive for exercises only.
+The judging architecture remains independent from learning modules (ADR-0001 reaffirmed). SQLite persistence (ADR-0005) extends naturally with new tables. The custom `devprep-cpp` image is additive for exercises only.
+
+**ADR-0002 discrepancy:** ADR-0002 originally specifies C++17 (`-std=c++17`) as the retained standard, but the current implementation uses C++20 (`-std=c++20`) across CppRunner, PlaygroundRunners, and DebugRunner (changed during the C++20 Reference Solutions milestone). ADR-0006 must reconcile this discrepancy by documenting the C++20 upgrade as the current baseline and establishing the relationship between the GCC 13/C++20 NeetCode baseline and the GCC 14/C++23 exercise-specific image.
 
 ---
 
