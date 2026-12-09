@@ -1,6 +1,5 @@
-import { readFileSync, existsSync } from 'node:fs'
-import { resolveLessonDirSync, resolveLearnFileSync, resolveTagsFileSync, listLessonSlugs } from './contentPaths'
-import { isSafeSegment } from './contentPaths'
+import { readFileSync, existsSync, realpathSync } from 'node:fs'
+import { resolveLessonDirSync, resolveLearnFileSync, resolveTagsFileSync, listLessonSlugs, getContentRoot, isSafeSegment } from './contentPaths'
 import path from 'node:path'
 
 export interface LessonSection { id: string; title: string }
@@ -30,6 +29,10 @@ export interface PathDefinition {
   lessonsOfTopic: Record<string, string[]>
 }
 
+export interface TagsLoadResult { tags: string[]; errors: string[] }
+
+// ── Helpers ─────────────────────────────────────────────────
+
 function str(v: unknown, field: string): string | { error: string } {
   if (typeof v !== 'string') return { error: `${field} must be a string` }
   return v
@@ -48,6 +51,21 @@ function strArr(v: unknown, field: string): string[] | { error: string } {
   return v as string[]
 }
 
+function assertContained(resolved: string, containerDir: string): void {
+  try {
+    const real = realpathSync(resolved)
+    const realContainer = realpathSync(containerDir)
+    if (!real.startsWith(realContainer + path.sep) && real !== realContainer) {
+      throw new Error(`Path escapes content root: ${resolved}`)
+    }
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith('Path escapes')) throw e
+    // File doesn't exist yet — realpathSync fails; that's fine, loadLessonSync checks existence
+  }
+}
+
+// ── JSON Validation ─────────────────────────────────────────
+
 function validateLessonJson(raw: unknown): LessonData | { error: string } {
   if (raw === null || raw === undefined || typeof raw !== 'object' || Array.isArray(raw)) {
     return { error: 'lesson.json root must be a JSON object' }
@@ -60,12 +78,16 @@ function validateLessonJson(raw: unknown): LessonData | { error: string } {
   const difficulty = strNonEmpty(j.difficulty, 'difficulty'); if (typeof difficulty === 'object') return difficulty
   const domain = strNonEmpty(j.domain, 'domain'); if (typeof domain === 'object') return domain
   const topic = strNonEmpty(j.topic, 'topic'); if (typeof topic === 'object') return topic
+
+  if (j.tags === undefined || j.tags === null) return { error: 'tags is required' }
   const tags = strArr(j.tags, 'tags'); if ('error' in tags) return tags
+  if (j.references === undefined || j.references === null) return { error: 'references is required' }
   const references = strArr(j.references, 'references'); if ('error' in references) return references
   const relatedProblems = strArr(j.relatedProblems ?? [], 'relatedProblems'); if ('error' in relatedProblems) return relatedProblems
   const relatedLessons = strArr(j.relatedLessons ?? [], 'relatedLessons'); if ('error' in relatedLessons) return relatedLessons
   const exerciseSlugs = strArr(j.exerciseSlugs ?? [], 'exerciseSlugs'); if ('error' in exerciseSlugs) return exerciseSlugs
 
+  if (j.sections === undefined || j.sections === null) return { error: 'sections is required' }
   if (!Array.isArray(j.sections)) return { error: 'sections must be an array' }
   const sections: LessonSection[] = []
   for (let i = 0; i < j.sections.length; i++) {
@@ -77,6 +99,7 @@ function validateLessonJson(raw: unknown): LessonData | { error: string } {
     sections.push({ id: sid, title: st })
   }
 
+  if (j.questions === undefined || j.questions === null) return { error: 'questions is required' }
   if (!Array.isArray(j.questions)) return { error: 'questions must be an array' }
   const questions: LessonQuestion[] = []
   for (let i = 0; i < j.questions.length; i++) {
@@ -99,6 +122,7 @@ function validateLessonJson(raw: unknown): LessonData | { error: string } {
     })
   }
 
+  if (j.activeRecall === undefined || j.activeRecall === null) return { error: 'activeRecall is required' }
   if (!Array.isArray(j.activeRecall)) return { error: 'activeRecall must be an array' }
   const activeRecall: ActiveRecallPrompt[] = []
   for (let i = 0; i < j.activeRecall.length; i++) {
@@ -121,9 +145,20 @@ function validateLessonJson(raw: unknown): LessonData | { error: string } {
   }
 }
 
+// ── Lesson Loading ──────────────────────────────────────────
+
 export function loadLessonSync(slug: string): LessonData | { error: string } {
-  if (!isSafeSegment(slug)) throw new Error(`Invalid lesson ID: ${slug}`)
+  if (!isSafeSegment(slug)) return { error: `Invalid lesson ID: ${slug}` }
   const dir = resolveLessonDirSync(slug)
+  // Containment: dir must be within bundled lessons/ OR user content-root lessons/
+  const bundledLessons = path.resolve('lessons')
+  const userLessons = path.join(getContentRoot(), 'lessons')
+  try {
+    assertContained(dir, bundledLessons)
+  } catch {
+    assertContained(dir, userLessons)
+  }
+
   const jsonPath = path.join(dir, 'lesson.json')
   const mdPath = path.join(dir, 'content.md')
 
@@ -155,9 +190,12 @@ export function loadLessonSync(slug: string): LessonData | { error: string } {
   return { ...result, contentMd }
 }
 
+// ── Path Loading ────────────────────────────────────────────
+
 export function loadPathDefinitionSync(pathId: string): PathDefinition | { error: string } {
-  if (!isSafeSegment(pathId)) throw new Error(`Invalid path ID: ${pathId}`)
+  if (!isSafeSegment(pathId)) return { error: `Invalid path ID: ${pathId}` }
   const filePath = resolveLearnFileSync(pathId, 'pathinfo.json')
+
   let raw: string
   try {
     raw = readFileSync(filePath, 'utf-8')
@@ -177,45 +215,113 @@ export function loadPathDefinitionSync(pathId: string): PathDefinition | { error
   }
   const j = json as Record<string, unknown>
 
+  const title = strNonEmpty(j.title, 'title'); if (typeof title === 'object') return title
+  const description = str(j.description ?? '', 'description'); if (typeof description === 'object') return description
+
+  if (!Array.isArray(j['topic-order'])) return { error: 'topic-order must be an array' }
+  const topicOrder = j['topic-order'] as unknown[]
+  for (let i = 0; i < topicOrder.length; i++) {
+    if (typeof topicOrder[i] !== 'string') return { error: `topic-order[${i}] must be a string` }
+  }
+
+  if (!j['lessons-of-topic'] || typeof j['lessons-of-topic'] !== 'object' || Array.isArray(j['lessons-of-topic'])) {
+    return { error: 'lessons-of-topic must be an object' }
+  }
+  const lot = j['lessons-of-topic'] as Record<string, unknown>
+  const lessonsOfTopic: Record<string, string[]> = {}
+  for (const [key, val] of Object.entries(lot)) {
+    if (!Array.isArray(val)) return { error: `lessons-of-topic["${key}"] must be an array` }
+    for (let i = 0; i < val.length; i++) {
+      if (typeof val[i] !== 'string') return { error: `lessons-of-topic["${key}"][${i}] must be a string` }
+    }
+    lessonsOfTopic[key] = val as string[]
+  }
+
   return {
-    id: (typeof j.id === 'string' ? j.id : pathId),
-    title: typeof j.title === 'string' ? j.title : '',
-    description: typeof j.description === 'string' ? j.description : '',
-    topicOrder: Array.isArray(j['topic-order']) ? (j['topic-order'] as string[]) : [],
-    lessonsOfTopic: (j['lessons-of-topic'] && typeof j['lessons-of-topic'] === 'object' && !Array.isArray(j['lessons-of-topic']))
-      ? j['lessons-of-topic'] as Record<string, string[]>
-      : {},
+    id: typeof j.id === 'string' ? j.id : pathId,
+    title,
+    description: typeof description === 'string' ? description : '',
+    topicOrder: topicOrder as string[],
+    lessonsOfTopic,
   }
 }
+
+// ── Tags ────────────────────────────────────────────────────
 
 export function loadTagsSync(): string[] {
-  const filePath = resolveTagsFileSync()
-  try {
-    const raw = readFileSync(filePath, 'utf-8')
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    const seen = new Set<string>()
-    const result: string[] = []
-    for (const item of parsed) {
-      if (typeof item !== 'string' || !item.trim()) continue
-      if (seen.has(item)) continue
-      seen.add(item)
-      result.push(item)
-    }
-    return result
-  } catch {
-    return []
-  }
+  const result = loadTagsWithDiagnostics()
+  return result.tags
 }
 
-export async function listAvailableLessons(): Promise<string[]> {
-  const slugs = await listLessonSlugs()
-  return slugs.filter(slug => {
-    try {
-      const dir = resolveLessonDirSync(slug)
-      return existsSync(path.join(dir, 'lesson.json')) && existsSync(path.join(dir, 'content.md'))
-    } catch {
-      return false
+export function loadTagsWithDiagnostics(): TagsLoadResult {
+  const filePath = resolveTagsFileSync()
+  let raw: string
+  try {
+    raw = readFileSync(filePath, 'utf-8')
+  } catch {
+    return { tags: [], errors: ['tags.json not found'] }
+  }
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch (e) {
+    return { tags: [], errors: [`tags.json is not valid JSON: ${e instanceof Error ? e.message : e}`] }
+  }
+
+  if (!Array.isArray(parsed)) {
+    return { tags: [], errors: ['tags.json must be a JSON array'] }
+  }
+
+  const errors: string[] = []
+  const seen = new Set<string>()
+  const tags: string[] = []
+  for (let i = 0; i < parsed.length; i++) {
+    const item = parsed[i]
+    if (typeof item !== 'string') {
+      errors.push(`tags.json[${i}] must be a string, got ${typeof item}`)
+      continue
     }
-  })
+    if (!item.trim()) {
+      errors.push(`tags.json[${i}] is empty`)
+      continue
+    }
+    if (seen.has(item)) {
+      errors.push(`tags.json has duplicate tag: "${item}"`)
+      continue
+    }
+    seen.add(item)
+    tags.push(item)
+  }
+
+  return { tags, errors }
+}
+
+// ── Discovery ───────────────────────────────────────────────
+
+export interface DiscoveryResult {
+  available: string[]
+  diagnostics: Array<{ slug: string; errors: string[] }>
+}
+
+export async function listAvailableLessons(): Promise<DiscoveryResult> {
+  // Lazy import to avoid circular dependency — validation imports lessonContent
+  const { validateLesson } = await import('./lessonValidation')
+  const slugs = await listLessonSlugs()
+  const tags = loadTagsSync()
+  const available: string[] = []
+  const diagnostics: Array<{ slug: string; errors: string[] }> = []
+  for (const slug of slugs) {
+    try {
+      const result = validateLesson(slug, tags)
+      if (result.errors.length === 0) {
+        available.push(slug)
+      } else {
+        diagnostics.push({ slug, errors: result.errors })
+      }
+    } catch (e) {
+      diagnostics.push({ slug, errors: [`Validation crashed: ${e instanceof Error ? e.message : String(e)}`] })
+    }
+  }
+  return { available, diagnostics }
 }

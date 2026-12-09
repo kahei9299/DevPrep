@@ -1093,14 +1093,13 @@ const SANITIZE_OPTIONS: sanitizeHtmlLib.IOptions = {
         'ul', 'ol', 'li',
         'strong', 'em', 'b', 'i', 'u', 's', 'del', 'ins', 'mark', 'sub', 'sup',
         'code', 'pre', 'kbd', 'var', 'samp',
-        'a', 'img',
+        'a',
         'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption', 'colgroup', 'col',
         'details', 'summary',
         'div', 'span',
     ],
     allowedAttributes: {
         'a': ['href', 'title', 'target', 'rel'],
-        'img': ['src', 'alt', 'title', 'width', 'height'],
         'th': ['align', 'valign', 'colspan', 'rowspan'],
         'td': ['align', 'valign', 'colspan', 'rowspan'],
         'code': ['class'],
@@ -1109,10 +1108,15 @@ const SANITIZE_OPTIONS: sanitizeHtmlLib.IOptions = {
         'span': ['class', 'style'],
         'details': ['open'],
     },
-    allowedSchemes: ['http', 'https', 'mailto'],
-    allowedSchemesByTag: {
-        'img': ['http', 'https', 'data'],
+    allowedStyles: {
+        'span': {
+            'color': [/.*/],
+            'background-color': [/.*/],
+            'font-weight': [/.*/],
+            'font-style': [/.*/],
+        },
     },
+    allowedSchemes: ['http', 'https', 'mailto'],
     disallowedTagsMode: 'discard' as const,
 }
 

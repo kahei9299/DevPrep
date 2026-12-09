@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { loadLessonSync, loadTagsSync } from './lessonContent'
+import { loadLessonSync, loadTagsWithDiagnostics, loadPathDefinitionSync } from './lessonContent'
 import { splitMarkdownSections } from '../utils/markdown'
-import { isSafeSegment, getBundledProblemsDir, getProblemsDir, getBundledLessonsDir, getLessonsDir } from './contentPaths'
+import { isSafeSegment, getBundledProblemsDir, getProblemsDir, getBundledLessonsDir, getLessonsDir, listPathIds } from './contentPaths'
 import path from 'node:path'
 
 export interface ValidationResult {
@@ -12,6 +12,11 @@ export interface ValidationResult {
 
 const VALID_TYPES = new Set(['mcq', 'code-output', 'debug', 'ub', 'perf', 'scenario'])
 const VALID_DIFFICULTIES = new Set(['beginner', 'intermediate', 'advanced'])
+const SLUG_RE = /^[a-z0-9][a-z0-9-]*[a-z0-9]$/
+const SECTION_ID_RE = /^s-[a-z0-9][a-z0-9-]*$/
+const QUESTION_ID_RE = /^q-[a-z0-9][a-z0-9-]*$/
+const AR_ID_RE = /^ar-[a-z0-9][a-z0-9-]*$/
+const MAX_SLUG_LENGTH = 100
 
 function problemExists(slug: string): boolean {
   if (!isSafeSegment(slug)) return false
@@ -60,7 +65,13 @@ export function validateLesson(slug: string, canonicalTags?: string[]): Validati
     errors.push(`schemaVersion must be 1, got ${lesson.schemaVersion}`)
   }
 
-  // ID matches slug
+  // ID format and match
+  if (!SLUG_RE.test(lesson.id)) {
+    errors.push(`id "${lesson.id}" must be lowercase kebab-case (a-z0-9 and hyphens)`)
+  }
+  if (lesson.id.length > MAX_SLUG_LENGTH) {
+    errors.push(`id exceeds maximum length of ${MAX_SLUG_LENGTH}`)
+  }
   if (lesson.id !== slug) {
     errors.push(`id "${lesson.id}" does not match directory slug "${slug}"`)
   }
@@ -70,12 +81,15 @@ export function validateLesson(slug: string, canonicalTags?: string[]): Validati
     errors.push(`Invalid difficulty: "${lesson.difficulty}". Must be beginner, intermediate, or advanced`)
   }
 
-  // Tags — non-empty strings
+  // Tags — at least one, non-empty strings
+  if (lesson.tags.length === 0) {
+    errors.push('At least one tag is required')
+  }
   for (let i = 0; i < lesson.tags.length; i++) {
     if (!lesson.tags[i].trim()) errors.push(`tags[${i}] is empty`)
   }
 
-  // References — non-empty strings
+  // References — at least one
   if (lesson.references.length === 0) {
     errors.push('references must contain at least one entry')
   }
@@ -86,6 +100,9 @@ export function validateLesson(slug: string, canonicalTags?: string[]): Validati
   // Section IDs unique + format
   const sectionIds = new Set<string>()
   for (const s of lesson.sections) {
+    if (!SECTION_ID_RE.test(s.id)) {
+      errors.push(`Section ID "${s.id}" must match pattern s-<lowercase-kebab>`)
+    }
     if (sectionIds.has(s.id)) errors.push(`Duplicate section ID: ${s.id}`)
     sectionIds.add(s.id)
   }
@@ -94,6 +111,9 @@ export function validateLesson(slug: string, canonicalTags?: string[]): Validati
   const questionIds = new Set<string>()
   const questionStems = new Set<string>()
   for (const q of lesson.questions) {
+    if (!QUESTION_ID_RE.test(q.id)) {
+      errors.push(`Question ID "${q.id}" must match pattern q-<lowercase-kebab>`)
+    }
     if (questionIds.has(q.id)) errors.push(`Duplicate question ID: ${q.id}`)
     questionIds.add(q.id)
 
@@ -139,6 +159,9 @@ export function validateLesson(slug: string, canonicalTags?: string[]): Validati
   // Active recall validation
   const arIds = new Set<string>()
   for (const ar of lesson.activeRecall) {
+    if (!AR_ID_RE.test(ar.id)) {
+      errors.push(`Active-recall ID "${ar.id}" must match pattern ar-<lowercase-kebab>`)
+    }
     if (arIds.has(ar.id)) errors.push(`Duplicate active-recall ID: ${ar.id}`)
     arIds.add(ar.id)
     if (!sectionIds.has(ar.sectionId)) {
@@ -170,18 +193,42 @@ export function validateLesson(slug: string, canonicalTags?: string[]): Validati
     }
   }
 
-  // Tags — canonical
-  const tags = canonicalTags ?? loadTagsSync()
-  if (tags.length > 0) {
-    const tagSet = new Set(tags)
+  // Canonical tags — fail-closed: always validate
+  const tagsResult = canonicalTags ? { tags: canonicalTags, errors: [] } : loadTagsWithDiagnostics()
+  if (tagsResult.errors.length > 0) {
+    for (const e of tagsResult.errors) errors.push(`Tag config: ${e}`)
+  }
+  if (tagsResult.tags.length > 0) {
+    const tagSet = new Set(tagsResult.tags)
     for (const tag of lesson.tags) {
       if (!tagSet.has(tag)) {
         errors.push(`Unknown tag: "${tag}" (not in canonical tags.json)`)
       }
     }
+  } else if (tagsResult.errors.length === 0) {
+    errors.push('Canonical tags.json is empty — cannot validate tags')
   }
 
-  // Cross-link warnings (validate slugs before filesystem access)
+  // Domain/path membership validation
+  try {
+    const pathResult = loadPathDefinitionSync(lesson.domain)
+    if ('error' in pathResult) {
+      errors.push(`Domain "${lesson.domain}" does not reference a valid path: ${pathResult.error}`)
+    } else {
+      if (!pathResult.topicOrder.includes(lesson.topic)) {
+        warnings.push(`Topic "${lesson.topic}" not found in path "${lesson.domain}" topic-order`)
+      }
+      const topicLessons = pathResult.lessonsOfTopic[lesson.topic]
+      if (topicLessons && !topicLessons.includes(lesson.id)) {
+        warnings.push(`Lesson "${lesson.id}" not listed in path "${lesson.domain}" under topic "${lesson.topic}"`)
+      }
+    }
+  } catch {
+    // Path loading failed — domain check is best-effort
+    warnings.push(`Could not load path "${lesson.domain}" to verify domain membership`)
+  }
+
+  // Cross-link warnings
   for (const s of lesson.relatedProblems) {
     if (!isSafeSegment(s)) { warnings.push(`relatedProblems: "${s}" is invalid`); continue }
     if (!problemExists(s)) warnings.push(`relatedProblems: "${s}" not found`)
@@ -200,4 +247,54 @@ export function validateLesson(slug: string, canonicalTags?: string[]): Validati
   }
 
   return { slug, errors, warnings }
+}
+
+// ── Path Validation ─────────────────────────────────────────
+
+export function validatePath(pathId: string): ValidationResult {
+  const errors: string[] = []
+  const warnings: string[] = []
+
+  const result = loadPathDefinitionSync(pathId)
+  if ('error' in result) {
+    return { slug: pathId, errors: [result.error], warnings }
+  }
+
+  if (!result.title.trim()) errors.push('title is required')
+  if (result.topicOrder.length === 0) errors.push('topic-order must not be empty')
+
+  const topicSet = new Set<string>()
+  for (const t of result.topicOrder) {
+    if (topicSet.has(t)) errors.push(`Duplicate topic in topic-order: "${t}"`)
+    topicSet.add(t)
+  }
+
+  for (const t of result.topicOrder) {
+    if (!result.lessonsOfTopic[t]) errors.push(`Topic "${t}" in topic-order has no lessons-of-topic entry`)
+  }
+
+  for (const t of Object.keys(result.lessonsOfTopic)) {
+    if (!topicSet.has(t)) errors.push(`Topic "${t}" in lessons-of-topic not in topic-order`)
+  }
+
+  const allLessons = new Set<string>()
+  for (const [, slugs] of Object.entries(result.lessonsOfTopic)) {
+    for (const s of slugs) {
+      if (allLessons.has(s)) errors.push(`Duplicate lesson "${s}" across topics`)
+      allLessons.add(s)
+    }
+  }
+
+  return { slug: pathId, errors, warnings }
+}
+
+// ── Tags Config Validation ──────────────────────────────────
+
+export function validateTagsConfig(): ValidationResult {
+  const result = loadTagsWithDiagnostics()
+  const errors = [...result.errors]
+  if (result.tags.length === 0 && result.errors.length === 0) {
+    errors.push('tags.json is empty — at least one tag is required')
+  }
+  return { slug: 'tags.json', errors, warnings: [] }
 }

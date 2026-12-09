@@ -290,19 +290,9 @@ export function resolveLessonFileSync(slug: string, ...rest: string[]): string {
 	for (const segment of rest) {
 		if (!isSafeSegment(segment)) throw new Error(`Invalid path segment: ${segment}`);
 	}
-	const userPath = path.join(getLessonsDir(), slug, ...rest);
-	try {
-		if (existsSync(userPath)) return userPath;
-	} catch {
-		// ignore
-	}
-	const bundledPath = path.join(getBundledLessonsDir(), slug, ...rest);
-	try {
-		if (existsSync(bundledPath)) return bundledPath;
-	} catch {
-		// ignore
-	}
-	return userPath;
+	// Resolve through resolveLessonDirSync to ensure both files come from the same directory
+	const dir = resolveLessonDirSync(slug);
+	return path.join(dir, ...rest);
 }
 
 export async function listLessonSlugs(): Promise<string[]> {
@@ -519,19 +509,20 @@ async function pruneEmptyParents(startPath: string, root: string): Promise<void>
 
 type LessonSyncState = 'pristine' | 'modified' | 'partial' | 'new'
 
-async function computeLessonSyncStates(
+export async function computeLessonSyncStates(
 	bundled: Map<string, { abs: string; hash: string }>,
 	prevFiles: Record<string, string>,
 	root: string
 ): Promise<Map<string, LessonSyncState>> {
 	const states = new Map<string, LessonSyncState>()
-	const seen = new Set<string>()
-	for (const [rel] of bundled) {
+	// Collect slugs from BOTH bundled content AND previously-seeded manifest
+	const slugs = new Set<string>()
+	for (const rel of [...bundled.keys(), ...Object.keys(prevFiles)]) {
 		const match = rel.match(/^lessons\/([^/]+)\/(lesson\.json|content\.md)$/)
-		if (!match || seen.has(match[1])) continue
-		const slug = match[1]
-		seen.add(slug)
+		if (match) slugs.add(match[1])
+	}
 
+	for (const slug of slugs) {
 		const jsonRel = `lessons/${slug}/lesson.json`
 		const mdRel = `lessons/${slug}/content.md`
 		const jsonUser = path.join(root, 'lessons', slug, 'lesson.json')
@@ -548,7 +539,7 @@ async function computeLessonSyncStates(
 		const jsonPrev = prevFiles[jsonRel]
 		const mdPrev = prevFiles[mdRel]
 
-		// No baseline for either file = possibly user-created, never overwrite
+		// No baseline = possibly user-created or pre-manifest, never overwrite
 		const jsonModified = jsonExists && (
 			jsonPrev === undefined || (await hashFileOrNull(jsonUser)) !== jsonPrev
 		)
@@ -559,6 +550,7 @@ async function computeLessonSyncStates(
 		if (jsonModified || mdModified) {
 			states.set(slug, 'modified')
 		} else if (jsonExists !== mdExists) {
+			// Incomplete user override — treat as modified to prevent mixing
 			states.set(slug, 'partial')
 		} else {
 			states.set(slug, 'pristine')
@@ -602,6 +594,16 @@ async function syncUserContent(): Promise<void> {
 	const lessonStates = await computeLessonSyncStates(bundled, prev.files, root);
 	const next: Record<string, string> = {};
 	for (const [rel, { abs, hash: bundledHash }] of bundled) {
+		// Lesson-level coherence: for modified/partial lessons, preserve manifest baseline and skip
+		const lessonSlug = getLessonSlugFromRel(rel);
+		if (lessonSlug) {
+			const state = lessonStates.get(lessonSlug);
+			if (state === 'modified' || state === 'partial') {
+				// Don't advance baseline — preserve previous hash so next sync can re-evaluate
+				if (prev.files[rel] !== undefined) next[rel] = prev.files[rel];
+				continue;
+			}
+		}
 		next[rel] = bundledHash;
 		const userPath = path.join(root, ...rel.split('/'));
 		let userExists = false;
@@ -612,12 +614,6 @@ async function syncUserContent(): Promise<void> {
 			userExists = false;
 		}
 		if (!userExists) {
-			// Lesson-level coherence: skip seeding individual files if sibling is modified
-			const lessonSlug = getLessonSlugFromRel(rel);
-			if (lessonSlug) {
-				const state = lessonStates.get(lessonSlug);
-				if (state === 'modified' || state === 'partial') continue;
-			}
 			await fs.mkdir(path.dirname(userPath), { recursive: true });
 			await fs.copyFile(abs, userPath);
 			continue;
@@ -630,12 +626,6 @@ async function syncUserContent(): Promise<void> {
 			await fs.mkdir(path.dirname(userPath), { recursive: true });
 			await fs.copyFile(abs, userPath);
 		} else if (userHash === prevHash) {
-			// Lesson-level coherence: if either lesson file is modified, skip update for both
-			const lessonSlug = getLessonSlugFromRel(rel);
-			if (lessonSlug) {
-				const state = lessonStates.get(lessonSlug);
-				if (state === 'modified' || state === 'partial') continue;
-			}
 			await fs.copyFile(abs, userPath);
 		}
 	}
@@ -646,9 +636,16 @@ async function syncUserContent(): Promise<void> {
 		const userHash = await hashFileOrNull(userPath);
 		if (userHash === null) continue;
 		if (userHash === prev.files[rel]) {
-			// Lesson-level coherence on removal: don't remove pristine file if sibling is modified
+			// Lesson-level coherence: don't remove if lesson has any modified file
 			const lessonSlug = getLessonSlugFromRel(rel);
-			if (lessonSlug && lessonStates.get(lessonSlug) === 'modified') continue;
+			if (lessonSlug) {
+				const state = lessonStates.get(lessonSlug);
+				if (state === 'modified' || state === 'partial') {
+					// Preserve baseline for skipped removals
+					next[rel] = prev.files[rel];
+					continue;
+				}
+			}
 			try {
 				await fs.rm(userPath, { force: true });
 			} catch {
@@ -663,6 +660,29 @@ async function syncUserContent(): Promise<void> {
 		await fs.access(readmePath);
 	} catch {
 		await fs.writeFile(readmePath, USER_README, 'utf-8');
+	}
+}
+
+/** Copy missing lesson directories as a whole unit — don't copy individual files into existing dirs */
+async function copyMissingLessonDirs(src: string, dest: string): Promise<void> {
+	let entries;
+	try {
+		entries = await fs.readdir(src, { withFileTypes: true });
+	} catch {
+		return;
+	}
+	await fs.mkdir(dest, { recursive: true });
+	for (const entry of entries) {
+		if (entry.name === '.DS_Store') continue;
+		if (!entry.isDirectory()) continue;
+		const srcDir = path.join(src, entry.name);
+		const destDir = path.join(dest, entry.name);
+		let destExists = false;
+		try { await fs.access(destDir); destExists = true } catch { destExists = false }
+		// Only copy the whole lesson dir if it doesn't exist at all — never mix
+		if (!destExists) {
+			await fs.cp(srcDir, destDir, { recursive: true });
+		}
 	}
 }
 
@@ -725,7 +745,7 @@ export function ensureUserContentSeeded(): Promise<void> {
 					await fs.mkdir(path.join(root, 'learn'), { recursive: true });
 					await copyMissingRecursive(getBundledProblemsDir(), getProblemsDir());
 					await copyMissingRecursive(getBundledCoursesDir(), getCoursesDir());
-					await copyMissingRecursive(getBundledLessonsDir(), getLessonsDir());
+					await copyMissingLessonDirs(getBundledLessonsDir(), getLessonsDir());
 					await copyMissingRecursive(getBundledLearnDir(), getLearnDir());
 					const readmePath = path.join(root, 'README.md');
 					try {

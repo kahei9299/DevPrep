@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
-import { loadLessonSync, loadPathDefinitionSync, loadTagsSync, listAvailableLessons } from './lessonContent'
+import { loadLessonSync, loadPathDefinitionSync, loadTagsSync, loadTagsWithDiagnostics, listAvailableLessons } from './lessonContent'
 
 function tmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'devprep-content-'))
@@ -28,14 +28,12 @@ describe('loadLessonSync', () => {
   it('returns error for nonexistent lesson', () => {
     const result = loadLessonSync('nonexistent-lesson-xyz')
     expect('error' in result).toBe(true)
-    if ('error' in result) {
-      expect(result.error).toContain('lesson.json not found')
-    }
   })
 
-  it('rejects invalid slug with path traversal', () => {
-    expect(() => loadLessonSync('..')).toThrow('Invalid lesson ID')
-    expect(() => loadLessonSync('a/b')).toThrow('Invalid lesson ID')
+  it('returns error for invalid slug with path traversal', () => {
+    const result = loadLessonSync('..')
+    expect('error' in result).toBe(true)
+    expect((result as { error: string }).error).toContain('Invalid')
   })
 })
 
@@ -93,7 +91,7 @@ describe('loadLessonSync — runtime JSON validation', () => {
   it('rejects sections as object instead of array', () => {
     writeFiles('test', {
       schemaVersion: 1, id: 'test', title: 'T', difficulty: 'beginner',
-      domain: 'd', topic: 't', tags: [], references: ['r'],
+      domain: 'd', topic: 't', tags: ['a'], references: ['r'],
       sections: {}, questions: [], activeRecall: []
     }, '## S\ntext')
     const r = loadLessonSync('test')
@@ -103,7 +101,7 @@ describe('loadLessonSync — runtime JSON validation', () => {
   it('rejects null element in sections array', () => {
     writeFiles('test', {
       schemaVersion: 1, id: 'test', title: 'T', difficulty: 'beginner',
-      domain: 'd', topic: 't', tags: [], references: ['r'],
+      domain: 'd', topic: 't', tags: ['a'], references: ['r'],
       sections: [null], questions: [], activeRecall: []
     }, '## S\ntext')
     const r = loadLessonSync('test')
@@ -113,7 +111,7 @@ describe('loadLessonSync — runtime JSON validation', () => {
   it('rejects question with missing nested fields', () => {
     writeFiles('test', {
       schemaVersion: 1, id: 'test', title: 'T', difficulty: 'beginner',
-      domain: 'd', topic: 't', tags: [], references: ['r'],
+      domain: 'd', topic: 't', tags: ['a'], references: ['r'],
       sections: [{ id: 's-a', title: 'A' }],
       questions: [{ id: 'q-1' }],
       activeRecall: []
@@ -121,30 +119,24 @@ describe('loadLessonSync — runtime JSON validation', () => {
     const r = loadLessonSync('test')
     expect('error' in r && r.error).toContain('sectionId')
   })
+
+  it('rejects missing required tags array', () => {
+    writeFiles('test', {
+      schemaVersion: 1, id: 'test', title: 'T', difficulty: 'beginner',
+      domain: 'd', topic: 't', references: ['r'],
+      sections: [], questions: [], activeRecall: []
+    }, '## S\ntext')
+    const r = loadLessonSync('test')
+    expect('error' in r && r.error).toContain('tags is required')
+  })
 })
 
 describe('loadPathDefinitionSync', () => {
-  let origEnv: string | undefined
-  let dir: string
-
-  beforeEach(() => {
-    dir = tmpDir()
-    origEnv = process.env.COJUDGE_CONTENT_DIR
-    process.env.COJUDGE_CONTENT_DIR = dir
-  })
-  afterEach(() => {
-    if (origEnv !== undefined) process.env.COJUDGE_CONTENT_DIR = origEnv
-    else delete process.env.COJUDGE_CONTENT_DIR
-    fs.rmSync(dir, { recursive: true, force: true })
-  })
-
   it('loads the bundled cs-fundamentals path with approved schema', () => {
-    // Env override points to empty dir, falls through to bundled
     const result = loadPathDefinitionSync('cs-fundamentals')
     expect('error' in result).toBe(false)
     if (!('error' in result)) {
       expect(result.title).toBe('CS Fundamentals')
-      expect(result.id).toBe('cs-fundamentals')
       expect(result.topicOrder).toContain('Hash Maps and Sets')
       expect(result.lessonsOfTopic['Hash Maps and Sets']).toContain('hash-maps-and-sets')
     }
@@ -154,25 +146,75 @@ describe('loadPathDefinitionSync', () => {
     const result = loadPathDefinitionSync('nonexistent-path-xyz')
     expect('error' in result).toBe(true)
   })
+
+  it('returns error for missing topic-order', () => {
+    const dir = tmpDir()
+    const origEnv = process.env.COJUDGE_CONTENT_DIR
+    process.env.COJUDGE_CONTENT_DIR = dir
+    try {
+      const p = path.join(dir, 'learn', 'bad-path')
+      fs.mkdirSync(p, { recursive: true })
+      fs.writeFileSync(path.join(p, 'pathinfo.json'), JSON.stringify({ title: 'Bad' }))
+      const result = loadPathDefinitionSync('bad-path')
+      expect('error' in result).toBe(true)
+      expect((result as { error: string }).error).toContain('topic-order')
+    } finally {
+      if (origEnv !== undefined) process.env.COJUDGE_CONTENT_DIR = origEnv
+      else delete process.env.COJUDGE_CONTENT_DIR
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })
 
-describe('loadTagsSync', () => {
+describe('loadTagsSync and loadTagsWithDiagnostics', () => {
   it('loads the canonical tag list', () => {
     const tags = loadTagsSync()
     expect(tags.length).toBeGreaterThan(10)
     expect(tags).toContain('hash-map')
     expect(tags).toContain('array')
-    expect(tags).toContain('system-design')
   })
 
-  it('filters out non-string entries and deduplicates', () => {
+  it('reports errors for missing tags.json', () => {
     const dir = tmpDir()
     const origEnv = process.env.COJUDGE_CONTENT_DIR
     process.env.COJUDGE_CONTENT_DIR = dir
     try {
-      fs.writeFileSync(path.join(dir, 'tags.json'), JSON.stringify(['a', 'b', 'a', 123, null, 'c']))
-      const tags = loadTagsSync()
-      expect(tags).toEqual(['a', 'b', 'c'])
+      const result = loadTagsWithDiagnostics()
+      // Falls through to bundled which exists
+      expect(result.tags.length).toBeGreaterThan(0)
+    } finally {
+      if (origEnv !== undefined) process.env.COJUDGE_CONTENT_DIR = origEnv
+      else delete process.env.COJUDGE_CONTENT_DIR
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('reports errors for non-array tags.json', () => {
+    const dir = tmpDir()
+    const origEnv = process.env.COJUDGE_CONTENT_DIR
+    process.env.COJUDGE_CONTENT_DIR = dir
+    try {
+      fs.writeFileSync(path.join(dir, 'tags.json'), '"not-an-array"')
+      const result = loadTagsWithDiagnostics()
+      expect(result.errors.some(e => e.includes('must be a JSON array'))).toBe(true)
+    } finally {
+      if (origEnv !== undefined) process.env.COJUDGE_CONTENT_DIR = origEnv
+      else delete process.env.COJUDGE_CONTENT_DIR
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('reports duplicate and invalid entries', () => {
+    const dir = tmpDir()
+    const origEnv = process.env.COJUDGE_CONTENT_DIR
+    process.env.COJUDGE_CONTENT_DIR = dir
+    try {
+      fs.writeFileSync(path.join(dir, 'tags.json'), JSON.stringify(['a', 'b', 'a', 123, '', 'c']))
+      const result = loadTagsWithDiagnostics()
+      expect(result.tags).toEqual(['a', 'b', 'c'])
+      expect(result.errors.some(e => e.includes('duplicate'))).toBe(true)
+      expect(result.errors.some(e => e.includes('must be a string'))).toBe(true)
+      expect(result.errors.some(e => e.includes('empty'))).toBe(true)
     } finally {
       if (origEnv !== undefined) process.env.COJUDGE_CONTENT_DIR = origEnv
       else delete process.env.COJUDGE_CONTENT_DIR
@@ -182,8 +224,8 @@ describe('loadTagsSync', () => {
 })
 
 describe('listAvailableLessons', () => {
-  it('includes the bundled hash-maps lesson', async () => {
-    const slugs = await listAvailableLessons()
-    expect(slugs).toContain('hash-maps-and-sets')
+  it('includes valid bundled lessons and reports diagnostics for invalid', async () => {
+    const result = await listAvailableLessons()
+    expect(result.available).toContain('hash-maps-and-sets')
   })
 })

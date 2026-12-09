@@ -391,8 +391,9 @@ describe('sanitiseHtml', () => {
         expect(sanitiseHtml('<iframe src="evil.com"></iframe>')).toBe('');
     });
 
-    it('strips event handler attributes', () => {
+    it('strips img tags entirely (no remote image loading)', () => {
         const result = sanitiseHtml('<img onerror="alert(1)" src="x">');
+        expect(result).not.toContain('<img');
         expect(result).not.toContain('onerror');
     });
 
@@ -456,8 +457,19 @@ describe('sanitiseHtml', () => {
 
     it('handles encoded entity bypass attempts', () => {
         const result = sanitiseHtml('<img src=x on&#x65;rror=alert(1)>');
+        expect(result).not.toContain('<img');
         expect(result).not.toContain('onerror');
         expect(result).not.toContain('alert');
+    });
+
+    it('strips remote images (no automatic remote loading)', () => {
+        expect(sanitiseHtml('<img src="https://evil.com/track.png">')).not.toContain('<img');
+    });
+
+    it('restricts inline styles to syntax-highlighting properties', () => {
+        const result = sanitiseHtml('<span style="color: red; position: absolute;">text</span>');
+        expect(result).toContain('color');
+        expect(result).not.toContain('position');
     });
 
     it('handles malformed nested script tags', () => {
