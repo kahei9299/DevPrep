@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "id": "big-o-complexity-analysis",
+  "title": "Big-O Complexity Analysis",
+  "difficulty": "beginner",
+  "domain": "cs-fundamentals",
+  "topic": "Big-O Complexity Analysis",
+  "tags": [
+    "big-o",
+    "complexity-analysis",
+    "asymptotic-analysis",
+    "amortized-analysis"
+  ],
+  "sections": [
+    {
+      "id": "s-intro",
+      "title": "What Is Big-O Notation?"
+    },
+    {
+      "id": "s-common",
+      "title": "Common Complexity Classes"
+    },
+    {
+      "id": "s-analysis",
+      "title": "Analyzing Code Complexity"
+    },
+    {
+      "id": "s-amortized",
+      "title": "Amortized Analysis"
+    },
+    {
+      "id": "s-space",
+      "title": "Space Complexity"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Strategies"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-formal-definition",
+      "sectionId": "s-intro",
+      "type": "mcq",
+      "stem": "Which statement correctly describes the formal meaning of f(n) = O(g(n))?",
+      "options": [
+        "f(n) and g(n) grow at exactly the same rate",
+        "f(n) = c \u00b7 g(n) for some constant c and all n",
+        "f(n) < g(n) for all n",
+        "There exist positive constants c and n\u2080 such that f(n) \u2264 c \u00b7 g(n) for all n \u2265 n\u2080"
+      ],
+      "correctIndex": 3,
+      "explanation": "Big-O is an asymptotic upper bound. f(n) = O(g(n)) means that beyond some threshold n\u2080, f(n) is at most a constant multiple of g(n). It does not require equality, exact matching of growth rates, or that f(n) < g(n) for all n \u2014 only that f is eventually bounded above by c \u00b7 g(n)."
+    },
+    {
+      "id": "q-identify-class",
+      "sectionId": "s-common",
+      "type": "mcq",
+      "stem": "Binary search on a sorted array of n elements has which time complexity?",
+      "options": [
+        "O(n)",
+        "O(log n)",
+        "O(1)",
+        "O(n log n)"
+      ],
+      "correctIndex": 1,
+      "explanation": "Binary search halves the search space on each comparison. After k comparisons, the remaining space is n / 2^k. The search ends when the space is 1, giving k = log\u2082 n comparisons. This is O(log n) \u2014 a hallmark of divide-and-conquer algorithms that eliminate a constant fraction of the input at each step."
+    },
+    {
+      "id": "q-nested-loop-output",
+      "sectionId": "s-analysis",
+      "type": "code-output",
+      "stem": "What value does `count` hold after this code runs with n = 4?\n\n```python\ncount = 0\nfor i in range(n):\n    for j in range(i):\n        count += 1\n```",
+      "options": [
+        "4",
+        "16",
+        "10",
+        "6"
+      ],
+      "correctIndex": 3,
+      "explanation": "The inner loop runs i times for each outer iteration. Total iterations: 0 + 1 + 2 + 3 = 6. This is the sum 0 + 1 + ... + (n-1) = n(n-1)/2. For n=4: 4\u00b73/2 = 6. The pattern generalises to O(n\u00b2), but the exact count for n=4 is 6."
+    },
+    {
+      "id": "q-perf-two-approaches",
+      "sectionId": "s-analysis",
+      "type": "perf",
+      "stem": "Consider two approaches to finding whether any pair of elements in an unsorted array of n integers sums to a given target:\n\n**Approach A:** Check every pair with a nested loop.\n**Approach B:** Sort the array, then use two pointers from each end.\n\nWhich has better asymptotic time complexity?",
+      "options": [
+        "They are equivalent \u2014 both are O(n\u00b2)",
+        "Approach A \u2014 O(n\u00b2) is simpler and has lower constant factors than sorting",
+        "Approach B \u2014 O(n log n) for sorting plus O(n) for two pointers, vs. O(n\u00b2) for the nested loop",
+        "Approach B \u2014 but only when n > 1000; for smaller inputs, Approach A is asymptotically faster"
+      ],
+      "correctIndex": 2,
+      "explanation": "Approach A checks all n(n-1)/2 pairs \u2014 O(n\u00b2). Approach B sorts in O(n log n) and then scans with two pointers in O(n), for a total of O(n log n). Since n log n grows slower than n\u00b2, Approach B has better asymptotic time complexity. Constant factors may favour Approach A for very small n, but asymptotic complexity does not change with input size \u2014 the claim in option D is incorrect. (Note: a hash-set approach would achieve O(n) expected time, but it was not among the choices.)"
+    },
+    {
+      "id": "q-debug-complexity-claim",
+      "sectionId": "s-analysis",
+      "type": "debug",
+      "stem": "A developer claims this function runs in O(n) time. What is wrong with that claim?\n\n```python\ndef find_duplicates(nums):\n    result = []\n    for i in range(len(nums)):\n        for j in range(i + 1, len(nums)):\n            if nums[i] == nums[j] and nums[i] not in result:\n                result.append(nums[i])\n    return result\n```",
+      "options": [
+        "The nested loop is \u0398(n\u00b2); additionally, `nums[i] not in result` is O(k) where k is the current length of result, making the worst case O(n\u00b3) when most elements are distinct",
+        "The function is actually O(n) because the inner loop starts at i+1, halving the work",
+        "The bug is that `nums[i] not in result` should use a set for O(1) lookup, but the complexity is still O(n)",
+        "The claim is correct \u2014 the outer loop runs n times and the inner work is constant"
+      ],
+      "correctIndex": 0,
+      "explanation": "The nested for-loops alone produce n(n-1)/2 iterations \u2014 \u0398(n\u00b2). On top of that, the `not in result` membership check on a Python list is O(k) where k is the current length of result. In the worst case (many distinct duplicates), k grows toward O(n), making the total cost O(n\u00b3). Even in the best case where result stays small, the nested loops alone are \u0398(n\u00b2), not O(n). Starting the inner loop at i+1 halves the constant but does not change the asymptotic class. Using a set for `result` would reduce the membership check to O(1) expected, bringing the complexity back to \u0398(n\u00b2) from the loops."
+    },
+    {
+      "id": "q-amortized-resize",
+      "sectionId": "s-amortized",
+      "type": "mcq",
+      "stem": "A dynamic array doubles its capacity each time it fills up. What is the amortized time complexity of a single append operation over a sequence of n appends?",
+      "options": [
+        "O(1)",
+        "O(n)",
+        "O(log n)",
+        "O(\u221an)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Most appends cost O(1). Resizing occurs when the array is full, copying all n elements \u2014 O(n) for that single append. Over n appends, total copy work is 1 + 2 + 4 + ... + n \u2248 2n (a geometric series). Dividing 2n total work by n appends gives O(1) amortized per append. This is why Python lists, Java ArrayLists, and C++ vectors provide O(1) amortized push_back."
+    },
+    {
+      "id": "q-space-recursion",
+      "sectionId": "s-space",
+      "type": "code-output",
+      "stem": "What is the maximum depth of the call stack (number of stack frames simultaneously alive) when calling `f(16)`?\n\n```python\ndef f(n):\n    if n <= 1:\n        return 0\n    return 1 + f(n // 2)\n```",
+      "options": [
+        "4",
+        "5",
+        "16",
+        "8"
+      ],
+      "correctIndex": 1,
+      "explanation": "The call chain is f(16) \u2192 f(8) \u2192 f(4) \u2192 f(2) \u2192 f(1). That is 5 frames simultaneously on the stack (f(16) through f(1)). The function halves n each time, so the depth is \u230alog\u2082 n\u230b + 1. For n = 16: log\u2082 16 = 4, so depth = 5."
+    },
+    {
+      "id": "q-scenario-interview",
+      "sectionId": "s-interview",
+      "type": "scenario",
+      "stem": "During a coding interview, you write a solution that iterates through an array of n elements and, for each element, performs a binary search on a separate sorted array of m elements. The interviewer asks for the time complexity.\n\nWhich answer is most precise and correct?",
+      "options": [
+        "O(n \u00b7 m) \u2014 for each of n elements, the search could scan all m elements",
+        "O(n log n) \u2014 binary search is always O(log n)",
+        "O(n log m) \u2014 the outer loop runs n times and each binary search is O(log m)",
+        "O((n + m) log(n + m)) \u2014 the total input size is n + m"
+      ],
+      "correctIndex": 2,
+      "explanation": "The outer loop runs n times. Each iteration performs a binary search on an array of m elements, which is O(log m). The total is O(n \u00b7 log m) = O(n log m). A common interview mistake is substituting n for m inside the log \u2014 the two arrays can have different sizes, so they must be tracked separately. Option C describes a linear scan, not a binary search. Option D conflates the two arrays into a single variable."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-explain-drop-constants",
+      "sectionId": "s-analysis",
+      "prompt": "Explain in your own words why Big-O notation drops constant factors and lower-order terms. Give a concrete example where 3n\u00b2 + 10n + 100 simplifies, and explain why the simplification is valid for asymptotic analysis.",
+      "referenceAnswer": "Big-O describes growth rate as n approaches infinity. For large n, the highest-order term dominates: in 3n\u00b2 + 10n + 100, when n = 10,000, the n\u00b2 term contributes 300,000,000 while 10n contributes 100,000 and the constant 100 is negligible. The constant factor 3 is absorbed into the c of the formal definition (choose c = 4, for instance). Thus 3n\u00b2 + 10n + 100 = O(n\u00b2). Dropping constants and lower terms lets us compare algorithms by their fundamental scaling behaviour, independent of hardware speed or implementation details."
+    },
+    {
+      "id": "ar-analyze-mystery",
+      "sectionId": "s-analysis",
+      "prompt": "Determine the time complexity of this function and explain your reasoning step by step:\n\n```python\ndef mystery(n):\n    i = 1\n    while i < n:\n        i *= 2\n```",
+      "referenceAnswer": "The variable i takes the values 1, 2, 4, 8, ..., 2^k. The loop terminates when 2^k \u2265 n, which occurs after k = \u2308log\u2082 n\u2309 iterations. Each iteration does O(1) work (one multiplication and one comparison). Therefore the time complexity is O(log n). This is the same pattern as binary search \u2014 repeatedly doubling (or halving) produces logarithmic behaviour."
+    },
+    {
+      "id": "ar-amortized-explain",
+      "sectionId": "s-amortized",
+      "prompt": "Using the aggregate method, prove that appending n elements to a dynamic array that doubles on resize has O(1) amortized cost per append. Show the summation.",
+      "referenceAnswer": "Start with capacity 1. Resizes occur at sizes 1, 2, 4, 8, ..., up to the largest power of 2 \u2264 n. Copy costs at each resize: 1 + 2 + 4 + ... + 2^\u230alog\u2082 n\u230b \u2264 2n (geometric series sum). Each of the n appends also costs O(1) for the actual write, contributing n total. Total work \u2264 2n + n = 3n. Amortized cost per append = 3n / n = 3 = O(1)."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "arrays-and-memory-layout"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Cormen, Leiserson, Rivest, Stein. Introduction to Algorithms, 4th ed., Chapter 3: Characterizing Running Times.",
+    "Cormen, Leiserson, Rivest, Stein. Introduction to Algorithms, 4th ed., Chapter 17: Amortized Analysis.",
+    "Sedgewick, Wayne. Algorithms, 4th ed., \u00a71.4: Analysis of Algorithms.",
+    "https://en.wikipedia.org/wiki/Big_O_notation",
+    "https://en.wikipedia.org/wiki/Amortized_analysis"
+  ]
+}

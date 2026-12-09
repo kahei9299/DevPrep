@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "id": "load-balancing",
+  "title": "Load Balancing",
+  "difficulty": "intermediate",
+  "domain": "system-design",
+  "topic": "Load Balancing",
+  "tags": [
+    "system-design",
+    "load-balancing",
+    "proxy",
+    "reverse-proxy",
+    "api-gateway"
+  ],
+  "sections": [
+    {
+      "id": "s-intro",
+      "title": "What Is Load Balancing?"
+    },
+    {
+      "id": "s-algorithms",
+      "title": "Load Balancing Algorithms"
+    },
+    {
+      "id": "s-layers",
+      "title": "Layer 4 vs Layer 7 Load Balancing"
+    },
+    {
+      "id": "s-health",
+      "title": "Health Checks and Failover"
+    },
+    {
+      "id": "s-patterns",
+      "title": "Advanced Patterns"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Scenarios"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-why-lb",
+      "sectionId": "s-intro",
+      "type": "mcq",
+      "stem": "Which of the following is NOT a primary benefit of placing a load balancer in front of a group of application servers?",
+      "options": [
+        "Distributing traffic so no single server is overwhelmed",
+        "Eliminating the need for database replication",
+        "Enabling horizontal scaling by adding more servers behind the balancer",
+        "Improving availability by routing around failed servers"
+      ],
+      "correctIndex": 1,
+      "explanation": "Load balancers distribute traffic, enable horizontal scaling, and improve availability through health checks. They operate at the request-routing layer and have no effect on how or whether a database is replicated \u2014 that is a separate concern in the data tier."
+    },
+    {
+      "id": "q-algorithm-choice",
+      "sectionId": "s-algorithms",
+      "type": "mcq",
+      "stem": "A service has 5 backend servers. Servers A and B each have 16 CPU cores; servers C, D, and E each have 4 cores. All handle CPU-bound requests of roughly equal cost. Which load balancing algorithm best utilises the available capacity?",
+      "options": [
+        "Round robin \u2014 it cycles through all servers equally",
+        "IP hash \u2014 it guarantees each client always reaches the same server",
+        "Random selection \u2014 over time the distribution converges to uniform",
+        "Weighted round robin \u2014 assign higher weights to A and B proportional to their core count"
+      ],
+      "correctIndex": 3,
+      "explanation": "Round robin and random selection send roughly equal traffic to every server, under-utilising A and B while overloading C, D, and E. IP hash provides session affinity but not capacity-aware distribution. Weighted round robin lets the operator assign weights (e.g., 4 for A/B, 1 for C/D/E) so each server receives traffic proportional to its capacity."
+    },
+    {
+      "id": "q-consistent-hash",
+      "sectionId": "s-algorithms",
+      "type": "mcq",
+      "stem": "In consistent hashing with a ring of size 2\u00b3\u00b2, a cluster of 5 nodes is expanded to 6. Approximately what fraction of keys must be remapped?",
+      "options": [
+        "All keys are remapped because the ring changes",
+        "Approximately 1/6 of the keys \u2014 only those in the range now owned by the new node",
+        "Approximately 1/2 of the keys",
+        "No keys are remapped; the new node starts empty"
+      ],
+      "correctIndex": 1,
+      "explanation": "When a node is added to a consistent hash ring, it takes responsibility for a portion of the ring from its immediate successor. On average, only 1/(n+1) of the total keys need to move \u2014 here roughly 1/6. This is the key advantage of consistent hashing over modular hashing, where adding a node remaps nearly all keys."
+    },
+    {
+      "id": "q-l4-vs-l7",
+      "sectionId": "s-layers",
+      "type": "perf",
+      "stem": "Consider two load balancer configurations for a high-throughput TCP service:\n\n**Configuration A:** Layer 4 load balancer that forwards TCP connections based on IP/port tuples.\n**Configuration B:** Layer 7 load balancer that inspects HTTP headers and routes based on URL path.\n\nWhich configuration has lower per-request latency overhead, and why?",
+      "options": [
+        "Configuration A \u2014 it forwards packets without terminating the TCP connection or parsing application-layer data, so per-packet overhead is minimal",
+        "Configuration B \u2014 HTTP pipelining allows it to batch multiple requests, amortising the overhead",
+        "They have equal overhead \u2014 both must establish a TCP connection to the backend",
+        "Configuration A \u2014 but only for the first packet; subsequent packets in the same connection have equal overhead"
+      ],
+      "correctIndex": 0,
+      "explanation": "A Layer 4 load balancer operates on TCP/IP headers. In packet-forwarding mode (NAT/DSR), it forwards packets without terminating the connection \u2014 minimal per-packet overhead. Even an L4 TCP proxy avoids application-layer parsing. A Layer 7 load balancer must terminate the client's TCP connection, buffer and parse the HTTP request, make a routing decision, then open (or reuse) a second TCP connection to the backend. This TLS termination, HTTP parsing, and connection management adds measurable latency per request. Note: some L4 implementations do terminate and re-establish TCP connections (TCP proxy mode), which adds more overhead than pure packet forwarding but still less than L7 parsing. The L4 approach wins on raw throughput and latency but sacrifices content-aware routing."
+    },
+    {
+      "id": "q-health-passive",
+      "sectionId": "s-health",
+      "type": "mcq",
+      "stem": "A load balancer uses passive health checking. Which of the following correctly describes how it detects an unhealthy backend?",
+      "options": [
+        "It monitors real client traffic \u2014 if a backend returns too many errors or timeouts within a window, it is marked unhealthy",
+        "It periodically sends synthetic HTTP requests to each backend's health endpoint",
+        "It reads CPU and memory metrics from each backend via an agent",
+        "It relies on the backend to send periodic heartbeat messages to the load balancer"
+      ],
+      "correctIndex": 0,
+      "explanation": "Passive health checking observes real client-to-backend traffic rather than generating synthetic probes. If the error rate or timeout count for a backend exceeds a configured threshold within a time window, the load balancer marks it unhealthy and stops routing new requests to it. Active health checking (option A) sends synthetic probes. Agent-based monitoring (option C) and heartbeats (option D) are infrastructure-level mechanisms, not load balancer health check modes."
+    },
+    {
+      "id": "q-scenario-global",
+      "sectionId": "s-interview",
+      "type": "scenario",
+      "stem": "You are designing a global web application serving users in North America, Europe, and Asia. Each region has its own cluster of application servers and a regional database replica. Requirements:\n\n- Users should be routed to the nearest region for low latency.\n- If a region's cluster goes down, its traffic should fail over to the next-closest region.\n- Some API endpoints must always hit the primary database in North America.\n\nWhich combination of load balancing strategies addresses all three requirements?",
+      "options": [
+        "Anycast IP addressing for all regions with BGP failover, combined with client-side retry logic for write endpoints",
+        "A single global Layer 4 load balancer with IP hash to pin users to regions, and application-level logic to redirect writes",
+        "DNS-based global load balancing (GeoDNS) for regional routing, with health-check-driven failover at the DNS level, plus a Layer 7 load balancer in each region that routes write-path API endpoints to the North America cluster",
+        "Round-robin DNS across all regions with low TTLs for fast failover, plus a message queue to forward writes"
+      ],
+      "correctIndex": 2,
+      "explanation": "GeoDNS resolves DNS queries to the IP of the nearest regional cluster based on the client's resolver location. Health checks at the DNS layer (or via a global traffic manager) can reroute traffic if a region fails. Within each region, a Layer 7 load balancer can inspect the request path and proxy write-sensitive endpoints to the North America primary. Option B: a single global L4 LB is a single point of failure and cannot do content-based routing. Option C: anycast provides geographic routing but BGP failover is slow (minutes) and cannot do path-based routing. Option D: round-robin DNS does not respect geography and low-TTL failover depends on resolver TTL compliance, which is unreliable."
+    },
+    {
+      "id": "q-sticky-sessions",
+      "sectionId": "s-patterns",
+      "type": "mcq",
+      "stem": "A web application stores user session data in server-local memory. The operations team enables sticky sessions (session affinity) on the load balancer. What is the primary risk of this approach?",
+      "options": [
+        "Sticky sessions cause all users to be routed to a single server",
+        "Sticky sessions prevent the load balancer from performing health checks",
+        "If the pinned server fails, the user's session is lost because no other server has a copy of it",
+        "Sticky sessions are incompatible with HTTPS because TLS terminates the session cookie"
+      ],
+      "correctIndex": 2,
+      "explanation": "Sticky sessions bind a user to a specific backend server, typically via a cookie or source IP. If that server crashes or is removed, the session state stored in its local memory is lost. The user must re-authenticate or restart their workflow. This is why production systems commonly use external session stores (Redis, database) instead of server-local memory \u2014 it decouples session state from server identity. Sticky sessions do not prevent health checks, do not funnel all traffic to one server (they distribute initial assignments normally), and are compatible with HTTPS."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-design-lb",
+      "sectionId": "s-algorithms",
+      "prompt": "You are designing a load balancer for an API serving both short-lived stateless requests and long-lived WebSocket connections. Explain which algorithm(s) you would use and why. Consider what happens when a new server is added to the pool.",
+      "referenceAnswer": "For stateless HTTP requests, least-connections or weighted round robin work well \u2014 they distribute load evenly and handle heterogeneous server capacities. For WebSocket connections, consistent hashing by connection ID provides session affinity without sticky-session cookies, and when a new server is added, only ~1/(n+1) of existing connections need to migrate. A practical design uses a Layer 7 load balancer that routes HTTP requests via least-connections and upgrades WebSocket connections with consistent hashing. Adding a server to the pool is seamless for HTTP (immediate participation) but requires draining migrated WebSocket connections gracefully."
+    },
+    {
+      "id": "ar-failover",
+      "sectionId": "s-health",
+      "prompt": "Describe the sequence of events from when a backend server crashes to when all client traffic is routed away from it, assuming the load balancer uses active health checks with a 5-second interval and a 3-failure threshold. What is the maximum time clients might experience errors?",
+      "referenceAnswer": "1. The server crashes. The load balancer does not know yet and continues routing traffic to it.\n2. Clients hitting the crashed server receive connection refused or timeout errors.\n3. The next health check probe fires (up to 5 seconds after crash). It fails (timeout or connection refused).\n4. Two more consecutive health checks must fail (at 5-second intervals) before the threshold of 3 is reached.\n5. After the third failed probe (~10-15 seconds after crash), the LB marks the server unhealthy and removes it from the active pool.\n6. All new requests are routed to healthy servers.\n\nMaximum error window: up to ~15 seconds (5s worst-case until first probe + 10s for two more probes). In-flight requests on established connections fail immediately. To reduce this window: shorter health check intervals (increases probe traffic), passive health checking (reacts to real traffic errors immediately), or a combination of both."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "latency-and-throughput",
+    "caching-strategies"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Kleppmann, Martin. Designing Data-Intensive Applications, Chapter 1: Reliable, Scalable, and Maintainable Applications.",
+    "Karger, David et al. 'Consistent Hashing and Random Trees.' STOC 1997.",
+    "https://nginx.org/en/docs/http/load_balancing.html",
+    "https://www.haproxy.org/download/2.8/doc/intro.txt",
+    "https://en.wikipedia.org/wiki/Load_balancing_(computing)"
+  ]
+}
