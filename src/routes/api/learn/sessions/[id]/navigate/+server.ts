@@ -11,6 +11,9 @@ export const POST: RequestHandler = async ({ params, request }) => {
   }
 
   const result = navigateSection(params.id, sectionId)
-  if (!result.ok) return json({ error: 'Session not found or already completed' }, { status: 404 })
+  if (!result.ok) {
+    const status = result.error?.includes('Invalid section') ? 400 : 404
+    return json({ error: result.error ?? 'Session not found or completed' }, { status })
+  }
   return json({ ok: true })
 }

@@ -1,6 +1,12 @@
 import { json } from '@sveltejs/kit'
 import type { RequestHandler } from './$types'
-import { abandonSession } from '$lib/server/assessmentEngine'
+import { abandonSession, getSessionPublicResponse } from '$lib/server/assessmentEngine'
+
+export const GET: RequestHandler = async ({ params }) => {
+  const result = getSessionPublicResponse(params.id)
+  if ('error' in result) return json({ error: result.error }, { status: 404 })
+  return json(result)
+}
 
 export const DELETE: RequestHandler = async ({ params }) => {
   const result = abandonSession(params.id)

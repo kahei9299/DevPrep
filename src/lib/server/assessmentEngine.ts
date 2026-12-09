@@ -18,8 +18,9 @@ import {
   type SessionMode,
   type LessonSessionRow,
 } from './db/lessonDao'
-import { getReviewSchedule, getDueReviews } from './db/dao'
+import { getReviewSchedule } from './db/dao'
 import { loadLessonSync, type LessonData } from './lessonContent'
+import { validateLesson } from './lessonValidation'
 import { splitMarkdownSections } from '../utils/markdown'
 
 // ── Types ─────────────────────────────────────────────────────
@@ -46,7 +47,7 @@ export interface AssessmentSnapshot {
 
 export interface PublicQuestion {
   id: string; type: string; stem: string; options: string[]
-  answered?: boolean; correct?: boolean; correctIndex?: number; explanation?: string
+  answered?: boolean; selected?: number; correct?: boolean; correctIndex?: number; explanation?: string
 }
 
 export interface PublicSection {
@@ -57,8 +58,10 @@ export interface PublicSection {
 
 export interface SessionResponse {
   sessionId: string; mode: SessionMode; slug: string
+  completed: boolean
   currentSection: string | null; answeredQuestionIds: string[]
   sections: PublicSection[]
+  accuracy?: number; confidence?: number
 }
 
 export interface AnswerResult {
@@ -99,28 +102,33 @@ function allSnapshotQuestions(snap: AssessmentSnapshot): SnapshotQuestion[] {
 
 // ── Public Response Builder ───────────────────────────────────
 
-function buildSessionResponse(row: LessonSessionRow, answeredIds: Set<string>, snap: AssessmentSnapshot): SessionResponse {
+export function buildSessionResponse(row: LessonSessionRow, snap: AssessmentSnapshot): SessionResponse {
+  const answers = getSessionAnswers(row.id)
+  const answerMap = new Map(answers.map(a => [a.question_id, a]))
+  const answeredIds = [...answerMap.keys()]
+
   return {
     sessionId: row.id,
     mode: row.mode,
     slug: row.slug,
+    completed: row.completed === 1,
     currentSection: row.current_section,
-    answeredQuestionIds: [...answeredIds],
+    answeredQuestionIds: answeredIds,
+    accuracy: row.completed === 1 ? (row.final_accuracy ?? undefined) : undefined,
+    confidence: row.completed === 1 ? (row.final_confidence ?? undefined) : undefined,
     sections: snap.sections.map(sec => ({
       id: sec.id,
       title: sec.title,
       markdown: sec.markdown,
       questions: sec.questions.map(q => {
-        const answered = answeredIds.has(q.id)
+        const ans = answerMap.get(q.id)
         const pub: PublicQuestion = { id: q.id, type: q.type, stem: q.stem, options: q.options }
-        if (answered) {
+        if (ans) {
           pub.answered = true
-          const ans = getSessionAnswers(row.id).find(a => a.question_id === q.id)
-          if (ans) {
-            pub.correct = ans.correct === 1
-            pub.correctIndex = q.correctIndex
-            pub.explanation = q.explanation
-          }
+          pub.selected = ans.selected
+          pub.correct = ans.correct === 1
+          pub.correctIndex = q.correctIndex
+          pub.explanation = q.explanation
         }
         return pub
       }),
@@ -131,14 +139,16 @@ function buildSessionResponse(row: LessonSessionRow, answeredIds: Set<string>, s
 
 // ── Session Lifecycle ─────────────────────────────────────────
 
+const VALID_MODES = new Set<string>(['initial', 'review', 'voluntary'])
+
 export function startOrResumeSession(slug: string, mode: SessionMode): SessionResponse | { error: string; code: number } {
-  // Resume existing active session
+  if (!VALID_MODES.has(mode)) return { error: 'Invalid mode', code: 400 }
+
+  // Resume existing active session (no revalidation — snapshot is immutable)
   const active = getActiveSession(slug, mode)
   if (active) {
     const snap = parseSnapshot(active.assessment_snapshot)
-    const answers = getSessionAnswers(active.id)
-    const answeredIds = new Set(answers.map(a => a.question_id))
-    return buildSessionResponse(active, answeredIds, snap)
+    return buildSessionResponse(active, snap)
   }
 
   // Mode eligibility
@@ -148,12 +158,15 @@ export function startOrResumeSession(slug: string, mode: SessionMode): SessionRe
       return { error: 'Lesson already completed — use review or voluntary mode', code: 409 }
     }
   } else if (mode === 'review') {
+    if (!progress || progress.completed !== 1) {
+      return { error: 'Review requires completed lesson', code: 409 }
+    }
     const schedule = getReviewSchedule('lesson', slug)
-    if (!schedule) {
+    if (!schedule || !schedule.next_review) {
       return { error: 'No review scheduled for this lesson', code: 409 }
     }
     const today = new Date().toISOString().slice(0, 10)
-    if (schedule.next_review && schedule.next_review > today) {
+    if (schedule.next_review > today) {
       return { error: 'Review is not yet due', code: 409 }
     }
   } else if (mode === 'voluntary') {
@@ -162,16 +175,21 @@ export function startOrResumeSession(slug: string, mode: SessionMode): SessionRe
     }
   }
 
-  // Load lesson content
+  // Load and validate lesson content
   const lesson = loadLessonSync(slug)
   if ('error' in lesson) {
     return { error: `Failed to load lesson: ${lesson.error}`, code: 404 }
   }
 
+  const validation = validateLesson(slug)
+  if (validation.errors.length > 0) {
+    return { error: `Lesson content validation failed: ${validation.errors[0]}`, code: 400 }
+  }
+
   // Build and store snapshot
   const snap = buildSnapshot(lesson)
   const row = daoCreateSession(slug, mode, JSON.stringify(snap))
-  return buildSessionResponse(row, new Set(), snap)
+  return buildSessionResponse(row, snap)
 }
 
 export function submitAnswer(sessionId: string, questionId: string, selected: number): AnswerResult {
@@ -202,47 +220,55 @@ export function submitAnswer(sessionId: string, questionId: string, selected: nu
   return { status: 'session_not_found' }
 }
 
-export function navigateSection(sessionId: string, sectionId: string): { ok: boolean } {
+export function navigateSection(sessionId: string, sectionId: string): { ok: boolean; error?: string } {
   const session = getSession(sessionId)
-  if (!session || session.completed === 1) return { ok: false }
+  if (!session) return { ok: false, error: 'Session not found' }
+  if (session.completed === 1) return { ok: false, error: 'Session already completed' }
+  const snap = parseSnapshot(session.assessment_snapshot)
+  if (!snap.sections.some(s => s.id === sectionId)) return { ok: false, error: 'Invalid section ID' }
   updateSessionSection(sessionId, sectionId)
   return { ok: true }
 }
 
 export function completeAssessment(sessionId: string, confidence: number): CompletionResult {
-  const session = getSession(sessionId)
-  if (!session) return { status: 'session_not_found' }
-
-  // Already completed — idempotent return
-  if (session.completed === 1) {
-    return { status: 'already_completed', accuracy: session.final_accuracy!, confidence: session.final_confidence! }
-  }
-
-  // Validate confidence
-  if (!Number.isInteger(confidence) || confidence < 1 || confidence > 5) {
-    return { status: 'invalid_confidence' }
-  }
-
-  const snap = parseSnapshot(session.assessment_snapshot)
-  const questions = allSnapshotQuestions(snap)
-  const answers = getSessionAnswers(sessionId)
-  const answeredIds = new Set(answers.map(a => a.question_id))
-
-  // Check all graded questions answered
-  const unanswered = questions.filter(q => !answeredIds.has(q.id))
-  if (unanswered.length > 0) {
-    return { status: 'incomplete' }
-  }
-
-  // Compute accuracy from snapshot count
-  const correctCount = answers.filter(a => a.correct === 1).length
-  const accuracy = snap.gradedQuestionCount > 0 ? correctCount / snap.gradedQuestionCount : 0
-
-  // Atomic completion
   const db = getDb()
-  const result = db.transaction(() => {
+  return db.transaction(() => {
+    const session = getSession(sessionId)
+    if (!session) return { status: 'session_not_found' as const }
+
+    if (session.completed === 1) {
+      return { status: 'already_completed' as const, accuracy: session.final_accuracy ?? 0, confidence: session.final_confidence ?? 0 }
+    }
+
+    if (!Number.isInteger(confidence) || confidence < 1 || confidence > 5) {
+      return { status: 'invalid_confidence' as const }
+    }
+
+    const snap = parseSnapshot(session.assessment_snapshot)
+    const questions = allSnapshotQuestions(snap)
+
+    if (questions.length === 0 || snap.gradedQuestionCount === 0) {
+      return { status: 'incomplete' as const }
+    }
+    if (snap.gradedQuestionCount !== questions.length) {
+      return { status: 'incomplete' as const }
+    }
+
+    const answers = getSessionAnswers(sessionId)
+    const answeredIds = new Set(answers.map(a => a.question_id))
+    const unanswered = questions.filter(q => !answeredIds.has(q.id))
+    if (unanswered.length > 0) {
+      return { status: 'incomplete' as const }
+    }
+
+    const correctCount = answers.filter(a => a.correct === 1).length
+    const accuracy = correctCount / snap.gradedQuestionCount
+
     const completed = daoCompleteSession(sessionId, accuracy, confidence)
-    if (!completed) return null
+    if (!completed) {
+      const refreshed = getSession(sessionId)
+      return { status: 'already_completed' as const, accuracy: refreshed?.final_accuracy ?? 0, confidence: refreshed?.final_confidence ?? 0 }
+    }
 
     if (session.mode === 'initial') {
       upsertLessonProgress({
@@ -256,16 +282,8 @@ export function completeAssessment(sessionId: string, confidence: number): Compl
     }
     // TODO M5.1.4: review mode → updateLessonReviewSchedule(session.slug, accuracy)
 
-    return completed
+    return { status: 'completed' as const, accuracy, confidence }
   })()
-
-  if (!result) {
-    // Concurrent completion — session was completed by another request
-    const refreshed = getSession(sessionId)!
-    return { status: 'already_completed', accuracy: refreshed.final_accuracy!, confidence: refreshed.final_confidence! }
-  }
-
-  return { status: 'completed', accuracy, confidence }
 }
 
 export function abandonSession(sessionId: string): { ok: boolean; error?: string } {
@@ -274,4 +292,11 @@ export function abandonSession(sessionId: string): { ok: boolean; error?: string
   if (session.completed === 1) return { ok: false, error: 'Cannot abandon completed session' }
   const deleted = deleteSession(sessionId)
   return { ok: deleted }
+}
+
+export function getSessionPublicResponse(sessionId: string): SessionResponse | { error: string } {
+  const session = getSession(sessionId)
+  if (!session) return { error: 'Session not found' }
+  const snap = parseSnapshot(session.assessment_snapshot)
+  return buildSessionResponse(session, snap)
 }

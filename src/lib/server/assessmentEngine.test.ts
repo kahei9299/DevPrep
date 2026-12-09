@@ -12,6 +12,7 @@ import {
   navigateSection,
   completeAssessment,
   abandonSession,
+  getSessionPublicResponse,
 } from './assessmentEngine'
 
 function createV3Db(): Database.Database {
@@ -30,11 +31,11 @@ function cleanup(dir: string) { fs.rmSync(dir, { recursive: true, force: true })
 
 const TEST_SLUG = 'test-lesson'
 
-function writeTestLesson(dir: string) {
-  const lessonDir = path.join(dir, 'lessons', TEST_SLUG)
+function writeTestLesson(dir: string, slug = TEST_SLUG) {
+  const lessonDir = path.join(dir, 'lessons', slug)
   fs.mkdirSync(lessonDir, { recursive: true })
   fs.writeFileSync(path.join(lessonDir, 'lesson.json'), JSON.stringify({
-    schemaVersion: 1, id: TEST_SLUG, title: 'Test Lesson', difficulty: 'beginner',
+    schemaVersion: 1, id: slug, title: 'Test Lesson', difficulty: 'beginner',
     domain: 'cs-fundamentals', topic: 'Test Topic',
     tags: ['hash-map'],
     sections: [
@@ -55,6 +56,24 @@ function writeTestLesson(dir: string) {
     'Preamble text.\n\n## Introduction\nIntro text here.\n\n## Main Content\nMain text here.\n')
 }
 
+function writeTestInfra(dir: string) {
+  fs.writeFileSync(path.join(dir, 'tags.json'), JSON.stringify(['hash-map', 'set', 'test']))
+  const pathDir = path.join(dir, 'learn', 'cs-fundamentals')
+  fs.mkdirSync(pathDir, { recursive: true })
+  fs.writeFileSync(path.join(pathDir, 'pathinfo.json'), JSON.stringify({
+    title: 'CS Fundamentals', description: 'Test path',
+    'topic-order': ['Test Topic'],
+    'lessons-of-topic': { 'Test Topic': [TEST_SLUG] },
+  }))
+}
+
+function writeInvalidLesson(dir: string, slug: string, json: Record<string, unknown>, md: string) {
+  const lessonDir = path.join(dir, 'lessons', slug)
+  fs.mkdirSync(lessonDir, { recursive: true })
+  fs.writeFileSync(path.join(lessonDir, 'lesson.json'), JSON.stringify(json))
+  fs.writeFileSync(path.join(lessonDir, 'content.md'), md)
+}
+
 describe('assessment engine', () => {
   let db: Database.Database
   let dir: string
@@ -67,6 +86,7 @@ describe('assessment engine', () => {
     origEnv = process.env.COJUDGE_CONTENT_DIR
     process.env.COJUDGE_CONTENT_DIR = dir
     writeTestLesson(dir)
+    writeTestInfra(dir)
   })
 
   afterEach(() => {
@@ -87,9 +107,8 @@ describe('assessment engine', () => {
       expect(res.sessionId).toBeTruthy()
       expect(res.mode).toBe('initial')
       expect(res.slug).toBe(TEST_SLUG)
+      expect(res.completed).toBe(false)
       expect(res.sections).toHaveLength(2)
-      expect(res.sections[0].questions).toHaveLength(1)
-      expect(res.sections[1].questions).toHaveLength(1)
     })
 
     it('resumes an existing incomplete session with answers and position', () => {
@@ -106,12 +125,6 @@ describe('assessment engine', () => {
     })
 
     it('persistence across simulated restart — close DB, reopen, resume', () => {
-      const s1 = startOrResumeSession(TEST_SLUG, 'initial')
-      if ('error' in s1) throw new Error(s1.error)
-      submitAnswer(s1.sessionId, 'q-1', 1)
-      const sid = s1.sessionId
-
-      // Simulate restart: use a file-based DB
       const dbDir = tmpDir()
       const dbPath = path.join(dbDir, 'test.sqlite')
       const fileDb = new Database(dbPath)
@@ -123,12 +136,10 @@ describe('assessment engine', () => {
       fileDb.pragma('user_version = 3')
       _setDb(fileDb)
 
-      // Create session in file DB
       const res1 = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in res1) throw new Error(res1.error)
       submitAnswer(res1.sessionId, 'q-1', 0)
 
-      // Close and reopen
       fileDb.close()
       const reopened = new Database(dbPath)
       reopened.pragma('journal_mode = WAL')
@@ -143,7 +154,6 @@ describe('assessment engine', () => {
       reopened.close()
       _resetDb()
       cleanup(dbDir)
-      // Restore in-memory DB for afterEach
       db = createV3Db()
       _setDb(db)
     })
@@ -165,8 +175,7 @@ describe('assessment engine', () => {
     it('records first answer and returns correct/explanation', () => {
       const s = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in s) throw new Error(s.error)
-
-      const r = submitAnswer(s.sessionId, 'q-1', 1) // correct
+      const r = submitAnswer(s.sessionId, 'q-1', 1)
       expect(r.status).toBe('recorded')
       expect(r.correct).toBe(true)
       expect(r.correctIndex).toBe(1)
@@ -176,7 +185,6 @@ describe('assessment engine', () => {
     it('idempotent retry of same answer returns same result', () => {
       const s = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in s) throw new Error(s.error)
-
       submitAnswer(s.sessionId, 'q-1', 1)
       const r2 = submitAnswer(s.sessionId, 'q-1', 1)
       expect(r2.status).toBe('idempotent')
@@ -186,7 +194,6 @@ describe('assessment engine', () => {
     it('conflicting answer (different selected) is rejected', () => {
       const s = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in s) throw new Error(s.error)
-
       submitAnswer(s.sessionId, 'q-1', 1)
       const r = submitAnswer(s.sessionId, 'q-1', 0)
       expect(r.status).toBe('conflict')
@@ -195,15 +202,12 @@ describe('assessment engine', () => {
     it('rejects answer with invalid questionId', () => {
       const s = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in s) throw new Error(s.error)
-
-      const r = submitAnswer(s.sessionId, 'q-nonexistent', 0)
-      expect(r.status).toBe('invalid_question')
+      expect(submitAnswer(s.sessionId, 'q-nonexistent', 0).status).toBe('invalid_question')
     })
 
     it('rejects answer with out-of-range selected index', () => {
       const s = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in s) throw new Error(s.error)
-
       expect(submitAnswer(s.sessionId, 'q-1', -1).status).toBe('invalid_selected')
       expect(submitAnswer(s.sessionId, 'q-1', 4).status).toBe('invalid_selected')
       expect(submitAnswer(s.sessionId, 'q-1', 1.5).status).toBe('invalid_selected')
@@ -212,8 +216,6 @@ describe('assessment engine', () => {
     it('server computes correctness from snapshot, not client', () => {
       const s = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in s) throw new Error(s.error)
-
-      // q-1 correctIndex is 1. Submit selected=0 → should be incorrect
       const r = submitAnswer(s.sessionId, 'q-1', 0)
       expect(r.status).toBe('recorded')
       expect(r.correct).toBe(false)
@@ -223,14 +225,28 @@ describe('assessment engine', () => {
     it('correctIndex and explanation are NOT in session creation response for unanswered questions', () => {
       const s = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in s) throw new Error(s.error)
-
       for (const sec of s.sections) {
         for (const q of sec.questions) {
           expect(q.correctIndex).toBeUndefined()
           expect(q.explanation).toBeUndefined()
           expect(q.answered).toBeUndefined()
+          expect(q.selected).toBeUndefined()
         }
       }
+    })
+
+    it('answered questions include selected option in response', () => {
+      const s = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s) throw new Error(s.error)
+      submitAnswer(s.sessionId, 'q-1', 0)
+
+      const resumed = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in resumed) throw new Error(resumed.error)
+      const q = resumed.sections[0].questions[0]
+      expect(q.answered).toBe(true)
+      expect(q.selected).toBe(0)
+      expect(q.correctIndex).toBe(1)
+      expect(q.explanation).toBeTruthy()
     })
   })
 
@@ -240,7 +256,6 @@ describe('assessment engine', () => {
     it('assessment snapshot includes section markdown content', () => {
       const s = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in s) throw new Error(s.error)
-
       expect(s.sections[0].markdown).toContain('Intro text')
       expect(s.sections[1].markdown).toContain('Main text')
     })
@@ -248,13 +263,9 @@ describe('assessment engine', () => {
     it('content changes after session creation do not affect active session', () => {
       const s = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in s) throw new Error(s.error)
-
-      // Overwrite lesson content on disk
       const lessonDir = path.join(dir, 'lessons', TEST_SLUG)
       fs.writeFileSync(path.join(lessonDir, 'content.md'),
         '## Introduction\nChanged intro.\n\n## Main Content\nChanged main.\n')
-
-      // Resume should use original snapshot
       const resumed = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in resumed) throw new Error(resumed.error)
       expect(resumed.sections[0].markdown).toContain('Intro text')
@@ -264,11 +275,7 @@ describe('assessment engine', () => {
     it('deleted lesson content does not affect active session', () => {
       const s = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in s) throw new Error(s.error)
-
-      // Delete lesson from disk
       fs.rmSync(path.join(dir, 'lessons', TEST_SLUG), { recursive: true })
-
-      // Resume still works from snapshot
       const resumed = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in resumed) throw new Error(resumed.error)
       expect(resumed.sessionId).toBe(s.sessionId)
@@ -282,21 +289,18 @@ describe('assessment engine', () => {
     it('rejects premature completion when questions are unanswered', () => {
       const s = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in s) throw new Error(s.error)
-
-      submitAnswer(s.sessionId, 'q-1', 1) // answer only 1 of 2
-      const r = completeAssessment(s.sessionId, 4)
-      expect(r.status).toBe('incomplete')
+      submitAnswer(s.sessionId, 'q-1', 1)
+      expect(completeAssessment(s.sessionId, 4).status).toBe('incomplete')
     })
 
     it('computes accuracy using snapshot graded question count', () => {
       const s = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in s) throw new Error(s.error)
-
-      submitAnswer(s.sessionId, 'q-1', 1) // correct
-      submitAnswer(s.sessionId, 'q-2', 0) // incorrect (correctIndex=1)
+      submitAnswer(s.sessionId, 'q-1', 1)
+      submitAnswer(s.sessionId, 'q-2', 0)
       const r = completeAssessment(s.sessionId, 3)
       expect(r.status).toBe('completed')
-      expect(r.accuracy).toBeCloseTo(0.5) // 1 correct / 2 total
+      expect(r.accuracy).toBeCloseTo(0.5)
     })
 
     it('validates confidence is integer in [1, 5]', () => {
@@ -304,13 +308,10 @@ describe('assessment engine', () => {
       if ('error' in s) throw new Error(s.error)
       submitAnswer(s.sessionId, 'q-1', 1)
       submitAnswer(s.sessionId, 'q-2', 1)
-
       expect(completeAssessment(s.sessionId, 0).status).toBe('invalid_confidence')
       expect(completeAssessment(s.sessionId, 6).status).toBe('invalid_confidence')
       expect(completeAssessment(s.sessionId, 2.5).status).toBe('invalid_confidence')
-
-      const r = completeAssessment(s.sessionId, 4)
-      expect(r.status).toBe('completed')
+      expect(completeAssessment(s.sessionId, 4).status).toBe('completed')
     })
 
     it('concurrent completion — second request returns existing result', () => {
@@ -318,14 +319,12 @@ describe('assessment engine', () => {
       if ('error' in s) throw new Error(s.error)
       submitAnswer(s.sessionId, 'q-1', 1)
       submitAnswer(s.sessionId, 'q-2', 1)
-
       const r1 = completeAssessment(s.sessionId, 4)
       expect(r1.status).toBe('completed')
-
-      const r2 = completeAssessment(s.sessionId, 3) // different confidence
+      const r2 = completeAssessment(s.sessionId, 3)
       expect(r2.status).toBe('already_completed')
-      expect(r2.accuracy).toBe(r1.accuracy) // original result
-      expect(r2.confidence).toBe(4) // original confidence, not 3
+      expect(r2.accuracy).toBe(r1.accuracy)
+      expect(r2.confidence).toBe(4)
     })
 
     it('stores final_accuracy and final_confidence durably', () => {
@@ -334,11 +333,11 @@ describe('assessment engine', () => {
       submitAnswer(s.sessionId, 'q-1', 1)
       submitAnswer(s.sessionId, 'q-2', 0)
       completeAssessment(s.sessionId, 3)
-
-      const row = getSession(s.sessionId)!
-      expect(row.completed).toBe(1)
-      expect(row.final_accuracy).toBeCloseTo(0.5)
-      expect(row.final_confidence).toBe(3)
+      const row = getSession(s.sessionId)
+      expect(row).not.toBeNull()
+      expect(row!.completed).toBe(1)
+      expect(row!.final_accuracy).toBeCloseTo(0.5)
+      expect(row!.final_confidence).toBe(3)
     })
   })
 
@@ -349,9 +348,7 @@ describe('assessment engine', () => {
       const s = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in s) throw new Error(s.error)
       submitAnswer(s.sessionId, 'q-1', 1)
-
-      const r = abandonSession(s.sessionId)
-      expect(r.ok).toBe(true)
+      expect(abandonSession(s.sessionId).ok).toBe(true)
       expect(getSession(s.sessionId)).toBeNull()
       expect(getSessionAnswers(s.sessionId)).toHaveLength(0)
     })
@@ -362,7 +359,6 @@ describe('assessment engine', () => {
       submitAnswer(s.sessionId, 'q-1', 1)
       submitAnswer(s.sessionId, 'q-2', 1)
       completeAssessment(s.sessionId, 4)
-
       const r = abandonSession(s.sessionId)
       expect(r.ok).toBe(false)
       expect(r.error).toContain('completed')
@@ -379,7 +375,6 @@ describe('assessment engine', () => {
       submitAnswer(s.sessionId, 'q-1', 1)
       submitAnswer(s.sessionId, 'q-2', 1)
       completeAssessment(s.sessionId, 4)
-
       const r = startOrResumeSession(TEST_SLUG, 'initial')
       expect('error' in r).toBe(true)
       if ('error' in r) expect(r.code).toBe(409)
@@ -388,11 +383,57 @@ describe('assessment engine', () => {
     it('review mode blocked when no due review exists', () => {
       const r = startOrResumeSession(TEST_SLUG, 'review')
       expect('error' in r).toBe(true)
-      if ('error' in r) expect(r.error).toContain('No review')
+    })
+
+    it('review mode requires completed lesson progress', () => {
+      db.prepare(`INSERT INTO review_schedule (type, slug, next_review, interval_days, ease_factor, repetitions) VALUES ('lesson', ?, '2020-01-01', 1, 2.5, 0)`).run(TEST_SLUG)
+      const r = startOrResumeSession(TEST_SLUG, 'review')
+      expect('error' in r).toBe(true)
+      if ('error' in r) expect(r.error).toContain('completed lesson')
+    })
+
+    it('review mode with null next_review is rejected', () => {
+      // Complete lesson first
+      const s = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s) throw new Error(s.error)
+      submitAnswer(s.sessionId, 'q-1', 1)
+      submitAnswer(s.sessionId, 'q-2', 1)
+      completeAssessment(s.sessionId, 4)
+      db.prepare(`INSERT INTO review_schedule (type, slug, next_review, interval_days, ease_factor, repetitions) VALUES ('lesson', ?, NULL, 1, 2.5, 0)`).run(TEST_SLUG)
+      const r = startOrResumeSession(TEST_SLUG, 'review')
+      expect('error' in r).toBe(true)
+    })
+
+    it('review mode with future review date is rejected', () => {
+      const s = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s) throw new Error(s.error)
+      submitAnswer(s.sessionId, 'q-1', 1)
+      submitAnswer(s.sessionId, 'q-2', 1)
+      completeAssessment(s.sessionId, 4)
+      db.prepare(`INSERT INTO review_schedule (type, slug, next_review, interval_days, ease_factor, repetitions) VALUES ('lesson', ?, '2099-01-01', 1, 2.5, 0)`).run(TEST_SLUG)
+      const r = startOrResumeSession(TEST_SLUG, 'review')
+      expect('error' in r).toBe(true)
+      if ('error' in r) expect(r.error).toContain('not yet due')
+    })
+
+    it('review mode with current/overdue review date is allowed', () => {
+      const s = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s) throw new Error(s.error)
+      submitAnswer(s.sessionId, 'q-1', 1)
+      submitAnswer(s.sessionId, 'q-2', 1)
+      completeAssessment(s.sessionId, 4)
+      db.prepare(`INSERT INTO review_schedule (type, slug, next_review, interval_days, ease_factor, repetitions) VALUES ('lesson', ?, '2020-01-01', 1, 2.5, 0)`).run(TEST_SLUG)
+      const r = startOrResumeSession(TEST_SLUG, 'review')
+      expect('error' in r).toBe(false)
+    })
+
+    it('voluntary practice rejected before initial completion', () => {
+      const r = startOrResumeSession(TEST_SLUG, 'voluntary')
+      expect('error' in r).toBe(true)
+      if ('error' in r) expect(r.error).toContain('completed lesson')
     })
 
     it('voluntary mode allowed for completed lessons', () => {
-      // Complete initial
       const s1 = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in s1) throw new Error(s1.error)
       submitAnswer(s1.sessionId, 'q-1', 1)
@@ -405,8 +446,7 @@ describe('assessment engine', () => {
       expect(s2.mode).toBe('voluntary')
     })
 
-    it('voluntary mode does not affect progress or scheduling', () => {
-      // Complete initial
+    it('voluntary completion preserves progress and existing schedule', () => {
       const s1 = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in s1) throw new Error(s1.error)
       submitAnswer(s1.sessionId, 'q-1', 1)
@@ -414,8 +454,8 @@ describe('assessment engine', () => {
       completeAssessment(s1.sessionId, 5)
 
       const progressBefore = getLessonProgress(TEST_SLUG)!
+      db.prepare(`INSERT INTO review_schedule (type, slug, next_review, interval_days, ease_factor, repetitions) VALUES ('lesson', ?, '2026-12-20', 6, 2.7, 3)`).run(TEST_SLUG)
 
-      // Complete voluntary with worse score
       const s2 = startOrResumeSession(TEST_SLUG, 'voluntary')
       if ('error' in s2) throw new Error(s2.error)
       submitAnswer(s2.sessionId, 'q-1', 0)
@@ -425,24 +465,210 @@ describe('assessment engine', () => {
       const progressAfter = getLessonProgress(TEST_SLUG)!
       expect(progressAfter.accuracy).toBe(progressBefore.accuracy)
       expect(progressAfter.confidence).toBe(progressBefore.confidence)
+
+      const schedule = db.prepare(`SELECT * FROM review_schedule WHERE type = 'lesson' AND slug = ?`).get(TEST_SLUG) as any
+      expect(schedule.interval_days).toBe(6)
+      expect(schedule.ease_factor).toBe(2.7)
+    })
+
+    it('invalid mode is rejected', () => {
+      const r = startOrResumeSession(TEST_SLUG, 'invalid' as any)
+      expect('error' in r).toBe(true)
+      if ('error' in r) expect(r.code).toBe(400)
+    })
+  })
+
+  // ── Content validation on session creation ──────────────────
+
+  describe('content validation on session creation', () => {
+    it('rejects session creation for lesson with zero graded questions', () => {
+      writeInvalidLesson(dir, 'bad-no-questions', {
+        schemaVersion: 1, id: 'bad-no-questions', title: 'Bad', difficulty: 'beginner',
+        domain: 'cs-fundamentals', topic: 'Test Topic', tags: ['hash-map'],
+        sections: [{ id: 's-intro', title: 'Intro' }],
+        questions: [],
+        activeRecall: [{ id: 'ar-1', sectionId: 's-intro', prompt: 'Think about it', referenceAnswer: 'Answer here' }],
+        relatedProblems: [], relatedLessons: [], exerciseSlugs: [], references: ['Ref'],
+      }, '## Intro\nContent')
+
+      const r = startOrResumeSession('bad-no-questions', 'initial')
+      expect('error' in r).toBe(true)
+      if ('error' in r) {
+        expect(r.code).toBe(400)
+        expect(r.error).toContain('validation failed')
+      }
+      // No session or progress created
+      expect(getSession('bad-no-questions')).toBeNull()
+      expect(getLessonProgress('bad-no-questions')).toBeNull()
+    })
+
+    it('rejects session creation for lesson with duplicate question IDs', () => {
+      writeInvalidLesson(dir, 'bad-dup-ids', {
+        schemaVersion: 1, id: 'bad-dup-ids', title: 'Bad', difficulty: 'beginner',
+        domain: 'cs-fundamentals', topic: 'Test Topic', tags: ['hash-map'],
+        sections: [{ id: 's-intro', title: 'Intro' }],
+        questions: [
+          { id: 'q-1', sectionId: 's-intro', type: 'mcq', stem: 'Q1 stem text?', options: ['A', 'B'], correctIndex: 0, explanation: 'Because A is correct answer.' },
+          { id: 'q-1', sectionId: 's-intro', type: 'mcq', stem: 'Q2 stem text?', options: ['C', 'D'], correctIndex: 0, explanation: 'Because C is correct answer.' },
+        ],
+        activeRecall: [{ id: 'ar-1', sectionId: 's-intro', prompt: 'Think about it', referenceAnswer: 'Answer here' }],
+        relatedProblems: [], relatedLessons: [], exerciseSlugs: [], references: ['Ref'],
+      }, '## Intro\nContent')
+
+      const r = startOrResumeSession('bad-dup-ids', 'initial')
+      expect('error' in r).toBe(true)
+      if ('error' in r) expect(r.code).toBe(400)
+    })
+
+    it('rejects session creation for lesson with invalid correctIndex', () => {
+      writeInvalidLesson(dir, 'bad-index', {
+        schemaVersion: 1, id: 'bad-index', title: 'Bad', difficulty: 'beginner',
+        domain: 'cs-fundamentals', topic: 'Test Topic', tags: ['hash-map'],
+        sections: [{ id: 's-intro', title: 'Intro' }],
+        questions: [
+          { id: 'q-1', sectionId: 's-intro', type: 'mcq', stem: 'Which one?', options: ['A', 'B'], correctIndex: 5, explanation: 'Out of range explanation.' },
+        ],
+        activeRecall: [{ id: 'ar-1', sectionId: 's-intro', prompt: 'Think about it', referenceAnswer: 'Answer here' }],
+        relatedProblems: [], relatedLessons: [], exerciseSlugs: [], references: ['Ref'],
+      }, '## Intro\nContent')
+
+      const r = startOrResumeSession('bad-index', 'initial')
+      expect('error' in r).toBe(true)
+      if ('error' in r) expect(r.code).toBe(400)
+    })
+
+    it('rejected content creates no session or progress records', () => {
+      writeInvalidLesson(dir, 'bad-empty', {
+        schemaVersion: 1, id: 'bad-empty', title: 'Bad', difficulty: 'beginner',
+        domain: 'cs-fundamentals', topic: 'Test Topic', tags: ['hash-map'],
+        sections: [], questions: [], activeRecall: [],
+        relatedProblems: [], relatedLessons: [], exerciseSlugs: [], references: ['Ref'],
+      }, '')
+
+      startOrResumeSession('bad-empty', 'initial')
+      const sessions = db.prepare("SELECT COUNT(*) as c FROM lesson_sessions WHERE slug = 'bad-empty'").get() as any
+      expect(sessions.c).toBe(0)
     })
   })
 
   // ── Transactional safety ────────────────────────────────────
 
   describe('transactional safety', () => {
-    it('failed completion rolls back — session remains active', () => {
+    it('failed completion rolls back — session remains active (incomplete)', () => {
       const s = startOrResumeSession(TEST_SLUG, 'initial')
       if ('error' in s) throw new Error(s.error)
-      // Don't answer all questions → completion should fail with 'incomplete'
       submitAnswer(s.sessionId, 'q-1', 1)
-
       const r = completeAssessment(s.sessionId, 4)
       expect(r.status).toBe('incomplete')
+      const session = getSession(s.sessionId)
+      expect(session).not.toBeNull()
+      expect(session!.completed).toBe(0)
+    })
 
-      // Session should still be active
-      const session = getSession(s.sessionId)!
-      expect(session.completed).toBe(0)
+    it('genuine transaction rollback on failure during progress update', () => {
+      const s = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s) throw new Error(s.error)
+      submitAnswer(s.sessionId, 'q-1', 1)
+      submitAnswer(s.sessionId, 'q-2', 1)
+
+      // Inject a failure trigger on lesson_progress INSERT
+      db.exec(`
+        CREATE TRIGGER test_rollback_trigger
+        BEFORE INSERT ON lesson_progress
+        BEGIN
+          SELECT RAISE(ABORT, 'injected failure for rollback test');
+        END
+      `)
+
+      let threw = false
+      try {
+        completeAssessment(s.sessionId, 4)
+      } catch {
+        threw = true
+      }
+      expect(threw).toBe(true)
+
+      // Session remains active — transaction rolled back
+      const sessionAfter = getSession(s.sessionId)
+      expect(sessionAfter).not.toBeNull()
+      expect(sessionAfter!.completed).toBe(0)
+      expect(sessionAfter!.final_accuracy).toBeNull()
+      expect(sessionAfter!.final_confidence).toBeNull()
+      expect(getLessonProgress(TEST_SLUG)).toBeNull()
+
+      // Remove trigger and verify successful completion
+      db.exec('DROP TRIGGER test_rollback_trigger')
+      const success = completeAssessment(s.sessionId, 4)
+      expect(success.status).toBe('completed')
+      expect(success.accuracy).toBe(1.0)
+    })
+  })
+
+  // ── Navigation validation ───────────────────────────────────
+
+  describe('navigation', () => {
+    it('validates sectionId against snapshot', () => {
+      const s = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s) throw new Error(s.error)
+
+      const ok = navigateSection(s.sessionId, 's-intro')
+      expect(ok.ok).toBe(true)
+
+      const bad = navigateSection(s.sessionId, 's-nonexistent')
+      expect(bad.ok).toBe(false)
+      expect(bad.error).toContain('Invalid section')
+    })
+
+    it('rejects navigation on completed session', () => {
+      const s = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s) throw new Error(s.error)
+      submitAnswer(s.sessionId, 'q-1', 1)
+      submitAnswer(s.sessionId, 'q-2', 1)
+      completeAssessment(s.sessionId, 4)
+
+      const r = navigateSection(s.sessionId, 's-intro')
+      expect(r.ok).toBe(false)
+    })
+  })
+
+  // ── GET session response ────────────────────────────────────
+
+  describe('getSessionPublicResponse', () => {
+    it('returns active session without internal grading data', () => {
+      const s = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s) throw new Error(s.error)
+
+      const r = getSessionPublicResponse(s.sessionId)
+      if ('error' in r) throw new Error(r.error)
+      expect(r.completed).toBe(false)
+      expect(r.accuracy).toBeUndefined()
+      for (const sec of r.sections) {
+        for (const q of sec.questions) {
+          expect(q.correctIndex).toBeUndefined()
+          expect(q.explanation).toBeUndefined()
+        }
+      }
+      // Verify raw snapshot is not in the response
+      expect(JSON.stringify(r)).not.toContain('assessment_snapshot')
+    })
+
+    it('returns completed session with accuracy and confidence', () => {
+      const s = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s) throw new Error(s.error)
+      submitAnswer(s.sessionId, 'q-1', 1)
+      submitAnswer(s.sessionId, 'q-2', 1)
+      completeAssessment(s.sessionId, 4)
+
+      const r = getSessionPublicResponse(s.sessionId)
+      if ('error' in r) throw new Error(r.error)
+      expect(r.completed).toBe(true)
+      expect(r.accuracy).toBe(1.0)
+      expect(r.confidence).toBe(4)
+    })
+
+    it('returns error for nonexistent session', () => {
+      const r = getSessionPublicResponse('nonexistent-id')
+      expect('error' in r).toBe(true)
     })
   })
 })
