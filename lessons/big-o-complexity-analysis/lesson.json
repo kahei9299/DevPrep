@@ -100,13 +100,13 @@
       "type": "debug",
       "stem": "A developer claims this function runs in O(n) time. What is wrong with that claim?\n\n```python\ndef find_duplicates(nums):\n    result = []\n    for i in range(len(nums)):\n        for j in range(i + 1, len(nums)):\n            if nums[i] == nums[j] and nums[i] not in result:\n                result.append(nums[i])\n    return result\n```",
       "options": [
-        "The nested loop is \u0398(n\u00b2); additionally, `nums[i] not in result` is O(k) where k is the current length of result, making the worst case O(n\u00b3) when most elements are distinct",
+        "The nested loop is \u0398(n\u00b2); additionally, `nums[i] not in result` is O(k) where k = len(result), so the tight worst case is \u0398(n\u00b3) \u2014 demonstrated by input with ~n/4 distinct duplicates followed by ~n/2 copies of one more value",
         "The function is actually O(n) because the inner loop starts at i+1, halving the work",
         "The bug is that `nums[i] not in result` should use a set for O(1) lookup, but the complexity is still O(n)",
         "The claim is correct \u2014 the outer loop runs n times and the inner work is constant"
       ],
       "correctIndex": 0,
-      "explanation": "The nested for-loops alone produce n(n-1)/2 iterations \u2014 \u0398(n\u00b2). On top of that, the `not in result` membership check on a Python list is O(k) where k is the current length of result. In the worst case (many distinct duplicates), k grows toward O(n), making the total cost O(n\u00b3). Even in the best case where result stays small, the nested loops alone are \u0398(n\u00b2), not O(n). Starting the inner loop at i+1 halves the constant but does not change the asymptotic class. Using a set for `result` would reduce the membership check to O(1) expected, bringing the complexity back to \u0398(n\u00b2) from the loops."
+      "explanation": "The nested for-loops always produce n(n\u22121)/2 pair comparisons \u2014 \u0398(n\u00b2). Python's `and` operator short-circuits: when nums[i] != nums[j], the membership test is skipped. On all-unique input every comparison is unequal, so the total cost is \u0398(n\u00b2), not cubic. The tight worst case is \u0398(n\u00b3). Construct an input with approximately n/4 distinct values each appearing twice, followed by approximately n/2 copies of one additional value. The initial duplicates populate `result` with \u0398(n) elements. The final repeated value generates \u0398(n\u00b2) equal pairs via the nested loops, and each triggers a membership search through the \u0398(n)-length `result` list \u2014 producing \u0398(n\u00b2) \u00d7 \u0398(n) = \u0398(n\u00b3) total work. Using a hash set for `result` would reduce membership testing to O(1) expected time, bringing the overall expected complexity to \u0398(n\u00b2) from the loops alone."
     },
     {
       "id": "q-amortized-resize",
