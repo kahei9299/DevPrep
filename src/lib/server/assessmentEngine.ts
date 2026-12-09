@@ -19,6 +19,7 @@ import {
   type LessonSessionRow,
 } from './db/lessonDao'
 import { getReviewSchedule } from './db/dao'
+import { initializeAndScheduleLessonReview, updateLessonReviewSchedule } from './db/lessonScheduling'
 import { loadLessonSync, type LessonData } from './lessonContent'
 import { validateLesson } from './lessonValidation'
 import { splitMarkdownSections } from '../utils/markdown'
@@ -288,9 +289,10 @@ export function completeAssessment(sessionId: string, confidence: number): Compl
         questionsTotal: snap.gradedQuestionCount,
         questionsCorrect: correctCount,
       })
-      // TODO M5.1.4: initializeAndScheduleLessonReview(session.slug, accuracy)
+      initializeAndScheduleLessonReview(session.slug, accuracy)
+    } else if (session.mode === 'review') {
+      updateLessonReviewSchedule(session.slug, accuracy)
     }
-    // TODO M5.1.4: review mode → updateLessonReviewSchedule(session.slug, accuracy)
 
     return { status: 'completed' as const, accuracy, confidence }
   })()
