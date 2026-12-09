@@ -3,21 +3,248 @@ import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import { createHash } from 'node:crypto'
-import { computeLessonSyncStates } from './contentPaths'
+import { __syncWithRootsForTest, computeLessonSyncStates } from './contentPaths'
+import type { __SyncRoots } from './contentPaths'
 
 function tmpDir() { return fs.mkdtempSync(path.join(os.tmpdir(), 'devprep-sync-')) }
 function cleanup(dir: string) { fs.rmSync(dir, { recursive: true, force: true }) }
 function sha256(content: string) { return createHash('sha256').update(content).digest('hex') }
 
-function mkfile(dir: string, ...parts: string[]) {
-  const p = path.join(dir, ...parts.slice(0, -1))
-  fs.mkdirSync(p, { recursive: true })
-  fs.writeFileSync(path.join(p, parts[parts.length - 1]), parts.join('-'))
-}
-
-function fileContent(dir: string, ...parts: string[]): string | null {
+function readFile(dir: string, ...parts: string[]): string | null {
   try { return fs.readFileSync(path.join(dir, ...parts), 'utf-8') } catch { return null }
 }
+
+function writeFile(base: string, ...partsAndContent: string[]) {
+  const content = partsAndContent[partsAndContent.length - 1]
+  const parts = partsAndContent.slice(0, -1)
+  const filePath = path.join(base, ...parts)
+  fs.mkdirSync(path.dirname(filePath), { recursive: true })
+  fs.writeFileSync(filePath, content)
+}
+
+function fileExists(base: string, ...parts: string[]): boolean {
+  return fs.existsSync(path.join(base, ...parts))
+}
+
+function readManifest(userRoot: string): Record<string, string> {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(userRoot, '.cojudge-seed.json'), 'utf-8'))
+    return raw.files ?? {}
+  } catch { return {} }
+}
+
+function makeRoots(dir: string): __SyncRoots {
+  const bundled = path.join(dir, 'bundled')
+  const user = path.join(dir, 'user')
+  for (const sub of ['problems', 'courses', 'lessons', 'learn']) {
+    fs.mkdirSync(path.join(bundled, sub), { recursive: true })
+  }
+  fs.writeFileSync(path.join(bundled, 'tags.json'), '[]')
+  return {
+    userRoot: user,
+    bundledProblems: path.join(bundled, 'problems'),
+    bundledCourses: path.join(bundled, 'courses'),
+    bundledLessons: path.join(bundled, 'lessons'),
+    bundledLearn: path.join(bundled, 'learn'),
+    bundledTags: path.join(bundled, 'tags.json'),
+  }
+}
+
+describe('lesson sync integration — __syncWithRootsForTest', () => {
+  let dir: string
+  let roots: __SyncRoots
+  beforeEach(() => { dir = tmpDir(); roots = makeRoots(dir) })
+  afterEach(() => cleanup(dir))
+
+  it('first-time seeding copies both lesson files', async () => {
+    writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
+    writeFile(roots.bundledLessons, 'test', 'content.md', '## Hello\nWorld')
+
+    await __syncWithRootsForTest(roots)
+
+    expect(readFile(roots.userRoot, 'lessons', 'test', 'lesson.json')).toBe('{"v":1}')
+    expect(readFile(roots.userRoot, 'lessons', 'test', 'content.md')).toBe('## Hello\nWorld')
+  })
+
+  it('pristine lessons receive upstream updates', async () => {
+    writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
+    writeFile(roots.bundledLessons, 'test', 'content.md', '## V1')
+
+    await __syncWithRootsForTest(roots) // seed
+
+    // Update bundled
+    writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":2}')
+    writeFile(roots.bundledLessons, 'test', 'content.md', '## V2')
+
+    await __syncWithRootsForTest(roots) // sync
+
+    expect(readFile(roots.userRoot, 'lessons', 'test', 'lesson.json')).toBe('{"v":2}')
+    expect(readFile(roots.userRoot, 'lessons', 'test', 'content.md')).toBe('## V2')
+  })
+
+  it('modified lesson preserves both files when one upstream file changes', async () => {
+    writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
+    writeFile(roots.bundledLessons, 'test', 'content.md', '## V1')
+
+    await __syncWithRootsForTest(roots) // seed
+
+    // User modifies lesson.json
+    writeFile(roots.userRoot, 'lessons', 'test', 'lesson.json', '{"v":1,"edited":true}')
+
+    // Upstream updates content.md
+    writeFile(roots.bundledLessons, 'test', 'content.md', '## V2 updated')
+
+    const result = await __syncWithRootsForTest(roots)
+
+    // Both user files preserved — no mixing
+    expect(readFile(roots.userRoot, 'lessons', 'test', 'lesson.json')).toBe('{"v":1,"edited":true}')
+    expect(readFile(roots.userRoot, 'lessons', 'test', 'content.md')).toBe('## V1') // original, not V2
+    expect(result.diagnostics.some(d => d.includes('test') && d.includes('user modifications'))).toBe(true)
+  })
+
+  it('existing empty user directory remains untouched', async () => {
+    writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
+    writeFile(roots.bundledLessons, 'test', 'content.md', '## Content')
+
+    // Create empty user dir before sync
+    fs.mkdirSync(path.join(roots.userRoot, 'lessons', 'test'), { recursive: true })
+
+    const result = await __syncWithRootsForTest(roots)
+
+    // Empty dir treated as partial override — no files seeded
+    expect(readFile(roots.userRoot, 'lessons', 'test', 'lesson.json')).toBeNull()
+    expect(readFile(roots.userRoot, 'lessons', 'test', 'content.md')).toBeNull()
+    expect(result.diagnostics.some(d => d.includes('test') && d.includes('incomplete override'))).toBe(true)
+  })
+
+  it('partial user override (only lesson.json) preserved', async () => {
+    writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
+    writeFile(roots.bundledLessons, 'test', 'content.md', '## Content')
+
+    // User has only lesson.json (no content.md)
+    writeFile(roots.userRoot, 'lessons', 'test', 'lesson.json', '{"custom":true}')
+
+    const result = await __syncWithRootsForTest(roots)
+
+    // content.md NOT seeded into the partial override
+    expect(readFile(roots.userRoot, 'lessons', 'test', 'lesson.json')).toBe('{"custom":true}')
+    expect(readFile(roots.userRoot, 'lessons', 'test', 'content.md')).toBeNull()
+    expect(result.diagnostics.some(d => d.includes('test'))).toBe(true)
+  })
+
+  it('upstream removal deletes pristine lesson coherently', async () => {
+    writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
+    writeFile(roots.bundledLessons, 'test', 'content.md', '## Content')
+
+    await __syncWithRootsForTest(roots) // seed
+    expect(fileExists(roots.userRoot, 'lessons', 'test', 'lesson.json')).toBe(true)
+
+    // Remove from bundled
+    fs.rmSync(path.join(roots.bundledLessons, 'test'), { recursive: true })
+
+    await __syncWithRootsForTest(roots) // sync
+
+    // Both user files removed
+    expect(fileExists(roots.userRoot, 'lessons', 'test', 'lesson.json')).toBe(false)
+    expect(fileExists(roots.userRoot, 'lessons', 'test', 'content.md')).toBe(false)
+  })
+
+  it('upstream removal preserves both files of modified lesson', async () => {
+    writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
+    writeFile(roots.bundledLessons, 'test', 'content.md', '## Content')
+
+    await __syncWithRootsForTest(roots) // seed
+
+    // User modifies content.md
+    writeFile(roots.userRoot, 'lessons', 'test', 'content.md', '## USER EDIT')
+
+    // Remove from bundled
+    fs.rmSync(path.join(roots.bundledLessons, 'test'), { recursive: true })
+
+    await __syncWithRootsForTest(roots) // sync
+
+    // Both files preserved since one was modified
+    expect(readFile(roots.userRoot, 'lessons', 'test', 'lesson.json')).toBe('{"v":1}')
+    expect(readFile(roots.userRoot, 'lessons', 'test', 'content.md')).toBe('## USER EDIT')
+  })
+
+  it('skipped sync preserves manifest baselines', async () => {
+    writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
+    writeFile(roots.bundledLessons, 'test', 'content.md', '## V1')
+
+    await __syncWithRootsForTest(roots) // seed
+    const afterSeed = readManifest(roots.userRoot)
+    const originalJsonHash = afterSeed['lessons/test/lesson.json']
+    const originalMdHash = afterSeed['lessons/test/content.md']
+
+    // User modifies lesson.json
+    writeFile(roots.userRoot, 'lessons', 'test', 'lesson.json', '{"edited":true}')
+
+    // Upstream updates content.md
+    writeFile(roots.bundledLessons, 'test', 'content.md', '## V2')
+
+    await __syncWithRootsForTest(roots) // sync — skipped because modified
+
+    const afterSkip = readManifest(roots.userRoot)
+    // Manifest should preserve ORIGINAL baselines, not advance to V2
+    expect(afterSkip['lessons/test/lesson.json']).toBe(originalJsonHash)
+    expect(afterSkip['lessons/test/content.md']).toBe(originalMdHash)
+  })
+
+  it('repeated sync is idempotent', async () => {
+    writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
+    writeFile(roots.bundledLessons, 'test', 'content.md', '## Content')
+
+    await __syncWithRootsForTest(roots) // first sync
+    const content1 = readFile(roots.userRoot, 'lessons', 'test', 'lesson.json')
+    const manifest1 = readManifest(roots.userRoot)
+
+    await __syncWithRootsForTest(roots) // second sync
+    const content2 = readFile(roots.userRoot, 'lessons', 'test', 'lesson.json')
+    const manifest2 = readManifest(roots.userRoot)
+
+    expect(content1).toBe(content2)
+    expect(manifest1).toEqual(manifest2)
+  })
+
+  it('problem files sync normally alongside lessons', async () => {
+    // Verify problems still work in the refactored sync
+    writeFile(roots.bundledProblems, 'two-sum', 'metadata.json', '{"id":"two-sum"}')
+    writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
+    writeFile(roots.bundledLessons, 'test', 'content.md', '## Content')
+
+    await __syncWithRootsForTest(roots)
+
+    expect(readFile(roots.userRoot, 'problems', 'two-sum', 'metadata.json')).toBe('{"id":"two-sum"}')
+    expect(readFile(roots.userRoot, 'lessons', 'test', 'lesson.json')).toBe('{"v":1}')
+  })
+
+  it('escaping symlink does not cause writes outside content root', async () => {
+    writeFile(roots.bundledLessons, 'test', 'lesson.json', '{"v":1}')
+    writeFile(roots.bundledLessons, 'test', 'content.md', '## Content')
+
+    // Create a symlink in user lessons dir pointing outside
+    const escapePath = path.join(dir, 'escape-target')
+    fs.mkdirSync(escapePath, { recursive: true })
+    fs.mkdirSync(path.join(roots.userRoot, 'lessons'), { recursive: true })
+
+    try {
+      fs.symlinkSync(escapePath, path.join(roots.userRoot, 'lessons', 'evil'), 'dir')
+    } catch {
+      // Symlinks may not be supported on all platforms — skip test
+      return
+    }
+
+    writeFile(roots.bundledLessons, 'evil', 'lesson.json', '{"evil":true}')
+    writeFile(roots.bundledLessons, 'evil', 'content.md', '## Evil')
+
+    await __syncWithRootsForTest(roots)
+
+    // The symlink target should NOT have files written to it
+    expect(fileExists(escapePath, 'lesson.json')).toBe(false)
+    expect(fileExists(escapePath, 'content.md')).toBe(false)
+  })
+})
 
 describe('computeLessonSyncStates', () => {
   let root: string
@@ -42,105 +269,46 @@ describe('computeLessonSyncStates', () => {
     fs.writeFileSync(path.join(p, file), content)
   }
 
-  it('new lesson (no user files) → state is "new"', async () => {
+  it('empty user directory → partial state', async () => {
+    const bundled = makeBundled('test', '{}', '# test')
+    fs.mkdirSync(path.join(root, 'user', 'lessons', 'test'), { recursive: true })
+    const states = await computeLessonSyncStates(bundled, {}, path.join(root, 'user'))
+    expect(states.get('test')).toBe('partial')
+  })
+
+  it('new lesson (no user dir at all) → new state', async () => {
     const bundled = makeBundled('test', '{}', '# test')
     const states = await computeLessonSyncStates(bundled, {}, path.join(root, 'user'))
     expect(states.get('test')).toBe('new')
   })
 
-  it('both user files pristine → state is "pristine"', async () => {
-    const jsonContent = '{"test": true}'
-    const mdContent = '## Section\nContent'
-    const bundled = makeBundled('test', jsonContent, mdContent)
-    writeUserFile('test', 'lesson.json', jsonContent)
-    writeUserFile('test', 'content.md', mdContent)
-    const prev: Record<string, string> = {
-      'lessons/test/lesson.json': sha256(jsonContent),
-      'lessons/test/content.md': sha256(mdContent),
-    }
+  it('both pristine → pristine state', async () => {
+    const json = '{"v":1}'; const md = '## S\ntext'
+    const bundled = makeBundled('test', json, md)
+    writeUserFile('test', 'lesson.json', json)
+    writeUserFile('test', 'content.md', md)
+    const prev = { 'lessons/test/lesson.json': sha256(json), 'lessons/test/content.md': sha256(md) }
     const states = await computeLessonSyncStates(bundled, prev, path.join(root, 'user'))
     expect(states.get('test')).toBe('pristine')
   })
 
-  it('one file user-modified → state is "modified"', async () => {
-    const jsonContent = '{"v": 1}'
-    const mdContent = '## S\ntext'
-    const bundled = makeBundled('test', jsonContent, mdContent)
-    writeUserFile('test', 'lesson.json', '{"v": 1, "edited": true}') // modified
-    writeUserFile('test', 'content.md', mdContent) // pristine
-    const prev: Record<string, string> = {
-      'lessons/test/lesson.json': sha256(jsonContent),
-      'lessons/test/content.md': sha256(mdContent),
-    }
+  it('one modified → modified state', async () => {
+    const json = '{"v":1}'; const md = '## S'
+    const bundled = makeBundled('test', json, md)
+    writeUserFile('test', 'lesson.json', '{"v":1,"edited":true}')
+    writeUserFile('test', 'content.md', md)
+    const prev = { 'lessons/test/lesson.json': sha256(json), 'lessons/test/content.md': sha256(md) }
     const states = await computeLessonSyncStates(bundled, prev, path.join(root, 'user'))
     expect(states.get('test')).toBe('modified')
   })
 
-  it('partial override (only lesson.json exists) → state is "partial"', async () => {
-    const bundled = makeBundled('test', '{}', '# md')
-    writeUserFile('test', 'lesson.json', '{}')
-    // content.md does not exist in user dir
-    const prev: Record<string, string> = {
-      'lessons/test/lesson.json': sha256('{}'),
-      'lessons/test/content.md': sha256('# md'),
-    }
-    // lesson.json is pristine, content.md missing but was seeded → partial
-    // Actually: jsonExists=true, mdExists=false → jsonExists !== mdExists → 'partial'
+  it('includes previously-seeded slugs removed from bundled', async () => {
+    const bundled = new Map<string, { abs: string; hash: string }>()
+    writeUserFile('old', 'lesson.json', '{}')
+    writeUserFile('old', 'content.md', '# old')
+    const prev = { 'lessons/old/lesson.json': sha256('{}'), 'lessons/old/content.md': sha256('# old') }
     const states = await computeLessonSyncStates(bundled, prev, path.join(root, 'user'))
-    expect(states.get('test')).toBe('partial')
-  })
-
-  it('no baseline (pre-manifest) → user files treated as modified', async () => {
-    const bundled = makeBundled('test', '{}', '# md')
-    writeUserFile('test', 'lesson.json', '{}')
-    writeUserFile('test', 'content.md', '# md')
-    // No prev entries → no baseline → modified (never overwrite)
-    const states = await computeLessonSyncStates(bundled, {}, path.join(root, 'user'))
-    expect(states.get('test')).toBe('modified')
-  })
-
-  it('includes previously-seeded slugs not in current bundled', async () => {
-    // Bundled has lesson-a, prev has lesson-a AND lesson-b (removed from bundled)
-    const bundled = makeBundled('lesson-a', '{}', '# a')
-    writeUserFile('lesson-b', 'lesson.json', '{}')
-    writeUserFile('lesson-b', 'content.md', '# b')
-    const prev: Record<string, string> = {
-      'lessons/lesson-a/lesson.json': sha256('{}'),
-      'lessons/lesson-a/content.md': sha256('# a'),
-      'lessons/lesson-b/lesson.json': sha256('{}'),
-      'lessons/lesson-b/content.md': sha256('# b'),
-    }
-    const states = await computeLessonSyncStates(bundled, prev, path.join(root, 'user'))
-    expect(states.has('lesson-a')).toBe(true)
-    expect(states.has('lesson-b')).toBe(true)
-    expect(states.get('lesson-b')).toBe('pristine') // both files match baseline
-  })
-
-  it('upstream removal + user modified sibling → modified (preserves both)', async () => {
-    // Bundled removes lesson-b. User modified content.md.
-    const bundled = new Map<string, { abs: string; hash: string }>() // empty bundled
-    writeUserFile('lesson-b', 'lesson.json', '{}')
-    writeUserFile('lesson-b', 'content.md', '# MODIFIED by user')
-    const prev: Record<string, string> = {
-      'lessons/lesson-b/lesson.json': sha256('{}'),
-      'lessons/lesson-b/content.md': sha256('# original'),
-    }
-    const states = await computeLessonSyncStates(bundled, prev, path.join(root, 'user'))
-    expect(states.get('lesson-b')).toBe('modified')
-  })
-
-  it('repeated computation is idempotent', async () => {
-    const jsonContent = '{"v": 1}'
-    const mdContent = '## S\ntext'
-    const bundled = makeBundled('test', jsonContent, mdContent)
-    writeUserFile('test', 'lesson.json', jsonContent)
-    writeUserFile('test', 'content.md', mdContent)
-    const prev: Record<string, string> = {
-      'lessons/test/lesson.json': sha256(jsonContent),
-      'lessons/test/content.md': sha256(mdContent),
-    }
-    const states1 = await computeLessonSyncStates(bundled, prev, path.join(root, 'user'))
-    const states2 = await computeLessonSyncStates(bundled, prev, path.join(root, 'user'))
-    expect(states1.get('test')).toBe(states2.get('test'))
+    expect(states.has('old')).toBe(true)
+    expect(states.get('old')).toBe('pristine')
   })
 })

@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { loadLessonSync, loadTagsWithDiagnostics, loadPathDefinitionSync } from './lessonContent'
+import type { ContentContext } from './lessonContent'
 import { splitMarkdownSections } from '../utils/markdown'
-import { isSafeSegment, getBundledProblemsDir, getProblemsDir, getBundledLessonsDir, getLessonsDir, listPathIds } from './contentPaths'
+import { isSafeSegment, getBundledProblemsDir, getProblemsDir, getBundledLessonsDir, getLessonsDir } from './contentPaths'
 import path from 'node:path'
 
 export interface ValidationResult {
@@ -49,11 +50,18 @@ function exerciseHasType(slug: string): boolean {
   return false
 }
 
-export function validateLesson(slug: string, canonicalTags?: string[]): ValidationResult {
+export interface ValidateLessonOptions {
+  canonicalTags?: string[]
+  context?: ContentContext
+}
+
+export function validateLesson(slug: string, opts?: string[] | ValidateLessonOptions): ValidationResult {
+  // Backward compat: accept string[] or options object
+  const options: ValidateLessonOptions = Array.isArray(opts) ? { canonicalTags: opts } : (opts ?? {})
   const errors: string[] = []
   const warnings: string[] = []
 
-  const result = loadLessonSync(slug)
+  const result = loadLessonSync(slug, options.context)
   if ('error' in result) {
     return { slug, errors: [result.error], warnings }
   }
@@ -194,7 +202,7 @@ export function validateLesson(slug: string, canonicalTags?: string[]): Validati
   }
 
   // Canonical tags — fail-closed: always validate
-  const tagsResult = canonicalTags ? { tags: canonicalTags, errors: [] } : loadTagsWithDiagnostics()
+  const tagsResult = options.canonicalTags ? { tags: options.canonicalTags, errors: [] as string[] } : loadTagsWithDiagnostics(options.context)
   if (tagsResult.errors.length > 0) {
     for (const e of tagsResult.errors) errors.push(`Tag config: ${e}`)
   }
@@ -211,7 +219,7 @@ export function validateLesson(slug: string, canonicalTags?: string[]): Validati
 
   // Domain/path membership validation
   try {
-    const pathResult = loadPathDefinitionSync(lesson.domain)
+    const pathResult = loadPathDefinitionSync(lesson.domain, options.context)
     if ('error' in pathResult) {
       errors.push(`Domain "${lesson.domain}" does not reference a valid path: ${pathResult.error}`)
     } else {

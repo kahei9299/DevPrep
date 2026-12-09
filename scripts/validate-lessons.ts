@@ -7,27 +7,22 @@
  * --bundled-only: validate only bundled lessons (ignores user overlay)
  */
 
-import { readdirSync, existsSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { validateLesson, validatePath, validateTagsConfig } from '../src/lib/server/lessonValidation'
 import { loadTagsSync } from '../src/lib/server/lessonContent'
+import type { ContentContext } from '../src/lib/server/lessonContent'
 
 const bundledOnly = process.argv.includes('--bundled-only')
+const context: ContentContext | undefined = bundledOnly ? { mode: 'bundled-only' } : undefined
 
-if (bundledOnly) {
-  // Force content resolution to bundled only by clearing env overrides
-  delete process.env.COJUDGE_CONTENT_DIR
-  delete process.env.COJUDGE_HOME
-}
-
-// Validate tags config first
 const tagsResult = validateTagsConfig()
 if (tagsResult.errors.length > 0) {
   console.error('Tags configuration errors:')
   for (const e of tagsResult.errors) console.error(`  - ${e}`)
 }
 
-const tags = loadTagsSync()
+const tags = loadTagsSync(context)
 const lessonsDir = resolve('lessons')
 
 let slugs: string[] = []
@@ -45,7 +40,7 @@ try {
 
 const lessonResults = slugs.map(slug => {
   try {
-    return validateLesson(slug, tags)
+    return validateLesson(slug, { canonicalTags: tags, context })
   } catch (e) {
     return { slug, errors: [`Validation crashed: ${e instanceof Error ? e.message : String(e)}`], warnings: [] as string[] }
   }

@@ -1,6 +1,9 @@
 import { readFileSync, existsSync, realpathSync } from 'node:fs'
-import { resolveLessonDirSync, resolveLearnFileSync, resolveTagsFileSync, listLessonSlugs, getContentRoot, isSafeSegment } from './contentPaths'
+import { resolveLessonDirSync, resolveLearnFileSync, resolveTagsFileSync, listLessonSlugs, getContentRoot, getBundledLessonsDir, getBundledLearnDir, isSafeSegment } from './contentPaths'
 import path from 'node:path'
+
+export type ContentMode = 'bundled-only' | 'effective'
+export interface ContentContext { mode: ContentMode }
 
 export interface LessonSection { id: string; title: string }
 
@@ -147,20 +150,25 @@ function validateLessonJson(raw: unknown): LessonData | { error: string } {
 
 // ── Lesson Loading ──────────────────────────────────────────
 
-export function loadLessonSync(slug: string): LessonData | { error: string } {
+export function loadLessonSync(slug: string, context?: ContentContext): LessonData | { error: string } {
   if (!isSafeSegment(slug)) return { error: `Invalid lesson ID: ${slug}` }
-  const dir = resolveLessonDirSync(slug)
-  // Containment: dir must be within bundled lessons/ OR user content-root lessons/
+  const dir = context?.mode === 'bundled-only'
+    ? path.join(getBundledLessonsDir(), slug)
+    : resolveLessonDirSync(slug)
   const bundledLessons = path.resolve('lessons')
   const userLessons = path.join(getContentRoot(), 'lessons')
   try {
     assertContained(dir, bundledLessons)
   } catch {
-    assertContained(dir, userLessons)
+    try { assertContained(dir, userLessons) } catch { return { error: `Path escapes content root: ${dir}` } }
   }
 
   const jsonPath = path.join(dir, 'lesson.json')
   const mdPath = path.join(dir, 'content.md')
+
+  // File-level containment
+  try { assertContained(jsonPath, dir) } catch { return { error: `lesson.json path escapes lesson directory` } }
+  try { assertContained(mdPath, dir) } catch { return { error: `content.md path escapes lesson directory` } }
 
   let raw: string
   try {
@@ -192,9 +200,17 @@ export function loadLessonSync(slug: string): LessonData | { error: string } {
 
 // ── Path Loading ────────────────────────────────────────────
 
-export function loadPathDefinitionSync(pathId: string): PathDefinition | { error: string } {
+export function loadPathDefinitionSync(pathId: string, context?: ContentContext): PathDefinition | { error: string } {
   if (!isSafeSegment(pathId)) return { error: `Invalid path ID: ${pathId}` }
-  const filePath = resolveLearnFileSync(pathId, 'pathinfo.json')
+  const filePath = context?.mode === 'bundled-only'
+    ? path.join(getBundledLearnDir(), pathId, 'pathinfo.json')
+    : resolveLearnFileSync(pathId, 'pathinfo.json')
+  // Containment check
+  const bundledLearn = path.resolve('learn')
+  const userLearn = path.join(getContentRoot(), 'learn')
+  try { assertContained(filePath, bundledLearn) } catch {
+    try { assertContained(filePath, userLearn) } catch { return { error: `Path escapes content root: ${filePath}` } }
+  }
 
   let raw: string
   try {
@@ -248,13 +264,22 @@ export function loadPathDefinitionSync(pathId: string): PathDefinition | { error
 
 // ── Tags ────────────────────────────────────────────────────
 
-export function loadTagsSync(): string[] {
-  const result = loadTagsWithDiagnostics()
-  return result.tags
+export function loadTagsSync(context?: ContentContext): string[] {
+  return loadTagsWithDiagnostics(context).tags
 }
 
-export function loadTagsWithDiagnostics(): TagsLoadResult {
-  const filePath = resolveTagsFileSync()
+export function loadTagsWithDiagnostics(context?: ContentContext): TagsLoadResult {
+  const filePath = context?.mode === 'bundled-only'
+    ? path.resolve('tags.json')
+    : resolveTagsFileSync()
+  // Containment check
+  const bundledRoot = path.resolve('.')
+  const userRoot = getContentRoot()
+  try { assertContained(filePath, bundledRoot) } catch {
+    try { assertContained(filePath, userRoot) } catch {
+      return { tags: [], errors: [`tags.json path escapes content root: ${filePath}`] }
+    }
+  }
   let raw: string
   try {
     raw = readFileSync(filePath, 'utf-8')
@@ -302,18 +327,18 @@ export function loadTagsWithDiagnostics(): TagsLoadResult {
 export interface DiscoveryResult {
   available: string[]
   diagnostics: Array<{ slug: string; errors: string[] }>
+  tagErrors: string[]
 }
 
-export async function listAvailableLessons(): Promise<DiscoveryResult> {
-  // Lazy import to avoid circular dependency — validation imports lessonContent
+export async function listAvailableLessons(context?: ContentContext): Promise<DiscoveryResult> {
   const { validateLesson } = await import('./lessonValidation')
   const slugs = await listLessonSlugs()
-  const tags = loadTagsSync()
+  const tagsResult = loadTagsWithDiagnostics(context)
   const available: string[] = []
   const diagnostics: Array<{ slug: string; errors: string[] }> = []
   for (const slug of slugs) {
     try {
-      const result = validateLesson(slug, tags)
+      const result = validateLesson(slug, { canonicalTags: tagsResult.tags, context })
       if (result.errors.length === 0) {
         available.push(slug)
       } else {
@@ -323,5 +348,5 @@ export async function listAvailableLessons(): Promise<DiscoveryResult> {
       diagnostics.push({ slug, errors: [`Validation crashed: ${e instanceof Error ? e.message : String(e)}`] })
     }
   }
-  return { available, diagnostics }
+  return { available, diagnostics, tagErrors: tagsResult.errors }
 }
