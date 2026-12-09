@@ -430,14 +430,17 @@ Automated validation checks (run before bundling and on user content load):
 11. Number of H2 headings in `content.md` equals `sections` array length.
 12. H2 heading text matches section `title` fields in order.
 
-### Semantic (warnings — do not block)
+### Completeness (errors — block rendering)
 
-13. Tags all exist in `tags.json`.
-14. `relatedProblems` slugs resolve to existing problem directories.
-15. `relatedLessons` slugs resolve to existing lesson directories.
-16. `exerciseSlugs` resolve to problems with `"type": "exercise"`.
-17. At least one active-recall prompt exists.
-18. At least one graded question exists.
+13. At least one objectively graded question exists.
+14. At least one active-recall prompt with a non-empty reference answer exists.
+15. All tags exist in the canonical `tags.json`.
+
+### Cross-reference and quality (warnings — do not block)
+
+16. `relatedProblems` slugs resolve to existing problem directories.
+17. `relatedLessons` slugs resolve to existing lesson directories.
+18. `exerciseSlugs` resolve to problems with `"type": "exercise"`.
 19. No duplicate question stems within the lesson.
 20. `explanation` field is ≥20 characters (substantive, not just "Correct").
 

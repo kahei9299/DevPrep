@@ -277,15 +277,15 @@ In `validateBackup`: read the backup's `user_version`, then check only the table
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Created: startSession(slug, mode)
-    Created --> InProgress: answerQuestion(questionId, selected)
-    InProgress --> InProgress: answerQuestion / navigateSection
-    InProgress --> Completing: allQuestionsAnswered + submitCompletion
-    Completing --> Completed: atomic commit
-    InProgress --> Abandoned: user navigates away
-    Abandoned --> InProgress: resumeSession
+    [*] --> Active: startSession(slug, mode)
+    Active --> Active: answerQuestion / navigateSection
+    Active --> Completed: submitCompletion (atomic)
+    Active --> [*]: explicitAbandon (DELETE)
+    Active --> Active: resume (browser refresh / return)
     Completed --> [*]
 ```
+
+**States:** `Active` (session created, questions may or may not be answered, persists across browser refreshes), `Completed` (terminal, immutable). There is no "abandoned" state — an active session persists until explicitly completed or explicitly deleted. Navigating away is a no-op; the session resumes on return.
 
 ### 3.2 Session Modes
 
@@ -303,13 +303,18 @@ stateDiagram-v2
    - `review`: only allowed if the lesson has a due review in `review_schedule`.
    - `voluntary`: always allowed for completed lessons.
 3. Server checks for an existing incomplete session for `(slug, mode)` via the `UNIQUE(slug, mode) WHERE completed = 0` index. If found, returns it (resume with existing answers and position).
-4. Otherwise, loads `lesson.json` and snapshots the complete graded question presentation context into `assessment_snapshot`: question IDs, types, stems, options (in display order), correct answer indices, explanations, section associations, and section titles. This snapshot is immutable for the session's lifetime and preserves the full grading and presentation context even if content.md or lesson.json changes later.
-5. Returns `{sessionId, sections, currentSection}`. Graded question stems and options are included for the current section only. `correctIndex` and `explanation` fields are **withheld** — they are revealed only via the answer submission response (§3.4).
+4. Otherwise, loads `lesson.json` and `content.md`. Snapshots the complete assessment context into `assessment_snapshot`: question IDs, types, stems, options (in display order), correct answer indices, explanations, section associations, section titles, section Markdown content (the rendered teaching material for each section), and active-recall prompts. This snapshot is immutable for the session's lifetime and preserves the full teaching, presentation, and grading context. Resumed sessions display the original section content and questions even if content.md or lesson.json changes later.
+5. Returns `{sessionId, sections, currentSection, answeredQuestionIds}`. Graded question stems and options are included for the current and already-visited sections. `correctIndex` and `explanation` fields are **withheld** for unanswered questions — they are revealed only via the answer submission response (§3.4). For already-answered questions (on resume), the feedback is included.
+
+**Navigation persistence:** The `current_section` column in `lesson_sessions` stores the stable section ID of the user's current position. Updated via `POST /api/learn/sessions/:id/navigate` with `{sectionId}`. On resume, the session restores the user to the last persisted section.
 
 ### 3.4 Answer Submission
 
 1. Client sends `POST /api/learn/sessions/:id/answer` with `{questionId, selected}`.
-2. Server validates: is this question in the session's `assessment_snapshot`? Is the session still incomplete?
+2. Server validates within a transaction:
+   - Does the session exist and have `completed = 0`? (Rejects answers to completed or deleted sessions.)
+   - Is `questionId` in the session's `assessment_snapshot`?
+   - Is `selected` a valid index (integer ≥ 0 and < number of options for this question in the snapshot)?
 3. Server checks the `UNIQUE(session_id, question_id) WHERE is_first = 1` constraint:
    - **First answer:** Insert into `lesson_answers` with `is_first=1`. Server looks up `correctIndex` from the `assessment_snapshot` (never from the client), computes `correct = (selected === correctIndex)`. Return `{correct, correctIndex, explanation}`.
    - **Idempotent retry** (same `questionId` and same `selected` value): return the existing answer result without inserting a new row.
@@ -321,24 +326,26 @@ stateDiagram-v2
 1. Client sends `POST /api/learn/sessions/:id/complete` with `{confidence}`.
 2. **Atomic transaction** (all steps within a single SQLite transaction):
    a. `UPDATE lesson_sessions SET completed = 1, final_accuracy = ?, final_confidence = ?, updated_at = datetime('now') WHERE id = ? AND completed = 0` — if 0 rows affected, the session was already completed. Return the existing completion result (idempotent).
-   b. Server computes accuracy from `lesson_answers`: `COUNT(correct=1 AND is_first=1) / COUNT(is_first=1)` for this session.
-   c. Store `final_accuracy` and `final_confidence` in the session row (durable completed result).
-   d. For `initial` mode: insert/update `lesson_progress` with accuracy, confidence, completed_at. Call `initializeAndScheduleLessonReview(slug, accuracy)` — this creates the review_schedule entry AND applies the accuracy-based SM-2 quality mapping (§4.2) to set the initial interval, ease factor, and repetitions in a single operation.
-   e. For `review` mode: call `updateLessonReviewSchedule(slug, accuracy)` — updates the existing review_schedule entry using the accuracy-based quality mapping.
-   f. For `voluntary` mode: no progress or schedule changes.
-   g. Commit.
+   b. Server verifies that every graded question in the `assessment_snapshot` has exactly one first answer in `lesson_answers`. If any graded question is unanswered, reject with `400 {error: "incomplete — N questions unanswered"}`.
+   c. Server validates `confidence` is an integer in `[1, 5]`. Reject invalid values.
+   d. Server computes accuracy from `lesson_answers` using the snapshot's graded question count: `COUNT(correct=1 AND is_first=1) / snapshot.gradedQuestionCount`. The denominator is the snapshot's total graded question count, not the number of submitted answers, ensuring accuracy is well-defined even under edge cases.
+   e. Store `final_accuracy` and `final_confidence` in the session row (durable completed result).
+   f. For `initial` mode: insert/update `lesson_progress` with accuracy, confidence, completed_at. Call `initializeAndScheduleLessonReview(slug, accuracy)` — this creates the review_schedule entry AND applies the accuracy-based SM-2 quality mapping (§4.2) to set the initial interval, ease factor, and repetitions in a single operation.
+   g. For `review` mode: call `updateLessonReviewSchedule(slug, accuracy)` — updates the existing review_schedule entry using the accuracy-based quality mapping.
+   h. For `voluntary` mode: no progress or schedule changes.
+   i. Commit.
 3. **Idempotency boundary:** The `completed = 0` precondition in step (a) is the authoritative guard. A concurrent tab or retry hitting the same session finds `completed = 1` and returns the existing `final_accuracy` and `final_confidence` without side effects. No completion nonce is needed.
 4. **Exactly-once guarantee:** Progress updates and scheduling occur within the same transaction as the `completed = 0 → 1` transition. If the transaction fails, nothing is written. If it succeeds, the session cannot be completed again.
 
 ### 3.6 Content Changes During Active Sessions
 
-The session's `question_snapshot` is frozen at creation. If lesson content changes while a session is active, the session continues with its original questions. The next new session picks up the updated content.
+The session's `assessment_snapshot` is frozen at creation. If lesson content changes while a session is active, the session continues with its original sections, questions, and grading criteria from the snapshot. The next new session picks up the updated content.
 
 ### 3.7 Abandonment and Reset
 
 Navigating away leaves the session in `completed=0` state. It persists in SQLite. On next visit to the same lesson in the same mode, the existing session is resumed with its recorded answers and position. Navigating away is NOT automatic abandonment — the session persists indefinitely for later resumption.
 
-Users can explicitly abandon an active session via `DELETE /api/learn/sessions/:id`. Abandonment deletes the session and its associated `lesson_answers` rows (via `ON DELETE CASCADE`) without modifying existing completion records or review schedules. This allows the user to start a fresh session for the same lesson and mode.
+Users can explicitly abandon an active session via `DELETE /api/learn/sessions/:id`. The server validates that the session has `completed = 0` — **completed sessions cannot be deleted through this endpoint** (return `409 {error: "cannot delete completed session"}`). Abandonment deletes the incomplete session and its associated `lesson_answers` rows (via `ON DELETE CASCADE`) without modifying existing completion records or review schedules. This allows the user to start a fresh session for the same lesson and mode.
 
 ---
 
@@ -475,7 +482,7 @@ Extends `contentPaths.ts` with parallel functions:
 
 `syncUserContent()` in `contentPaths.ts` currently collects files from `problems/` and `courses/`. Extend `collectBundledFiles()` to also scan `lessons/`, `learn/`, and `tags.json`. The same pristine-copy auto-update and edit-preservation semantics apply.
 
-**Coherent lesson sync:** When bundled content updates either `lesson.json` or `content.md` for a lesson, both files should be treated as a unit for sync purposes. If one file is pristine (matches the previous seed hash) and the other is user-edited, the pristine file is auto-updated while the user edit is preserved — but a validation warning is emitted since the files may be inconsistent. The existing per-file hash comparison in `syncUserContent` handles this correctly; the coherence check happens at load/validation time.
+**Coherent lesson sync:** `lesson.json` and `content.md` are treated as a coherent unit for sync purposes. If **either** file in a lesson directory has been user-modified (hash differs from the seed manifest), the **entire** lesson is preserved as-is — the pristine file is NOT auto-updated independently. Instead, a diagnostic is reported: "Upstream update available for lesson `<slug>` — user modifications detected, automatic update skipped." This prevents silently combining updated questions with stale prose (or vice versa). To accept the upstream update, the user resets the lesson via the existing content management UI, which replaces both files from the bundled copy.
 
 ### 5.4 Content Validation
 
@@ -511,7 +518,12 @@ Lesson `content.md` is rendered using the existing `renderMarkdown()` from `src/
 
 **H2 section splitting** is defined in the [content specification](m5-content-specification.md) §5. The implementation uses `marked.lexer()` to tokenise the Markdown, grouping tokens by `type: 'heading', depth: 2` boundaries. The assumption that this correctly handles `##` inside fenced code blocks requires unit test verification (see §10.2).
 
-**Safe rendering:** The existing `renderMarkdown()` uses `marked` with its default sanitization. Raw HTML in lesson Markdown must be sanitized to prevent XSS. `<details>/<summary>` tags are supported for deep-dive expandable sections (used in the content specification's layered content pattern). Unsafe links (`javascript:`, `data:` schemes) must be rejected. This matches the existing rendering applied to `statement.md` for coding problems.
+**Safe rendering:** The `marked` library does NOT provide built-in sanitisation — it renders Markdown to HTML faithfully, including any embedded raw HTML. All lesson-controlled Markdown must be explicitly sanitised before rendering to the DOM, including lesson prose, question stems, explanations, and active-recall reference answers. Specifically:
+- Strip or escape raw HTML tags except an allowlist: `<details>`, `<summary>`, `<code>`, `<pre>`, `<strong>`, `<em>`, `<ul>`, `<ol>`, `<li>`, `<table>`, `<thead>`, `<tbody>`, `<tr>`, `<th>`, `<td>`, `<br>`, `<hr>`, `<p>`, `<blockquote>`.
+- Reject unsafe link schemes (`javascript:`, `data:`, `vbscript:`). Allow `http:`, `https:`, `#` (anchors).
+- Strip `<script>`, `<iframe>`, `<object>`, `<embed>`, `<form>`, event handler attributes (`onclick`, `onerror`, etc.).
+- `<details>/<summary>` tags are supported for deep-dive expandable sections.
+This applies to both bundled and user-supplied lesson content. The implementation must use an explicit sanitisation pass (e.g., DOMPurify or a server-side equivalent), not rely on `marked`'s rendering pipeline for safety.
 
 ---
 
@@ -621,8 +633,9 @@ The M5 routes are purely additive. No existing routes are modified structurally.
 | POST | `/api/learn/sessions` | Create or resume a session `{slug, mode}` (validates mode eligibility) |
 | GET | `/api/learn/sessions/:id` | Load session state (questions without correctIndex/explanation) |
 | POST | `/api/learn/sessions/:id/answer` | Submit answer `{questionId, selected}` → returns `{correct, correctIndex, explanation}` |
+| POST | `/api/learn/sessions/:id/navigate` | Persist navigation position `{sectionId}` |
 | POST | `/api/learn/sessions/:id/complete` | Complete session `{confidence}` — server computes accuracy |
-| DELETE | `/api/learn/sessions/:id` | Explicitly abandon session (deletes session + answers, no effect on completion/review state) |
+| DELETE | `/api/learn/sessions/:id` | Explicitly abandon incomplete session (see §3.7) |
 
 ### 7.3 Progress APIs
 
