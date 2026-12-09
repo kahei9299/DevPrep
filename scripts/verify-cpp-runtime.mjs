@@ -38,6 +38,7 @@ const POLL_INTERVAL_MS = 1500
 const POLL_TIMEOUT_MS = 90_000
 const ISOLATED_PORT = 5174
 const ISOLATED_DATA_DIR = path.resolve('data/verify-tmp')
+const ISOLATED_CONTENT_DIR = path.resolve('data/verify-tmp/content')
 
 // ── Helpers ──────────────────────────────────────────────────────
 
@@ -180,15 +181,16 @@ async function startIsolatedServer() {
   fs.mkdirSync(ISOLATED_DATA_DIR, { recursive: true })
   const logPath = path.join(ISOLATED_DATA_DIR, 'server.log')
   const logStream = fs.createWriteStream(logPath)
-  // Isolate both database AND content directory. Setting COJUDGE_CONTENT_DIR
-  // to the repo root makes getContentRoot() == getBundledProblemsDir() parent,
-  // so the user ~/cojudge/ overlay is never consulted — only bundled official
-  // tests and metadata are used.
-  const repoRoot = path.resolve('.')
+  // Isolate both database AND content directory.
+  // COJUDGE_CONTENT_DIR points to a dedicated directory under verify-tmp/.
+  // The existing ensureUserContentSeeded() copies bundled problems/courses
+  // into it on first access, so the verifier runs against official tests
+  // without touching the repo tree or ~/cojudge/.
+  fs.mkdirSync(ISOLATED_CONTENT_DIR, { recursive: true })
   const env = {
     ...process.env,
     DEVPREP_DATA_DIR: ISOLATED_DATA_DIR,
-    COJUDGE_CONTENT_DIR: repoRoot,
+    COJUDGE_CONTENT_DIR: ISOLATED_CONTENT_DIR,
     PORT: String(ISOLATED_PORT)
   }
   const child = spawn('node', ['node_modules/.bin/vite', 'dev', '--port', String(ISOLATED_PORT)], {
@@ -242,7 +244,7 @@ async function main() {
   if (!noServer) {
     console.log('Launching isolated verification server...')
     console.log(`  Database:  ${ISOLATED_DATA_DIR}`)
-    console.log(`  Content:   ${path.resolve('.')} (bundled only, no ~/cojudge overlay)`)
+    console.log(`  Content:   ${ISOLATED_CONTENT_DIR} (seeded from bundled)`)
     console.log(`  Port:      ${ISOLATED_PORT}`)
     const server = await startIsolatedServer()
     serverChild = server.child

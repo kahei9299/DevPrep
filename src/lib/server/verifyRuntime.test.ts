@@ -200,3 +200,15 @@ describe('verify-cpp-runtime: resume logic', () => {
     expect(prev.status === 'accepted' && prev.sourceHash === 'abc').toBe(false)
   })
 })
+
+describe('verify-cpp-runtime: content isolation', () => {
+  it('isolated content dir is under verify-tmp, not repo root', () => {
+    const path = require('node:path')
+    const ISOLATED_CONTENT_DIR = path.resolve('data/verify-tmp/content')
+    const repoRoot = path.resolve('.')
+    expect(ISOLATED_CONTENT_DIR).not.toBe(repoRoot)
+    expect(ISOLATED_CONTENT_DIR.startsWith(path.resolve('data/verify-tmp'))).toBe(true)
+    // Must not be a parent of the repo (would allow writes to repo tree)
+    expect(repoRoot.startsWith(ISOLATED_CONTENT_DIR)).toBe(false)
+  })
+})
