@@ -71,10 +71,6 @@ class Marker {
     }
 
     public boolean isCorrect(String s, String output) {
-        String expected = reorganizeString(s);
-        if (!isValidRearrangement(s, expected)) {
-            return false;
-        }
-        return expected.equals(output);
+        return isValidRearrangement(s, output);
     }
 }

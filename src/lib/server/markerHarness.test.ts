@@ -329,3 +329,69 @@ describe('cache key invalidation via generated Main.java', () => {
       .not.toBe(computeMarkerHash(marker, main, h2, image))
   })
 })
+
+// ─── Linked-list cycle pos support ───
+
+describe('list_node pos field for cycle construction', () => {
+  it('generateMarkerDataFile includes pos when list_node param and pos in test cases', () => {
+    const buf = generateMarkerDataFile(
+      [{ name: 'head', type: 'list_node' }],
+      [
+        { head: '[1,2,3]', pos: 1 },
+        { head: '[1]', pos: -1 }
+      ],
+      ['true', 'false'],
+      null
+    )
+    const fields = decodeAll(buf)
+    // Fields: count, head1, output1, pos1, head2, output2, pos2
+    expect(fields).toEqual(['2', '[1,2,3]', 'true', '1', '[1]', 'false', '-1'])
+  })
+
+  it('generateMarkerDataFile omits pos when no list_node param', () => {
+    const buf = generateMarkerDataFile(
+      [{ name: 'nums', type: 'int_array' }],
+      [{ nums: '[1,2]', pos: 5 }],
+      ['3'],
+      null
+    )
+    const fields = decodeAll(buf)
+    expect(fields).toEqual(['1', '[1,2]', '3'])
+  })
+
+  it('generateMarkerDataFile omits pos when no test case has pos', () => {
+    const buf = generateMarkerDataFile(
+      [{ name: 'head', type: 'list_node' }],
+      [{ head: '[1,2,3]' }],
+      ['[1,2,3]'],
+      null
+    )
+    const fields = decodeAll(buf)
+    expect(fields).toEqual(['1', '[1,2,3]', '[1,2,3]'])
+  })
+
+  it('generateDataDrivenHarness includes add_cycle when hasPos=true', () => {
+    const harness = generateDataDrivenHarness(
+      'hasCycle',
+      [{ name: 'head', type: 'list_node' }],
+      'boolean',
+      null,
+      true
+    )
+    expect(harness).toContain('add_cycle')
+    expect(harness).toContain('__posVal')
+  })
+
+  it('generateDataDrivenHarness omits add_cycle call when hasPos=false', () => {
+    const harness = generateDataDrivenHarness(
+      'reverseList',
+      [{ name: 'head', type: 'list_node' }],
+      'list_node',
+      null,
+      false
+    )
+    // The helper method definition is always present, but the call should not be
+    expect(harness).not.toContain('__posVal')
+    expect(harness).not.toMatch(/add_cycle\(to_list_node/)
+  })
+})

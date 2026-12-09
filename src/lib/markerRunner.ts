@@ -34,7 +34,9 @@ export async function getMarkerResponses(problemId: string, functionName: string
     const markerPath = await resolveProblemFile(problemId, 'Marker.java');
     const markerCode = await fs.readFile(markerPath, 'utf-8');
 
-    const mainJavaSource = generateDataDrivenHarness(functionName, params, outputType, interactive);
+    const hasPos = params.some(p => p.type === 'list_node') &&
+        testCases.some((tc: any) => tc.pos !== undefined);
+    const mainJavaSource = generateDataDrivenHarness(functionName, params, outputType, interactive, hasPos);
     const cacheHash = computeMarkerHash(
         markerCode, mainJavaSource,
         [javaListNodeClass, javaTreeNodeClass, javaGraphNodeClass],

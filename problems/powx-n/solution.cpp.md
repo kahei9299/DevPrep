@@ -25,17 +25,9 @@ public:
             base *= base;
             exp >>= 1;
         }
-        // Format to avoid trailing zeros while maintaining precision
         char buf[64];
-        snprintf(buf, sizeof(buf), "%.5f", result);
-        string s(buf);
-        // Remove trailing zeros after decimal point
-        if (s.find('.') != string::npos) {
-            size_t last = s.find_last_not_of('0');
-            if (s[last] == '.') last--;
-            s = s.substr(0, last + 1);
-        }
-        return s;
+        snprintf(buf, sizeof(buf), "%.17g", result);
+        return buf;
     }
 };
 ```

@@ -16,28 +16,39 @@ import { javaHelperMethods, getDisplayFuncName } from '$lib/utils/javaUtil'
 
 /** Monotonically increasing version. Bump when the generated harness Java
  *  source changes in a way that invalidates previously compiled Main.class. */
-export const HARNESS_VERSION = 2
+export const HARNESS_VERSION = 3
 
 export function generateDataDrivenHarness(
   functionName: string,
   params: Param[],
   outputType: string,
-  interactive: { secretField: string } | null
+  interactive: { secretField: string } | null,
+  hasPos = false
 ): string {
   const toFunc = `to_${outputType}`
   const displayFunc = getDisplayFuncName(outputType)
 
-  const paramReads = params.map((_, i) =>
-    `String p${i}Raw = readField(buf, pos);`
-  ).join('\n            ')
+  const paramReads = params.map((p, i) => {
+    let read = `String p${i}Raw = readField(buf, pos);`
+    if (hasPos && p.type === 'list_node') {
+      // After reading the list_node data, we'll apply add_cycle in paramExprs
+    }
+    return read
+  }).join('\n            ')
 
-  const paramExprs = params.map((p, i) =>
-    convertParam(p, `p${i}Raw`)
-  ).join(', ')
+  // For list_node params with pos data, convert with add_cycle
+  const paramExprs = params.map((p, i) => {
+    if (hasPos && p.type === 'list_node') {
+      return `add_cycle(${convertParam(p, `p${i}Raw`)}, __posVal)`
+    }
+    return convertParam(p, `p${i}Raw`)
+  }).join(', ')
+
+  const posRead = hasPos ? `\n            int __posVal = Integer.parseInt(readField(buf, pos).trim());` : ''
 
   let body: string
   if (interactive) {
-    body = `
+    body = `${posRead}
             try {
                 System.out.println(marker.isCorrect(${paramExprs}, ${toFunc}(userOut)));
             } catch (Exception __e) {
@@ -47,7 +58,7 @@ export function generateDataDrivenHarness(
             System.out.println(${displayFunc}(secretVal));
             System.out.println("---");`
   } else {
-    body = `
+    body = `${posRead}
             try {
                 System.out.println(marker.isCorrect(${paramExprs}, ${toFunc}(userOut)));
             } catch (Exception __e) {
@@ -137,6 +148,9 @@ export function generateMarkerDataFile(
   interactive: { secretField: string } | null
 ): Buffer {
   const parts: Buffer[] = [encodeField(String(testCases.length))]
+  // Check if any list_node param has a pos field for cycle construction
+  const hasPos = params.some(p => p.type === 'list_node') &&
+    testCases.some((tc: any) => tc.pos !== undefined)
   for (let i = 0; i < testCases.length; i++) {
     const tc = testCases[i]
     for (const param of params) {
@@ -150,6 +164,9 @@ export function generateMarkerDataFile(
     parts.push(encodeField(outputs[i] ?? ''))
     if (interactive) {
       parts.push(encodeField(String(tc[interactive.secretField] ?? '')))
+    }
+    if (hasPos) {
+      parts.push(encodeField(String(tc.pos ?? -1)))
     }
   }
   return Buffer.concat(parts)

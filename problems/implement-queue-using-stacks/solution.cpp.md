@@ -30,6 +30,7 @@ public:
                 in.push(values[i]);
             } else if (operations[i] == "pop") {
                 transfer();
+                result.push_back(out.top());
                 out.pop();
             } else if (operations[i] == "peek") {
                 transfer();
