@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "id": "database-replication-and-partitioning",
+  "title": "Database Replication and Partitioning",
+  "difficulty": "intermediate",
+  "domain": "system-design",
+  "topic": "Database Replication and Partitioning",
+  "tags": [
+    "system-design",
+    "database",
+    "replication",
+    "partitioning",
+    "sharding",
+    "consistency"
+  ],
+  "sections": [
+    {
+      "id": "s-replication",
+      "title": "Database Replication"
+    },
+    {
+      "id": "s-replication-lag",
+      "title": "Replication Lag and Consistency"
+    },
+    {
+      "id": "s-partitioning",
+      "title": "Partitioning Strategies"
+    },
+    {
+      "id": "s-partition-problems",
+      "title": "Partitioning Challenges"
+    },
+    {
+      "id": "s-combined",
+      "title": "Replication and Partitioning Together"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Scenarios"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-replication-types",
+      "sectionId": "s-replication",
+      "type": "mcq",
+      "stem": "In a leader-follower (master-slave) replication setup, which statement is correct?",
+      "options": [
+        "Writes can go to any node; the leader resolves conflicts afterwards",
+        "All writes go to the leader; followers handle reads and replicate the leader's write log",
+        "Followers can accept writes during a leader failover without any risk of data loss",
+        "Synchronous replication to all followers is required for the system to accept writes"
+      ],
+      "correctIndex": 1,
+      "explanation": "In leader-follower replication, the leader is the single node that accepts writes. It records changes in a replication log (write-ahead log, binlog, etc.) which followers consume to stay up to date. Followers serve read queries, offloading the leader. Writes to any node describes multi-leader or leaderless architectures. During failover, a promoted follower may have stale data (async replication lag). Synchronous replication to all followers is possible but not required \u2014 most deployments use asynchronous replication for availability."
+    },
+    {
+      "id": "q-sync-vs-async",
+      "sectionId": "s-replication",
+      "type": "mcq",
+      "stem": "What is the primary trade-off between synchronous and asynchronous replication?",
+      "options": [
+        "There is no practical difference \u2014 both provide identical durability and latency guarantees",
+        "Asynchronous replication guarantees no data loss on leader failure because followers always have the latest data",
+        "Synchronous replication is always faster because it avoids the overhead of queuing replication events",
+        "Synchronous replication guarantees followers are up to date before acknowledging a write, but increases write latency and reduces availability if a follower is down"
+      ],
+      "correctIndex": 3,
+      "explanation": "Synchronous replication waits for at least one follower to confirm the write before acknowledging it to the client. Depending on the system, 'confirm' may mean acknowledging receipt, writing to durable storage, or applying the change \u2014 each with different durability guarantees. This improves durability but increases write latency and reduces availability (a slow or crashed follower blocks writes). Asynchronous replication acknowledges writes immediately after the leader persists them locally, risking data loss if the leader fails before followers catch up. Semi-synchronous (one sync follower, rest async) is a common middle ground."
+    },
+    {
+      "id": "q-read-after-write",
+      "sectionId": "s-replication-lag",
+      "type": "scenario",
+      "stem": "A user updates their profile on a web application backed by a leader-follower database. The write goes to the leader. Immediately after, the user refreshes the page. The read is routed to a follower that has not yet received the replication update.\n\nThe user sees their old profile data and believes the update was lost.\n\nWhich approach best provides read-after-write consistency for this user without sacrificing read scalability for other users?",
+      "options": [
+        "Always read from the leader for all users and all queries",
+        "Make all replication synchronous to eliminate any lag",
+        "Route reads for data the current user recently modified to the leader; route all other reads to followers",
+        "Add a 2-second sleep before serving reads to allow replication to catch up"
+      ],
+      "correctIndex": 2,
+      "explanation": "Read-after-write consistency (also called read-your-writes) can be achieved by routing reads for recently-modified data back to the leader for the user who performed the write. This is typically implemented by tracking the user's last write timestamp and comparing it against the follower's replication position. Other users continue reading from followers normally, preserving read scalability. Making all replication synchronous solves consistency but severely impacts write availability and latency. Always reading from the leader defeats the purpose of replicas. Artificial delays are fragile and waste time."
+    },
+    {
+      "id": "q-partition-strategy",
+      "sectionId": "s-partitioning",
+      "type": "mcq",
+      "stem": "A system stores user activity logs keyed by user ID. User IDs are sequential integers. The system uses range-based partitioning on user ID (e.g., partition 1 holds IDs 1\u20131,000,000, partition 2 holds 1,000,001\u20132,000,000, etc.). What is the most likely problem with this scheme?",
+      "options": [
+        "Range partitioning prevents efficient range queries on user ID",
+        "Recently registered users (high IDs) generate most of the write traffic, creating a hot partition on the last range",
+        "The number of partitions is fixed and cannot be changed after initial setup",
+        "Sequential IDs cannot be used as partition keys because they are not unique"
+      ],
+      "correctIndex": 1,
+      "explanation": "With sequential IDs and range partitioning, all new writes concentrate on the last partition \u2014 this assumes (as is common for activity logs) that write traffic correlates with recently created users who have the highest IDs. The result is a hotspot where one partition handles disproportionate write load while earlier partitions sit mostly idle. Hash-based partitioning distributes new users uniformly across partitions, eliminating this hotspot at the cost of losing efficient range scans. Range partitioning explicitly supports range queries. Partitions can be split or merged (rebalanced). Sequential IDs are unique by definition."
+    },
+    {
+      "id": "q-hash-vs-range",
+      "sectionId": "s-partitioning",
+      "type": "perf",
+      "stem": "An e-commerce platform stores 100 million orders. The two dominant access patterns are:\n\n1. **Point lookups** by order_id (80% of queries) \u2014 a customer checking a specific order.\n2. **Date range scans** (20% of queries) \u2014 analytics dashboards querying all orders in a date range.\n\n**Strategy A:** Hash-partition on order_id.\n**Strategy B:** Range-partition on order_date.\n\nWhich statement best characterizes the trade-off?",
+      "options": [
+        "Strategy A optimizes the dominant point-lookup pattern to a single partition but forces date-range scans to scatter-gather across all partitions; Strategy B enables efficient date-range pruning but requires a global secondary index for point lookups \u2014 the right choice depends on acceptable latency for the minority workload",
+        "Strategy B is strictly better because partition pruning on date benefits both query types equally",
+        "Strategy A is strictly better because uniform hash distribution ensures no hotspots under any access pattern",
+        "The two strategies are equivalent in practice because modern query optimizers eliminate the scatter-gather cost"
+      ],
+      "correctIndex": 0,
+      "explanation": "Hash partitioning on order_id routes 80% of queries (point lookups) to exactly one partition \u2014 optimal for the dominant pattern. However, date-range scans must fan out to every partition (scatter-gather), adding latency proportional to the number of partitions. Range partitioning on order_date enables the query planner to prune irrelevant partitions for date scans, but point lookups by order_id require either a global secondary index (additional infrastructure) or knowing the order's date (which the application may or may not have). Neither strategy is universally optimal \u2014 the choice depends on the relative importance and latency requirements of each access pattern. A common production compromise is to use a compound partition key (e.g., hash on order_id with a secondary range index on date) or to serve analytics from a separate read-optimized store."
+    },
+    {
+      "id": "q-hotspot-mitigation",
+      "sectionId": "s-partition-problems",
+      "type": "scenario",
+      "stem": "A social media platform partitions posts by hash(author_id). A celebrity with 50 million followers publishes a new post. Within seconds, millions of read requests arrive for that single post. All requests route to the same partition because the post's author_id always hashes to the same node.\n\nWhich mitigation strategy addresses this read hotspot most effectively?",
+      "options": [
+        "Append a random suffix to the partition key for hot keys (e.g., author_id + random(0..N)), spreading reads across N partitions, then fan out and merge reads at the application layer",
+        "Increase the replication factor for the hot partition so more replicas serve reads",
+        "Cache the post at the application layer and serve reads from cache, bypassing the database entirely",
+        "Move to range-based partitioning instead of hash-based partitioning"
+      ],
+      "correctIndex": 2,
+      "explanation": "For a read-heavy hotspot on a single immutable (or rarely changing) object, application-layer caching (e.g., Redis, Memcached, or CDN) is the most effective and practical mitigation. It eliminates database reads entirely for the hot object. The random-suffix technique (option A) is a valid database-level strategy for write hotspots (used by systems like Cassandra's bucketing), but for a pure read hotspot on a single post, caching is simpler, cheaper, and more effective \u2014 it removes the load from the database entirely rather than spreading it across partitions. Increasing replicas helps but is slower to provision and wastes resources. Switching to range partitioning does not address the fundamental problem of a single hot key."
+    },
+    {
+      "id": "q-rebalancing",
+      "sectionId": "s-partition-problems",
+      "type": "mcq",
+      "stem": "When adding a new node to a hash-partitioned database cluster, what does consistent hashing minimize compared to simple modulo-based hashing (hash(key) % N)?",
+      "options": [
+        "The number of keys that must be remapped to different nodes \u2014 consistent hashing moves only K/N keys on average (where K is total keys and N is new node count), while modulo rehashing moves nearly all keys",
+        "The total storage required per node",
+        "The computational cost of the hash function itself",
+        "The network bandwidth needed for client-to-server communication"
+      ],
+      "correctIndex": 0,
+      "explanation": "With modulo hashing (hash(key) % N), changing N (adding or removing a node) changes the result for nearly every key, requiring a massive data migration. Consistent hashing maps both keys and nodes onto a ring. Adding a node only requires reassigning keys from adjacent ring positions \u2014 on average K/N keys move, where K is the total number of keys. This dramatically reduces rebalancing cost. Virtual nodes (vnodes) further improve uniformity. Consistent hashing does not change the hash function cost, storage requirements, or client-server bandwidth."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-design-replication",
+      "sectionId": "s-replication",
+      "prompt": "You are designing a database backend for an e-commerce platform. Explain the trade-offs between leader-follower, multi-leader, and leaderless replication for this use case. Which would you choose and why?",
+      "referenceAnswer": "Leader-follower: simple, strong consistency for writes (single leader), good for read-heavy workloads. Downside: leader is a single point of failure (failover needed), write throughput limited to one node. Multi-leader: supports writes in multiple data centers (lower latency for geographically distributed users), but introduces write conflicts that need resolution (last-write-wins, merge, or application-level). Leaderless (Dynamo-style): high availability, no failover needed, writes go to multiple nodes with quorum (W + R > N), but requires conflict resolution and read-repair. For a typical e-commerce platform, leader-follower is usually the best starting point: writes are not extremely high-volume, strong consistency is important for inventory and payments, and read replicas handle the read-heavy product browsing traffic."
+    },
+    {
+      "id": "ar-partition-key-choice",
+      "sectionId": "s-interview",
+      "prompt": "A ride-sharing application needs to partition its trips table (billions of rows). Propose a partition key and justify your choice. Consider the access patterns: (1) lookup trip by trip_id, (2) query all trips for a given rider in the last 30 days, (3) query all trips in a geographic region for analytics.",
+      "referenceAnswer": "Partition by rider_id (hash-based). Justification: (1) Trip lookup by trip_id uses a global secondary index \u2014 slightly more expensive but infrequent compared to rider queries. (2) All trips for a rider co-locate on the same partition, making the common query efficient (single-partition scan with a date filter). (3) Geographic analytics is an offline/batch workload that can tolerate scatter-gather across partitions or use a separate analytics store (data warehouse) with geographic indexing. Alternative: compound key (rider_id, trip_date) with range partitioning within each rider's partition, enabling efficient date range scans. The key insight is to optimize the partition key for the most frequent and latency-sensitive access pattern."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "caching-strategies",
+    "latency-and-throughput"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Kleppmann, Martin. Designing Data-Intensive Applications, 1st ed., Chapters 5\u20136: Replication and Partitioning.",
+    "https://en.wikipedia.org/wiki/Partition_(database)",
+    "https://en.wikipedia.org/wiki/Replication_(computing)",
+    "Karger et al. Consistent Hashing and Random Trees: Distributed Caching Protocols for Relieving Hot Spots on the World Wide Web. STOC 1997.",
+    "https://cassandra.apache.org/doc/latest/cassandra/architecture/dynamo.html"
+  ]
+}

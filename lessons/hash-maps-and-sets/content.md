@@ -1,4 +1,4 @@
-Hash maps (also called hash tables or dictionaries) and hash sets are among the most frequently tested data structures in technical interviews. They provide average-case O(1) access and are the foundation for countless algorithmic patterns.
+Hash maps (also called hash tables or dictionaries) and hash sets are among the most frequently tested data structures in technical interviews. They provide O(1) expected-time access (assuming a good hash function) and are the foundation for countless algorithmic patterns.
 
 **Prerequisites:** Basic understanding of arrays and linked lists.
 
@@ -53,12 +53,12 @@ Python's `dict` uses a load factor threshold of 2/3 and grows by 4× when small,
 
 ## Operations and Complexity
 
-| Operation | Average | Worst case | Notes |
-|-----------|---------|------------|-------|
-| `get(key)` | O(1) | O(n) | Worst case: all keys in one bucket |
-| `put(key, value)` | O(1) amortised | O(n) | Amortised due to resizing |
-| `delete(key)` | O(1) | O(n) | Same chain-traversal cost as get |
-| `contains(key)` | O(1) | O(n) | Hash set's primary operation |
+| Operation | Expected | Worst case | Notes |
+|-----------|----------|------------|-------|
+| `get(key)` | O(1) expected | O(n) | Expected assumes uniform hashing; worst case: all keys in one bucket |
+| `put(key, value)` | O(1) expected and amortised | O(n) | Expected from hashing, amortised from resizing — both contribute |
+| `delete(key)` | O(1) expected | O(n) | Same chain-traversal cost as get |
+| `contains(key)` | O(1) expected | O(n) | Hash set's primary operation |
 | Iteration | O(n + m) | O(n + m) | n entries, m buckets |
 
 **Common mistakes in interviews:**

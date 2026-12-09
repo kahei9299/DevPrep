@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "id": "caching-strategies",
+  "title": "Caching Strategies",
+  "difficulty": "intermediate",
+  "domain": "system-design",
+  "topic": "Caching Strategies",
+  "tags": [
+    "system-design",
+    "caching",
+    "cache-invalidation",
+    "cache-efficiency",
+    "cdn"
+  ],
+  "sections": [
+    {
+      "id": "s-intro",
+      "title": "Why Caching?"
+    },
+    {
+      "id": "s-patterns",
+      "title": "Caching Patterns"
+    },
+    {
+      "id": "s-eviction",
+      "title": "Eviction Policies"
+    },
+    {
+      "id": "s-distributed",
+      "title": "Distributed Caching"
+    },
+    {
+      "id": "s-invalidation",
+      "title": "Cache Invalidation"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Scenarios"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-cache-aside",
+      "sectionId": "s-patterns",
+      "type": "mcq",
+      "stem": "In a cache-aside (lazy loading) pattern, what happens on a cache miss?",
+      "options": [
+        "The cache automatically fetches the missing entry from the database without application involvement",
+        "The application reads from the database, writes the result into the cache, and returns it to the caller",
+        "The request is queued until another request populates the cache entry",
+        "The application returns an error and retries after a fixed delay"
+      ],
+      "correctIndex": 1,
+      "explanation": "In cache-aside, the application owns both the cache and the database interaction. On a miss, the application queries the database, stores the result in the cache for future reads, and returns it. The cache itself has no knowledge of the backing store \u2014 unlike read-through, where the cache library handles the fetch transparently."
+    },
+    {
+      "id": "q-write-through-vs-behind",
+      "sectionId": "s-patterns",
+      "type": "mcq",
+      "stem": "What is the key difference between write-through and write-behind (write-back) caching?",
+      "options": [
+        "Write-through is used for read-heavy workloads; write-behind is used for read-heavy workloads",
+        "Write-through writes only to the database; write-behind writes only to the cache",
+        "Write-through updates the cache and database synchronously in the same operation; write-behind writes to the cache immediately and asynchronously flushes to the database later",
+        "Write-through requires a distributed lock; write-behind does not"
+      ],
+      "correctIndex": 2,
+      "explanation": "Write-through ensures strong consistency by writing to both cache and database before acknowledging the write. Write-behind (write-back) accepts the write into the cache immediately and batches or delays the database write, trading consistency for lower write latency. The risk with write-behind is data loss if the cache node fails before flushing."
+    },
+    {
+      "id": "q-lru-eviction",
+      "sectionId": "s-eviction",
+      "type": "perf",
+      "stem": "Consider two eviction policies for a web application cache serving a mix of popular and long-tail content:\n\n**Policy A:** LRU \u2014 evict the least recently used entry.\n**Policy B:** LFU \u2014 evict the least frequently used entry.\n\nA sudden traffic spike drives many one-time requests for previously unseen URLs. Which policy better preserves the existing hot working set?",
+      "options": [
+        "LRU \u2014 because it only tracks recency, one-time requests cannot displace frequently accessed entries",
+        "LRU \u2014 it naturally adapts to new access patterns and evicts stale entries faster than LFU",
+        "Both perform identically under a traffic spike since the cache size is fixed",
+        "LFU \u2014 one-time requests accumulate only a frequency count of 1, so they are evicted first; popular entries retain their high counts and stay cached"
+      ],
+      "correctIndex": 3,
+      "explanation": "Under a burst of one-time requests, LRU evicts existing popular entries because every new unique request becomes the most recently used, pushing older (but popular) entries toward eviction. LFU is more resistant: one-time entries get a low frequency count and are evicted first, while entries with accumulated high counts survive. The trade-off is that LFU adapts more slowly to genuine shifts in popularity \u2014 an entry that was popular yesterday retains a high count even if no longer accessed."
+    },
+    {
+      "id": "q-thundering-herd",
+      "sectionId": "s-invalidation",
+      "type": "scenario",
+      "stem": "A social media platform caches user profile data with a 5-minute TTL. A celebrity with 10 million followers updates their display name. The cache entry expires, and within milliseconds, 50,000 concurrent requests arrive for the same profile.\n\nWithout any mitigation, all 50,000 requests will miss the cache simultaneously and query the database. This is known as a \"thundering herd\" or \"cache stampede.\"\n\nWhich mitigation strategy most directly addresses this specific problem?",
+      "options": [
+        "Request coalescing (single-flight): the first request to miss the cache acquires a lock and fetches from the database; all other concurrent requests for the same key wait for that single fetch to complete and share its result",
+        "Increasing the TTL to 30 minutes so the cache entry expires less frequently",
+        "Adding more database read replicas to handle the burst load",
+        "Switching from cache-aside to write-through so the cache is always populated"
+      ],
+      "correctIndex": 0,
+      "explanation": "Request coalescing (also called single-flight or lock-based repopulation) directly prevents the stampede by ensuring exactly one database query per cache miss event, regardless of concurrent demand. Increasing TTL delays the problem but does not prevent it. Adding replicas absorbs load but does not reduce the query count. Write-through helps keep the cache warm on writes but does not prevent a stampede when the entry legitimately expires or is evicted."
+    },
+    {
+      "id": "q-consistent-hashing",
+      "sectionId": "s-distributed",
+      "type": "mcq",
+      "stem": "A distributed cache cluster uses consistent hashing to map keys to nodes. When a single node is removed from the cluster, approximately what fraction of keys must be remapped?",
+      "options": [
+        "All keys must be remapped because the hash ring structure changes",
+        "Approximately 1/n of the total keys, where n is the number of nodes before removal",
+        "Approximately half the keys, because the removed node's range is split between two neighbors",
+        "Zero keys \u2014 the remaining nodes automatically absorb the range without remapping"
+      ],
+      "correctIndex": 1,
+      "explanation": "With consistent hashing, removing one node from an n-node cluster remaps only the keys that were assigned to that node \u2014 approximately 1/n of total keys. Those keys shift to the next node clockwise on the ring. This is the primary advantage over naive modular hashing (key % n), which remaps nearly all keys when n changes. Virtual nodes further smooth the distribution but do not change the O(1/n) remapping property."
+    },
+    {
+      "id": "q-stale-read",
+      "sectionId": "s-invalidation",
+      "type": "debug",
+      "stem": "A developer implements cache invalidation using the following pseudocode. The goal is to prevent stale reads after a write. What is the bug?\n\n```\nfunction updateUser(userId, newData):\n    database.update(userId, newData)\n    cache.set(userId, newData)      // line A\n\nfunction getUser(userId):\n    cached = cache.get(userId)\n    if cached != null:\n        return cached\n    data = database.read(userId)\n    cache.set(userId, data)         // line B\n    return data\n```\n\nAssume concurrent requests are possible.",
+      "options": [
+        "Race condition: a concurrent getUser can read the old value from the database between the database.update and cache.set on line A, then write the stale value into the cache on line B, overwriting the fresh value",
+        "The cache.get call should return stale data with a warning flag instead of null on a miss",
+        "The function should read from the cache before updating the database to detect conflicts",
+        "There is no bug \u2014 the update writes both database and cache atomically"
+      ],
+      "correctIndex": 0,
+      "explanation": "The classic race: Thread 1 calls updateUser and writes to the database. Before Thread 1 reaches line A (cache.set), Thread 2 calls getUser, misses the cache, reads the OLD value from the database (the read started before replication caught up), and writes the stale value into the cache on line B. If Thread 2's line B executes after Thread 1's line A, the stale value overwrites the fresh one. Option B is a non-sequitur \u2014 cache.get returning stale data with a flag does not prevent the write-after-write race on the cache. The standard mitigation is using cache.delete instead of cache.set in updateUser, combined with short TTLs as a safety net. Note that cache.delete does not fully eliminate the race: a narrow window remains where a concurrent getUser reads the old DB value and repopulates the cache after the delete. Facebook's lease mechanism (described in the Memcache@Facebook NSDI 2013 paper) closes this window by issuing a lease token on cache miss that is invalidated by a concurrent delete, preventing the stale set."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-design-cache",
+      "sectionId": "s-interview",
+      "prompt": "You are designing a caching layer for a read-heavy API that serves 100,000 requests per second. Walk through your design decisions: which caching pattern would you choose, where would the cache sit (client, CDN, application, database), what eviction policy, what invalidation strategy, and how would you handle cache failures?",
+      "referenceAnswer": "1. **Pattern:** Cache-aside at the application layer for flexibility. Add a CDN for static or semi-static responses.\n2. **Location:** Multi-tier \u2014 CDN for edge caching of public data, application-level Redis/Memcached for user-specific data, possibly a local in-process cache (e.g., LRU with short TTL) for extremely hot keys.\n3. **Eviction:** LRU with a reasonable max-memory limit. Consider LFU if the access pattern has a stable hot set.\n4. **Invalidation:** TTL-based (e.g., 60s) for acceptable staleness. Event-driven invalidation (publish cache-delete on write) for data that must be fresh. Request coalescing to prevent stampedes on popular key expiry.\n5. **Failure handling:** The cache is not the source of truth \u2014 on cache failure, fall back to the database. Use circuit breakers on cache calls to avoid blocking the request path if the cache cluster is down. Monitor hit rate; a sudden drop signals a problem."
+    },
+    {
+      "id": "ar-invalidation-tradeoffs",
+      "sectionId": "s-invalidation",
+      "prompt": "Explain the trade-offs between TTL-based invalidation and event-driven invalidation. Under what circumstances would you choose one over the other?",
+      "referenceAnswer": "**TTL-based:** Simple to implement \u2014 set an expiry and the cache handles cleanup. No coupling between writer and cache. Downside: data can be stale for up to the TTL duration. Works well when slight staleness is acceptable (product catalog, public profiles, configuration).\n\n**Event-driven:** Writer publishes an invalidation event (delete or update) to the cache on every write. Near-real-time freshness. Downside: tighter coupling between write path and cache infrastructure. Missed events cause indefinitely stale data unless combined with a background TTL. More complex to implement (need a message bus or change-data-capture pipeline). Choose event-driven when freshness is critical (financial data, inventory counts, session state).\n\nIn practice, many systems use both: event-driven invalidation for fast consistency plus a background TTL as a safety net against missed events."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "latency-and-throughput",
+    "load-balancing",
+    "database-replication-and-partitioning"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Kleppmann, Martin. Designing Data-Intensive Applications, O'Reilly, 2017. Chapter 5: Replication (caching context).",
+    "Nishtala et al. Scaling Memcache at Facebook. NSDI 2013.",
+    "https://redis.io/docs/latest/develop/clients/client-side-caching/",
+    "https://aws.amazon.com/caching/best-practices/",
+    "https://en.wikipedia.org/wiki/Cache_replacement_policies"
+  ]
+}

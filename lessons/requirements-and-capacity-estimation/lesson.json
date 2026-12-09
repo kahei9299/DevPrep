@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "id": "requirements-and-capacity-estimation",
+  "title": "Requirements and Capacity Estimation",
+  "difficulty": "beginner",
+  "domain": "system-design",
+  "topic": "Requirements and Capacity Estimation",
+  "tags": [
+    "system-design",
+    "capacity-estimation",
+    "latency",
+    "throughput"
+  ],
+  "sections": [
+    {
+      "id": "s-requirements",
+      "title": "Gathering Requirements"
+    },
+    {
+      "id": "s-estimation",
+      "title": "Back-of-the-Envelope Estimation"
+    },
+    {
+      "id": "s-numbers",
+      "title": "Numbers Every Engineer Should Know"
+    },
+    {
+      "id": "s-capacity",
+      "title": "Capacity Planning"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Framework"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-func-vs-nonfunc",
+      "sectionId": "s-requirements",
+      "type": "mcq",
+      "stem": "Which of the following is a **non-functional** requirement for a URL shortening service?",
+      "options": [
+        "The system must redirect short URLs to their original long URLs",
+        "Users must be able to create custom short URL aliases",
+        "The system must handle 10,000 redirects per second with p99 latency under 50 ms",
+        "The system must track the number of clicks per short URL"
+      ],
+      "correctIndex": 2,
+      "explanation": "Non-functional requirements describe quality attributes \u2014 performance, scalability, availability, latency \u2014 rather than what the system does. Options A, C, and D describe features (functional requirements). Option B specifies a performance target (throughput and latency), which is a non-functional requirement."
+    },
+    {
+      "id": "q-powers-of-two",
+      "sectionId": "s-estimation",
+      "type": "mcq",
+      "stem": "Approximately how many bytes is 1 TB?",
+      "options": [
+        "2^30 bytes (about 10^9)",
+        "2^40 bytes (about 10^12)",
+        "2^50 bytes (about 10^15)",
+        "2^20 bytes (about 10^6)"
+      ],
+      "correctIndex": 1,
+      "explanation": "1 TB = 2^40 bytes \u2248 10^12 bytes. The progression is: KB = 2^10, MB = 2^20, GB = 2^30, TB = 2^40, PB = 2^50. Each step multiplies by 1024 (\u2248 10^3), so the powers-of-ten approximation shifts by 3 each time."
+    },
+    {
+      "id": "q-latency-numbers",
+      "sectionId": "s-numbers",
+      "type": "mcq",
+      "stem": "Which ordering of operations from fastest to slowest is correct?",
+      "options": [
+        "L1 cache reference \u2192 main memory reference \u2192 L2 cache reference \u2192 HDD seek \u2192 SSD random read",
+        "L2 cache reference \u2192 L1 cache reference \u2192 SSD random read \u2192 main memory reference \u2192 HDD seek",
+        "L1 cache reference \u2192 L2 cache reference \u2192 main memory reference \u2192 SSD random read \u2192 HDD seek",
+        "Main memory reference \u2192 L1 cache reference \u2192 L2 cache reference \u2192 SSD random read \u2192 HDD seek"
+      ],
+      "correctIndex": 2,
+      "explanation": "The correct order from Jeff Dean's latency numbers is: L1 cache (~1 ns) \u2192 L2 cache (~4 ns) \u2192 main memory (~100 ns) \u2192 SSD random read (~150 \u03bcs) \u2192 HDD seek (~10 ms). Each level in the memory hierarchy trades speed for capacity. Note the massive jumps: memory is ~100\u00d7 slower than L1 cache, SSD is ~1000\u00d7 slower than memory, and HDD is ~100\u00d7 slower than SSD."
+    },
+    {
+      "id": "q-dau-to-qps",
+      "sectionId": "s-capacity",
+      "type": "scenario",
+      "stem": "You are designing a social media feed service. The product team tells you:\n\n- 100 million daily active users (DAU)\n- Each user refreshes their feed an average of 10 times per day\n- Peak traffic is roughly 3\u00d7 the average\n\nWhat is the approximate peak queries per second (QPS) for the feed service?",
+      "options": [
+        "About 12,000 QPS \u2014 (100M \u00d7 10) / 86,400",
+        "About 35,000 QPS \u2014 (100M \u00d7 10) / 86,400 \u00d7 3",
+        "About 350,000 QPS \u2014 (100M \u00d7 10) / 8,640 \u00d7 3",
+        "About 1,000,000 QPS \u2014 100M / 100"
+      ],
+      "correctIndex": 1,
+      "explanation": "Average QPS = (100M \u00d7 10 requests) / 86,400 seconds per day \u2248 1,000,000,000 / 86,400 \u2248 11,574 QPS. Peak QPS = 11,574 \u00d7 3 \u2248 34,722 \u2248 35,000 QPS. The key steps: (1) compute total daily requests, (2) divide by seconds in a day (86,400), (3) multiply by the peak factor. Option B gives the average, not peak. Options C and D use incorrect denominators."
+    },
+    {
+      "id": "q-storage-estimation",
+      "sectionId": "s-capacity",
+      "type": "mcq",
+      "stem": "A messaging service stores 50 million messages per day. Each message averages 200 bytes of text plus 50 bytes of metadata. How much raw storage does the service need per year (before replication)?",
+      "options": [
+        "About 1.4 TB per year",
+        "About 460 GB per year",
+        "About 46 TB per year",
+        "About 4.6 TB per year"
+      ],
+      "correctIndex": 3,
+      "explanation": "Per day: 50M messages \u00d7 250 bytes = 12.5 GB. Per year: 12.5 GB \u00d7 365 \u2248 4,562 GB \u2248 4.6 TB. This is before replication (typically 3\u00d7), compression, and indexing overhead. In interviews, round aggressively: 50M \u00d7 250B \u2248 12.5 GB/day, ~4.5 TB/year. Option B is off by 10\u00d7, option C by 10\u00d7 in the other direction, and option D assumes only text without metadata."
+    },
+    {
+      "id": "q-read-write-ratio",
+      "sectionId": "s-capacity",
+      "type": "mcq",
+      "stem": "A system has a 100:1 read-to-write ratio and handles 10,000 total requests per second. How many are writes?",
+      "options": [
+        "Approximately 100 writes per second",
+        "Approximately 1,000 writes per second",
+        "Approximately 10 writes per second",
+        "Approximately 10,000 writes per second"
+      ],
+      "correctIndex": 0,
+      "explanation": "With a 100:1 read-to-write ratio, for every write there are 100 reads, making 101 total requests per write. So writes = 10,000 / 101 \u2248 99 \u2248 100 writes/sec, and reads \u2248 9,900/sec. In practice, the ratio is an approximation, so rounding to 100 writes/sec is appropriate. Option B incorrectly divides by 10, and option C divides by 1,000."
+    },
+    {
+      "id": "q-interview-mistake",
+      "sectionId": "s-interview",
+      "type": "mcq",
+      "stem": "Which of the following is the most common mistake candidates make during the requirements-gathering phase of a system design interview?",
+      "options": [
+        "Jumping straight into component design without clarifying scope and constraints",
+        "Spending too much time asking clarifying questions about edge cases",
+        "Writing down requirements in a bulleted list on the whiteboard",
+        "Asking about the expected number of users"
+      ],
+      "correctIndex": 0,
+      "explanation": "The most common and costly mistake is diving into architecture (drawing boxes and arrows) before understanding what the system needs to do, how much traffic it handles, and what the key constraints are. Without requirements, candidates design systems that solve the wrong problem or miss critical constraints. Options B and D describe good interview practices. Option C is a neutral organizational choice."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-estimate-twitter",
+      "sectionId": "s-capacity",
+      "prompt": "Estimate the storage requirements for a Twitter-like service with 300 million monthly active users. State your assumptions about tweet frequency, tweet size, media attachments, and retention period. Walk through the calculation step by step.",
+      "referenceAnswer": "Assumptions: 300M MAU, ~100M DAU posting, average 2 tweets/day, ~280 bytes text + 50 bytes metadata per tweet, 10% include a 200 KB image.\n\nText storage per day: 200M tweets \u00d7 330 bytes \u2248 66 GB/day.\nImage storage per day: 20M tweets \u00d7 200 KB \u2248 4 TB/day.\nTotal per day: ~4.07 TB/day (images dominate).\nPer year: ~1.5 PB/year.\nWith 3\u00d7 replication: ~4.5 PB/year.\n\nKey insight: media storage dominates text by orders of magnitude. The text alone is manageable (~24 TB/year), but images and video drive infrastructure costs."
+    },
+    {
+      "id": "ar-requirements-practice",
+      "sectionId": "s-requirements",
+      "prompt": "You are asked to design a ride-sharing service like Uber. List 5 functional requirements and 3 non-functional requirements. For each non-functional requirement, specify a concrete, measurable target.",
+      "referenceAnswer": "Functional: (1) Riders can request a ride by specifying pickup and destination. (2) The system matches riders with nearby available drivers. (3) Drivers can accept or decline ride requests. (4) Both riders and drivers see real-time location tracking during a trip. (5) The system calculates and charges the fare after trip completion.\n\nNon-functional: (1) Matching latency: a driver must be matched within 30 seconds of a ride request in 99% of cases (p99 < 30s). (2) Availability: the matching service must maintain 99.99% uptime (< 52 minutes downtime/year). (3) Location update throughput: the system must handle 1 million GPS updates per second (assuming 500K concurrent active trips updating every 2 seconds)."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "latency-and-throughput"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Xu, Alex. System Design Interview \u2013 An Insider's Guide, Vol. 1, Chapter 2: Back-of-the-Envelope Estimation.",
+    "Dean, Jeff. 'Latency Numbers Every Programmer Should Know.' (2012, updated by Colin Scott).",
+    "Kleppmann, Martin. Designing Data-Intensive Applications, Chapter 1: Reliable, Scalable, and Maintainable Applications.",
+    "https://en.wikipedia.org/wiki/Non-functional_requirement"
+  ]
+}

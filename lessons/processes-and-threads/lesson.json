@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "id": "processes-and-threads",
+  "title": "Processes and Threads",
+  "difficulty": "intermediate",
+  "domain": "cs-fundamentals",
+  "topic": "Processes and Threads",
+  "tags": [
+    "os",
+    "process",
+    "thread",
+    "scheduling",
+    "context-switching",
+    "concurrency",
+    "deadlock",
+    "synchronization"
+  ],
+  "sections": [
+    {
+      "id": "s-processes",
+      "title": "Processes"
+    },
+    {
+      "id": "s-threads",
+      "title": "Threads"
+    },
+    {
+      "id": "s-scheduling",
+      "title": "CPU Scheduling"
+    },
+    {
+      "id": "s-context",
+      "title": "Context Switching"
+    },
+    {
+      "id": "s-sync",
+      "title": "Synchronization and Deadlocks"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Patterns"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-process-isolation",
+      "sectionId": "s-processes",
+      "type": "mcq",
+      "stem": "What happens when a process attempts to access a virtual address that is not mapped in its page table?",
+      "options": [
+        "The access succeeds because all virtual addresses are always backed by physical memory",
+        "The CPU silently returns zero for the read",
+        "The process is immediately killed without any OS involvement",
+        "The MMU raises a page fault, and the OS either loads the page from disk or terminates the process with a segmentation fault"
+      ],
+      "correctIndex": 3,
+      "explanation": "Virtual memory is enforced by the MMU. When a process accesses an unmapped virtual address, the MMU raises a page fault exception. The OS page fault handler then decides the outcome: if the address belongs to a valid but not-yet-loaded region (e.g., a memory-mapped file or demand-paged segment), the OS loads the page from disk and resumes execution. If the address is truly invalid, the OS delivers a segmentation fault (SIGSEGV on Unix) to the process."
+    },
+    {
+      "id": "q-fork-output",
+      "sectionId": "s-processes",
+      "type": "code-output",
+      "stem": "What does this C program print? (Assume `fork()` succeeds.)\n\n```c\n#include <stdio.h>\n#include <unistd.h>\n\nint main() {\n    int x = 1;\n    if (fork() == 0) {\n        x += 1;\n    } else {\n        x += 2;\n    }\n    printf(\"%d\\n\", x);\n    return 0;\n}\n```",
+      "options": [
+        "3 only",
+        "2 and 3 (in either order, one per process)",
+        "2 only",
+        "1 and 3"
+      ],
+      "correctIndex": 1,
+      "explanation": "fork() creates a child process with a copy of the parent's address space. Both processes start with x = 1. The child (fork returns 0) executes x += 1, printing 2. The parent (fork returns child PID > 0) executes x += 2, printing 3. Each process has its own copy of x, so both printf calls execute independently. The order of output depends on scheduling."
+    },
+    {
+      "id": "q-thread-shared",
+      "sectionId": "s-threads",
+      "type": "mcq",
+      "stem": "Which of the following is NOT shared between threads of the same process?",
+      "options": [
+        "The call stack and stack pointer",
+        "The heap (dynamically allocated memory)",
+        "Global variables and static data",
+        "Open file descriptors"
+      ],
+      "correctIndex": 0,
+      "explanation": "Each thread has its own stack (and therefore its own stack pointer and local variables). The heap, global/static data, open file descriptors, and the code segment are shared among all threads within a process. This shared-memory model is what makes threads lightweight compared to processes, but also what makes concurrent programming error-prone \u2014 shared mutable state requires explicit synchronization."
+    },
+    {
+      "id": "q-scheduling-perf",
+      "sectionId": "s-scheduling",
+      "type": "perf",
+      "stem": "A system runs two types of workloads: interactive GUI applications that need low response time, and batch data-processing jobs that need high throughput.\n\n**Approach A:** Use a fixed time quantum of 100 ms for all tasks (round-robin).\n**Approach B:** Use a multi-level feedback queue where interactive tasks get shorter quanta at higher priority and batch jobs get longer quanta at lower priority.\n\nWhich approach provides better overall system responsiveness for the interactive workloads?",
+      "options": [
+        "Approach A \u2014 equal time slices are fairer and prevent starvation, ensuring interactive tasks always run promptly",
+        "Approach B \u2014 interactive tasks run at higher priority with shorter quanta, reducing their response time, while batch jobs still progress at lower priority with longer quanta that reduce context-switch overhead for throughput",
+        "They are equivalent \u2014 the total CPU time available is the same regardless of scheduling policy",
+        "Approach B \u2014 but only if the system has more than one CPU core"
+      ],
+      "correctIndex": 1,
+      "explanation": "Multi-level feedback queues (MLFQ) address the fundamental tension between responsiveness and throughput. Interactive tasks typically use only a small fraction of their quantum (they block on I/O quickly), so they remain at high priority and get scheduled promptly. Batch jobs consume full quanta, sink to lower queues, and receive longer time slices \u2014 reducing context-switch overhead while still making progress. Round-robin with a fixed 100 ms quantum forces interactive tasks to wait behind CPU-bound batch jobs, increasing response latency. This is why modern schedulers (Linux CFS, Windows WDDM) use priority-based designs rather than pure round-robin."
+    },
+    {
+      "id": "q-context-switch-cost",
+      "sectionId": "s-context",
+      "type": "mcq",
+      "stem": "Which of the following is typically the most significant performance cost of a context switch between two processes (not threads of the same process)?",
+      "options": [
+        "TLB flush and subsequent TLB misses when the new process begins executing, causing additional page table walks",
+        "Saving and restoring the general-purpose CPU registers",
+        "Switching the kernel stack pointer",
+        "Updating the process state in the PCB from running to ready"
+      ],
+      "correctIndex": 0,
+      "explanation": "Saving/restoring registers involves a fixed, small number of operations (tens of nanoseconds). The historically dominant cost of a process-to-process context switch is TLB management: each process has its own virtual address space, so without mitigation, TLB entries become invalid and must be refilled through page table walks as the new process touches memory. These TLB misses cause main-memory accesses, adding microseconds of latency. Modern processors mitigate this with PCID (Process Context Identifiers, x86) or ASIDs (ARM), which tag TLB entries by address space so a full flush is not required on every switch \u2014 but TLB capacity is still shared across processes, so a switch still causes capacity misses as the new process's working set displaces cached translations. The cost depends on hardware, OS support for PCID/ASID, and the working set sizes involved \u2014 typical ranges are 1\u201310 \u00b5s. Thread-to-thread switches within the same process avoid this cost entirely because threads share the same address space."
+    },
+    {
+      "id": "q-deadlock-conditions",
+      "sectionId": "s-sync",
+      "type": "mcq",
+      "stem": "According to the Coffman conditions, deadlock requires all four conditions to hold simultaneously. Which of the following is NOT one of the four necessary conditions for deadlock?",
+      "options": [
+        "Hold and wait \u2014 a thread holds one resource while waiting for another",
+        "Mutual exclusion \u2014 at least one resource is held in a non-sharable mode",
+        "Priority inversion \u2014 a lower-priority thread holds a resource needed by a higher-priority thread",
+        "Circular wait \u2014 a cycle exists in the resource allocation graph"
+      ],
+      "correctIndex": 2,
+      "explanation": "The four Coffman conditions for deadlock are: (1) Mutual exclusion, (2) Hold and wait, (3) No preemption (resources cannot be forcibly taken), and (4) Circular wait. Priority inversion is a separate scheduling problem where a medium-priority thread prevents a high-priority thread from running by preempting the low-priority thread that holds a needed lock. Priority inversion can be solved with priority inheritance or priority ceiling protocols, independent of deadlock prevention."
+    },
+    {
+      "id": "q-scenario-trading",
+      "sectionId": "s-interview",
+      "type": "scenario",
+      "stem": "You are designing a low-latency trading system that processes market data updates from an exchange feed. The system must:\n\n- Parse incoming UDP packets (market data)\n- Update an in-memory order book\n- Run strategy logic that reads the order book and may generate orders\n- Send orders via a TCP connection\n\nAll steps must complete within 10 microseconds of packet arrival. The system runs on a 16-core server.\n\nWhich threading model would you choose for the critical path?",
+      "options": [
+        "A thread pool with a work-stealing scheduler \u2014 automatically balances load across cores",
+        "One thread per stage (parser, order book, strategy, sender) communicating via lock-free queues \u2014 maximises pipeline parallelism",
+        "A single-threaded event loop on a pinned, isolated CPU core \u2014 avoids all context-switch and synchronization overhead on the hot path",
+        "Multiple threads sharing the order book with a reader-writer lock \u2014 allows concurrent reads from strategy threads"
+      ],
+      "correctIndex": 2,
+      "explanation": "At a 10-microsecond latency target, context switches (typically 1\u201310 \u00b5s depending on hardware and working set) and cache misses matter. A single-threaded event loop on an isolated CPU core (using isolcpus + CPU affinity via taskset/cpuset) minimises: (1) context switches \u2014 isolcpus prevents the scheduler from placing other tasks on the core, though kernel threads and interrupts may still preempt briefly; CPU pinning alone (without isolcpus) reduces but does not eliminate preemption, (2) synchronization overhead \u2014 no locks on the hot path, (3) inter-core cache coherence traffic. The pipeline model (option B) is a viable alternative used by some firms \u2014 it can overlap parsing with strategy execution \u2014 but adds inter-stage communication latency (even lock-free queues cause cache-line bouncing between cores). Thread pools and reader-writer locks introduce latency variance incompatible with the stated budget. In practice, both single-threaded and pipelined architectures are used in production HFT systems; the choice depends on the specific latency budget, workload structure, and hardware topology."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-process-vs-thread",
+      "sectionId": "s-threads",
+      "prompt": "Draw a diagram (or describe in detail) showing two threads within a single process. Label which memory regions are shared and which are per-thread. Then explain why creating a new thread is cheaper than creating a new process.",
+      "referenceAnswer": "Shared between threads: code segment, heap, global/static data, open file descriptors, signal handlers, memory-mapped regions. Per-thread: stack, registers (including program counter and stack pointer), thread-local storage, signal mask.\n\nThread creation is cheaper because:\n1. No new address space \u2014 no need to copy or create page tables (fork must at minimum set up copy-on-write mappings for the entire address space).\n2. No TLB flush \u2014 threads share the same virtual address space.\n3. Minimal kernel state \u2014 a thread needs only a new stack, register set, and thread control block, not a full PCB with separate file descriptor table, signal disposition, etc.\n4. On Linux, `clone()` with CLONE_VM | CLONE_FS | CLONE_FILES creates a thread by sharing nearly everything; `fork()` must duplicate these structures even with copy-on-write."
+    },
+    {
+      "id": "ar-deadlock-solution",
+      "sectionId": "s-sync",
+      "prompt": "Two threads need to acquire locks A and B. Thread 1 acquires A then B; Thread 2 acquires B then A. Explain step by step how deadlock occurs, then describe two different strategies to prevent it. For each strategy, explain which Coffman condition it breaks.",
+      "referenceAnswer": "Deadlock scenario:\n1. Thread 1 acquires lock A.\n2. Thread 2 acquires lock B.\n3. Thread 1 tries to acquire lock B \u2014 blocks (held by Thread 2).\n4. Thread 2 tries to acquire lock A \u2014 blocks (held by Thread 1).\n5. Neither can proceed \u2014 circular wait.\n\nPrevention strategy 1 \u2014 Lock ordering (breaks circular wait): Define a global order on locks (e.g., always acquire A before B). Both threads acquire A first, then B. Thread 2 must change to acquire A then B. Now no cycle can form.\n\nPrevention strategy 2 \u2014 Try-lock with backoff (breaks hold-and-wait): Instead of blocking on the second lock, use trylock. If the second lock is unavailable, release the first lock, back off, and retry. This ensures a thread never holds one lock while indefinitely waiting for another.\n\nAlternative: Lock-free data structures eliminate mutual exclusion entirely using atomic compare-and-swap operations, but are significantly more complex to implement correctly."
+    },
+    {
+      "id": "ar-explain-cfs",
+      "sectionId": "s-scheduling",
+      "prompt": "Explain the key idea behind Linux's Completely Fair Scheduler (CFS) to an interviewer. What data structure does it use, why, and how does it decide which task runs next?",
+      "referenceAnswer": "CFS aims to give each runnable task an equal share of CPU time, proportional to its weight (derived from nice value). Key idea: track each task's 'virtual runtime' (vruntime) \u2014 the amount of CPU time it has received, scaled by its weight. The task with the smallest vruntime is the most 'underserved' and runs next.\n\nData structure: A red-black tree keyed by vruntime. The leftmost node (smallest vruntime) is the next task to run. Insertion and removal are O(log n). CFS caches a pointer to the leftmost node for O(1) scheduling decisions.\n\nWhy a red-black tree: It provides O(log n) insert/delete while maintaining sorted order, allowing efficient selection of the minimum-vruntime task. Unlike a priority queue (heap), it also supports efficient removal of arbitrary nodes (needed when tasks block or change priority).\n\nTime slice: CFS does not use fixed time quanta. Instead, it computes a 'target latency' (e.g., 6 ms \u00d7 number of runnable tasks) and divides it proportionally by weight. Higher-weight tasks get longer slices but their vruntime advances more slowly, so they don't starve lower-weight tasks."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "big-o-complexity-analysis"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Silberschatz, Galvin, Gagne. Operating System Concepts, 10th ed., Chapters 3\u20137.",
+    "Tanenbaum, Bos. Modern Operating Systems, 4th ed., Chapters 2\u20136.",
+    "Love, Robert. Linux Kernel Development, 3rd ed., Chapters 3\u20134 (Process Management, Process Scheduling).",
+    "https://man7.org/linux/man-pages/man2/fork.2.html",
+    "https://man7.org/linux/man-pages/man2/clone.2.html",
+    "https://www.kernel.org/doc/html/latest/scheduler/sched-design-CFS.html"
+  ]
+}

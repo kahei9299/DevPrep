@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "id": "latency-and-throughput",
+  "title": "Latency and Throughput",
+  "difficulty": "beginner",
+  "domain": "system-design",
+  "topic": "Latency and Throughput",
+  "tags": [
+    "system-design",
+    "latency",
+    "throughput",
+    "networking",
+    "cache-efficiency"
+  ],
+  "sections": [
+    {
+      "id": "s-definitions",
+      "title": "Latency and Throughput Defined"
+    },
+    {
+      "id": "s-latency-sources",
+      "title": "Sources of Latency"
+    },
+    {
+      "id": "s-percentiles",
+      "title": "Percentiles and Tail Latency"
+    },
+    {
+      "id": "s-throughput",
+      "title": "Measuring and Improving Throughput"
+    },
+    {
+      "id": "s-tradeoffs",
+      "title": "Latency-Throughput Trade-offs"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Applications"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-latency-def",
+      "sectionId": "s-definitions",
+      "type": "mcq",
+      "stem": "Which of the following best describes latency in a networked system?",
+      "options": [
+        "The number of requests a server can handle per second",
+        "The total time elapsed from when a request is sent until the response is fully received",
+        "The maximum bandwidth available on a network link",
+        "The amount of data transferred per unit of time"
+      ],
+      "correctIndex": 1,
+      "explanation": "Latency is the total time for a single operation from start to finish \u2014 the delay between initiating a request and receiving the complete response. Throughput (options B and D) measures how many operations or how much data the system processes per unit time. Bandwidth (option C) is the theoretical maximum data rate of a link, not the observed delay."
+    },
+    {
+      "id": "q-bandwidth-vs-throughput",
+      "sectionId": "s-definitions",
+      "type": "mcq",
+      "stem": "A network link has 1 Gbps bandwidth. Under heavy load, the measured throughput is 600 Mbps. Which statement best explains the difference?",
+      "options": [
+        "Throughput is always exactly half of bandwidth due to full-duplex overhead",
+        "Bandwidth and throughput are synonyms \u2014 the 600 Mbps measurement is simply an error",
+        "Bandwidth is the theoretical maximum capacity of the link; throughput is the actual observed data rate, reduced by protocol overhead, congestion, and packet loss",
+        "Bandwidth measures latency while throughput measures data volume"
+      ],
+      "correctIndex": 2,
+      "explanation": "Bandwidth is the maximum theoretical capacity of a link. Throughput is the actual rate of successful data delivery, which is always less than or equal to bandwidth due to protocol headers, retransmissions, congestion control, and application-level overhead. The two are related but distinct metrics."
+    },
+    {
+      "id": "q-latency-numbers",
+      "sectionId": "s-latency-sources",
+      "type": "mcq",
+      "stem": "Rank these operations from fastest to slowest in a typical modern system:\n\n1. L1 cache reference\n2. SSD random read\n3. Main memory (DRAM) reference\n4. Round trip within the same datacenter",
+      "options": [
+        "1 \u2192 3 \u2192 2 \u2192 4 (L1 cache, DRAM, SSD, datacenter RTT)",
+        "1 \u2192 2 \u2192 3 \u2192 4 (L1 cache, SSD, DRAM, datacenter RTT)",
+        "3 \u2192 1 \u2192 2 \u2192 4 (DRAM, L1 cache, SSD, datacenter RTT)",
+        "1 \u2192 3 \u2192 4 \u2192 2 (L1 cache, DRAM, datacenter RTT, SSD)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Approximate latencies: L1 cache reference \u2248 1 ns, main memory reference \u2248 100 ns, SSD random read \u2248 100 \u00b5s (100,000 ns), datacenter round trip \u2248 500 \u00b5s (500,000 ns). Each jump is roughly 100\u20131000\u00d7 slower. These numbers, originally compiled by Jeff Dean, are essential for back-of-envelope capacity estimation."
+    },
+    {
+      "id": "q-percentile-interpretation",
+      "sectionId": "s-percentiles",
+      "type": "scenario",
+      "stem": "A web service reports these latency percentiles for a particular endpoint:\n\n- p50 = 12 ms\n- p95 = 45 ms\n- p99 = 320 ms\n\nThe SLO requires p99 latency \u2264 200 ms. The team proposes adding a local cache that would reduce p50 to 2 ms by serving most requests from memory. The cache has no effect on requests that miss (they still hit the database). Which assessment is most accurate?",
+      "options": [
+        "The cache will likely not fix the SLO violation \u2014 the p99 is dominated by the slowest 1% of requests (cache misses, database timeouts, GC pauses), and caching the common case does not reduce tail latency",
+        "The cache will fix the SLO because reducing p50 by 10 ms will proportionally reduce p99 by a similar factor",
+        "The SLO is met because p50 and p95 are both well under 200 ms, and p99 is a statistical outlier that can be ignored",
+        "The cache will make the SLO violation worse because it adds an extra hop for every request"
+      ],
+      "correctIndex": 0,
+      "explanation": "The stem specifies 'the cache has no effect on requests that miss' \u2014 tail latency here is caused by distinct slow paths (database timeouts, GC pauses, lock contention), not by the same code path occasionally being slow. Caching the common case eliminates fast requests from the population but does not make slow requests faster, so p99 remains dominated by those slow paths. If tail latency were instead caused by a random event affecting any request (e.g., a GC pause equally likely on hits and misses), caching would help by reducing the number of requests exposed. The question rules this out by stating the cache does not affect misses. To fix p99, the team must investigate the specific causes of slow-path latency \u2014 a separate problem from optimising the common case."
+    },
+    {
+      "id": "q-littles-law",
+      "sectionId": "s-throughput",
+      "type": "mcq",
+      "stem": "Little's Law states: L = \u03bb \u00d7 W (average items in system = arrival rate \u00d7 average time per item). A web server handles requests with an average latency of 50 ms. The server can maintain at most 100 concurrent connections. According to Little's Law, what is the maximum throughput?",
+      "options": [
+        "50 requests per second (100 / 2 = 50)",
+        "5,000 requests per second (100 / 0.02 = 5,000)",
+        "2,000 requests per second (100 / 0.05 = 2,000)",
+        "100 requests per second (one request per connection per second)"
+      ],
+      "correctIndex": 2,
+      "explanation": "Little's Law applies to any stable (steady-state) system. Here, '100 concurrent connections' means 100 in-flight requests being actively processed \u2014 not 100 idle open sockets. From Little's Law: \u03bb = L / W = 100 in-flight requests / 0.05 seconds = 2,000 req/s. Each connection completes a request every 50 ms (20 req/s), and 100 \u00d7 20 = 2,000 req/s. The key assumption is that the system is in steady state: arrivals balance departures, and the average concurrency is stable at 100. If connections sit idle or queue, the effective L is lower."
+    },
+    {
+      "id": "q-batching-tradeoff",
+      "sectionId": "s-tradeoffs",
+      "type": "perf",
+      "stem": "A message processing system can operate in two modes:\n\n**Mode A:** Process each message individually as it arrives. Latency per message: 2 ms. Maximum throughput: 500 msg/s.\n\n**Mode B:** Batch messages into groups of 50, process the batch in one operation. Batch processing time: 20 ms. Maximum throughput: 2,500 msg/s.\n\nCompare the latency characteristics of the two modes under load.",
+      "options": [
+        "Both modes have identical latency because the total work per message is the same",
+        "Mode B has both better latency and better throughput because 20 ms / 50 messages = 0.4 ms per message",
+        "Mode A has better throughput because it can start processing immediately without waiting for a batch",
+        "Mode B has 5\u00d7 higher throughput but worse latency \u2014 at peak rate (2,500 msg/s) each batch fills in 20 ms, adding up to 20 ms wait plus 20 ms processing for up to 40 ms per-message latency vs 2 ms in Mode A; under lighter load the batch wait grows further"
+      ],
+      "correctIndex": 3,
+      "explanation": "Batching is the classic latency-throughput trade-off. Mode B amortises fixed costs (connection setup, disk seeks, syscall overhead) across 50 messages, achieving 5\u00d7 higher throughput. However, each individual message must wait for the batch to fill before processing begins. At peak throughput (2,500 msg/s), a batch of 50 fills in 20 ms, adding 10 ms average wait (up to 20 ms worst case) to the 20 ms processing time \u2014 giving up to 40 ms per-message latency. This assumes sequential fill-then-process; if the system pipelines (processing batch N while filling batch N+1), steady-state latency improves because the fill wait overlaps with the previous batch's processing. Under lighter load, the wait time grows proportionally unless a timeout flushes partial batches. The 0.4 ms figure in option B is the amortised processing cost, not the latency experienced by any individual message."
+    },
+    {
+      "id": "q-hft-latency",
+      "sectionId": "s-interview",
+      "type": "scenario",
+      "stem": "A trading firm is building a market data processing pipeline. Requirements:\n\n- Receive market data updates via UDP multicast\n- Process each update and potentially generate an order\n- End-to-end latency budget (data received \u2192 order sent): < 10 \u00b5s\n\nWhich architectural decisions are most aligned with this latency budget?",
+      "options": [
+        "High-throughput message queue (Kafka) for reliable delivery, horizontal scaling across multiple servers, eventual consistency for state",
+        "Kernel bypass networking (DPDK/RDMA), busy-wait polling instead of interrupts, pre-allocated memory pools, single-threaded hot path with CPU pinning, no heap allocation on the critical path",
+        "Thread-per-connection model with the OS TCP stack, connection pooling, and a garbage-collected language runtime (Java with G1 GC)",
+        "Microservice architecture with gRPC between components, Kubernetes for orchestration, and a service mesh for observability"
+      ],
+      "correctIndex": 1,
+      "explanation": "At sub-10 \u00b5s latency budgets, every system call, memory allocation, context switch, and cache miss is significant. Kernel bypass eliminates the kernel networking stack: DPDK is a userspace networking framework for high-speed packet processing, while RDMA provides remote memory access and is more common in cluster interconnects; Solarflare OpenOnload is a socket-accelerator overlay. Busy-wait polling avoids interrupt latency. CPU pinning (combined with isolcpus or cgroup cpusets) reduces context switches \u2014 pinning alone does not fully prevent them, as the kernel may still schedule work on the core without isolation. Pre-allocated memory pools eliminate allocator overhead. These are standard techniques in HFT/low-latency systems. The other options involve layers (message queues, service meshes, GC pauses) that each individually add latency far exceeding the 10 \u00b5s budget."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-latency-numbers",
+      "sectionId": "s-latency-sources",
+      "prompt": "From memory, list the approximate latencies for: L1 cache hit, L2 cache hit, main memory access, SSD random read, HDD random read, same-datacenter round trip, and cross-continent round trip. For each, give the order of magnitude in nanoseconds or milliseconds.",
+      "referenceAnswer": "Approximate values (order of magnitude): L1 cache: ~1 ns. L2 cache: ~4\u201310 ns. Main memory (DRAM): ~100 ns. SSD random read: ~100 \u00b5s (100,000 ns). HDD random seek: ~10 ms (10,000,000 ns). Same-datacenter RTT: ~500 \u00b5s. Cross-continent RTT: ~100\u2013150 ms. The key insight is each level is roughly 10\u20131000\u00d7 slower than the previous. These numbers drive fundamental design decisions: caching is effective because memory is 1000\u00d7 faster than SSD; CDNs work because same-datacenter is 200\u2013300\u00d7 faster than cross-continent."
+    },
+    {
+      "id": "ar-littles-law",
+      "sectionId": "s-throughput",
+      "prompt": "Explain Little's Law in your own words. Then apply it: a database connection pool has 20 connections, and the average query takes 25 ms. What is the maximum query throughput? What happens if average query time doubles to 50 ms?",
+      "referenceAnswer": "Little's Law: in any stable system, the average number of items in the system equals the arrival rate times the average time each item spends in the system (L = \u03bb \u00d7 W). Rearranging: \u03bb = L / W. With 20 connections and 25 ms per query: \u03bb = 20 / 0.025 = 800 queries/sec. If query time doubles to 50 ms: \u03bb = 20 / 0.050 = 400 queries/sec \u2014 throughput halves. To maintain 800 qps at 50 ms latency, the pool needs 40 connections (L = 800 \u00d7 0.05 = 40). This shows why latency degradation directly reduces throughput at fixed concurrency, and why connection pool sizing is a function of both target throughput and expected latency."
+    },
+    {
+      "id": "ar-tail-latency",
+      "sectionId": "s-percentiles",
+      "prompt": "A service has a p99 latency of 500 ms but a p50 of 5 ms. A single user request fans out to 20 backend calls in parallel. What is the probability that the user experiences at least one call exceeding the p99 threshold? What does this imply for system design?",
+      "referenceAnswer": "If each backend call independently has a 1% chance of exceeding p99, the probability that ALL 20 calls are fast is 0.99^20 \u2248 0.818. So the probability of at least one slow call is 1 - 0.818 \u2248 18.2%. Nearly 1 in 5 user requests will experience tail latency. With 50 fan-out calls, it rises to 1 - 0.99^50 \u2248 39.5%. This is the tail-at-scale problem (described by Jeff Dean and Luiz Barroso). It means services that fan out must have much tighter per-component tail latency than the user-facing SLO, or use hedged requests (sending redundant calls and taking the fastest response) to mitigate it."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "requirements-and-capacity-estimation"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Dean, Jeff and Barroso, Luiz Andr\u00e9. The Tail at Scale. Communications of the ACM, 56(2), 2013.",
+    "Kleppmann, Martin. Designing Data-Intensive Applications. O'Reilly, 2017. Chapter 1: Reliable, Scalable, and Maintainable Applications.",
+    "https://colin-scott.github.io/personal_website/research/interactive_latency.html",
+    "Little, John D.C. A Proof for the Queuing Formula: L = \u03bbW. Operations Research, 9(3), 1961.",
+    "https://en.wikipedia.org/wiki/Little%27s_law"
+  ]
+}

@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "id": "tcp-and-udp",
+  "title": "TCP and UDP",
+  "difficulty": "intermediate",
+  "domain": "cs-fundamentals",
+  "topic": "Networking",
+  "tags": [
+    "networking",
+    "tcp",
+    "udp",
+    "sockets",
+    "latency",
+    "throughput"
+  ],
+  "sections": [
+    {
+      "id": "s-overview",
+      "title": "Transport Layer Overview"
+    },
+    {
+      "id": "s-tcp",
+      "title": "TCP: Reliable Stream Delivery"
+    },
+    {
+      "id": "s-udp",
+      "title": "UDP: Lightweight Datagrams"
+    },
+    {
+      "id": "s-comparison",
+      "title": "TCP vs UDP Trade-offs"
+    },
+    {
+      "id": "s-sockets",
+      "title": "Socket Programming Basics"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Patterns"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-transport-role",
+      "sectionId": "s-overview",
+      "type": "mcq",
+      "stem": "What is the primary role of the transport layer (Layer 4) in the OSI model?",
+      "options": [
+        "Route packets between networks using IP addresses",
+        "Provide end-to-end communication between processes on different hosts, using port numbers for multiplexing",
+        "Manage physical transmission of bits over a wire or wireless medium",
+        "Translate domain names to IP addresses"
+      ],
+      "correctIndex": 1,
+      "explanation": "The transport layer provides end-to-end process-to-process communication. It uses port numbers to multiplex connections so that multiple applications on the same host can communicate simultaneously. Routing is the network layer's job (Layer 3). Physical transmission is Layer 1. DNS is an application-layer service."
+    },
+    {
+      "id": "q-handshake",
+      "sectionId": "s-tcp",
+      "type": "mcq",
+      "stem": "During TCP's three-way handshake, what is the correct sequence of segment flags exchanged between client and server?",
+      "options": [
+        "Client sends SYN \u2192 Server replies SYN+ACK \u2192 Client sends ACK",
+        "Client sends SYN \u2192 Server replies ACK \u2192 Client sends SYN+ACK",
+        "Client sends ACK \u2192 Server replies SYN \u2192 Client sends SYN+ACK",
+        "Client sends SYN+ACK \u2192 Server replies SYN \u2192 Client sends ACK"
+      ],
+      "correctIndex": 0,
+      "explanation": "The three-way handshake is: (1) Client sends a SYN segment with its initial sequence number. (2) Server responds with SYN+ACK, acknowledging the client's SYN and providing its own initial sequence number. (3) Client sends ACK, acknowledging the server's SYN. After this, the connection is established and data can flow in both directions."
+    },
+    {
+      "id": "q-udp-header",
+      "sectionId": "s-udp",
+      "type": "mcq",
+      "stem": "The UDP header is exactly 8 bytes and contains four fields. Which of the following is NOT a field in the UDP header?",
+      "options": [
+        "Length",
+        "Source port",
+        "Destination port",
+        "Sequence number"
+      ],
+      "correctIndex": 3,
+      "explanation": "The UDP header contains exactly four 16-bit fields: source port, destination port, length, and checksum. There is no sequence number \u2014 that is a TCP concept. UDP's minimal header is part of what makes it lightweight: 8 bytes for UDP vs. 20 bytes minimum for TCP."
+    },
+    {
+      "id": "q-perf-hft",
+      "sectionId": "s-comparison",
+      "type": "perf",
+      "stem": "A high-frequency trading firm needs to distribute real-time market data updates to multiple trading servers within the same data center. Each update is a small packet (< 100 bytes) and must arrive with the lowest possible latency. Lost updates are tolerable because the next update supersedes the previous one.\n\nWhich transport protocol is more appropriate and why?",
+      "options": [
+        "TCP with Nagle's algorithm enabled \u2014 it batches small packets efficiently to reduce network overhead",
+        "TCP \u2014 its reliability guarantees ensure no market data is ever lost, which is critical for trading accuracy",
+        "UDP \u2014 it avoids TCP's handshake, acknowledgement, and retransmission overhead, delivering lower per-packet latency when data loss is acceptable",
+        "UDP \u2014 but only because it supports multicast, which TCP does not; latency is equivalent otherwise"
+      ],
+      "correctIndex": 2,
+      "explanation": "UDP is preferred here for two reasons: (1) It has no connection setup (no three-way handshake), no acknowledgements, no retransmission delays, and no congestion control \u2014 all of which reduce latency. (2) The question specifies superseding updates where the next value overwrites the previous, so loss of an intermediate update is harmless. TCP's retransmission would actually be harmful: by the time a lost packet is retransmitted, its data is obsolete. Note: not all market data tolerates loss equally \u2014 incremental order-book updates (add/modify/cancel) require gap detection and recovery because a missed message leaves the book inconsistent. The question's loss-tolerance assumption applies specifically to superseding top-of-book data. Multicast (option D) is a valid secondary benefit, but the primary advantage is reduced latency. Nagle's algorithm (option C) would increase latency by buffering small packets \u2014 the opposite of what is wanted."
+    },
+    {
+      "id": "q-code-socket",
+      "sectionId": "s-sockets",
+      "type": "code-output",
+      "stem": "What does the following Python 3 code print?\n\n```python\nimport socket\ns = socket.socket(socket.AF_INET, socket.SOCK_STREAM)\nprint(s.type == socket.SOCK_STREAM)\ns.close()\n\nu = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\nprint(u.type == socket.SOCK_STREAM)\nu.close()\n```",
+      "options": [
+        "True\nFalse",
+        "True\nTrue",
+        "False\nTrue",
+        "False\nFalse"
+      ],
+      "correctIndex": 0,
+      "explanation": "socket.SOCK_STREAM creates a TCP socket and socket.SOCK_DGRAM creates a UDP socket. The first comparison checks if a TCP socket's type equals SOCK_STREAM \u2014 True. The second checks if a UDP socket's type equals SOCK_STREAM \u2014 False, because a DGRAM socket's type is SOCK_DGRAM. Note: on some Linux kernels, s.type may include extra flags (e.g., SOCK_CLOEXEC), but in standard Python 3 on common platforms, this comparison works as expected."
+    },
+    {
+      "id": "q-scenario-ordering",
+      "sectionId": "s-tcp",
+      "type": "scenario",
+      "stem": "An application sends data in three TCP segments: A (seq 1000, 500 bytes), B (seq 1500, 500 bytes), and C (seq 2000, 500 bytes). Due to network reordering, they arrive at the receiver in order C, A, B.\n\nHow does TCP present this data to the receiving application via recv()?",
+      "options": [
+        "TCP delivers each segment's payload to the application in network arrival order: C, A, B",
+        "TCP buffers out-of-order segments and delivers a contiguous byte stream to the application in the original sequence order \u2014 bytes 1000\u20132499 in order \u2014 as contiguous ranges become available",
+        "TCP drops segment C because it arrived before A, and requests retransmission of all three",
+        "TCP delivers A's bytes immediately when A arrives, then waits for B and C and delivers both at once"
+      ],
+      "correctIndex": 1,
+      "explanation": "TCP provides an ordered byte stream, not ordered messages or segments \u2014 the application sees a continuous sequence of bytes with no segment boundaries. When C (seq 2000) arrives first, TCP buffers it because bytes 1000\u20131999 are missing. When A (seq 1000) arrives, the receiver may deliver bytes 1000\u20131499 immediately to the application (they are now contiguous from the stream's perspective), but bytes 2000\u20132499 from C still cannot be delivered because B's bytes (1500\u20131999) are missing. When B arrives, the gap is filled and bytes 1500\u20132499 become deliverable. The key insight: TCP may deliver available contiguous bytes incrementally rather than waiting for all segments. Segment boundaries are invisible to the application \u2014 recv() may return any contiguous portion of the byte stream."
+    },
+    {
+      "id": "q-flow-vs-congestion",
+      "sectionId": "s-interview",
+      "type": "mcq",
+      "stem": "What is the difference between TCP flow control and TCP congestion control?",
+      "options": [
+        "Flow control uses the congestion window; congestion control uses the receive window",
+        "Flow control manages the network path capacity; congestion control manages the receiver's buffer capacity",
+        "Flow control prevents the sender from overwhelming the receiver's buffer (receiver-advertised window); congestion control prevents the sender from overwhelming the network (congestion window)",
+        "They are the same mechanism \u2014 both use the sliding window to regulate data flow"
+      ],
+      "correctIndex": 2,
+      "explanation": "Flow control is a receiver-side mechanism: the receiver advertises how much buffer space it has (the receive window, rwnd), and the sender must not send more than rwnd unacknowledged bytes. Congestion control is a network-side mechanism: the sender maintains a congestion window (cwnd) that grows and shrinks based on detected network congestion (packet loss, ECN marks). The effective sending window is min(rwnd, cwnd). This distinction is a classic interview question because it tests understanding of two independent rate-limiting mechanisms in TCP."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-handshake",
+      "sectionId": "s-tcp",
+      "prompt": "Draw or describe the TCP three-way handshake from memory. For each step, state: which side sends it, what flags are set, and what sequence/acknowledgement numbers are exchanged. Then explain why a two-way handshake would be insufficient.",
+      "referenceAnswer": "1. Client \u2192 Server: SYN, seq=x (client's ISN). No ACK flag.\n2. Server \u2192 Client: SYN+ACK, seq=y (server's ISN), ack=x+1.\n3. Client \u2192 Server: ACK, seq=x+1, ack=y+1.\n\nA two-way handshake would be insufficient because the server would not know that the client received its initial sequence number. This could lead to half-open connections: if the client's initial SYN was a delayed duplicate, the server would open a connection that the client never intended. The third ACK confirms both sides have synchronized their sequence numbers."
+    },
+    {
+      "id": "ar-choose-protocol",
+      "sectionId": "s-comparison",
+      "prompt": "For each of these applications, decide whether TCP or UDP is more appropriate and explain why in one sentence: (a) a web browser loading an HTML page, (b) a live video conferencing call, (c) a DNS resolver query, (d) an online multiplayer game sending player position updates 60 times per second.",
+      "referenceAnswer": "(a) TCP \u2014 the browser needs every byte of HTML delivered correctly and in order; loss would corrupt the page.\n(b) UDP \u2014 live video tolerates minor packet loss (a dropped frame), but cannot tolerate the latency spikes from TCP retransmission.\n(c) UDP \u2014 DNS queries are single request-response exchanges; the application-level timeout and retry is simpler and faster than establishing a TCP connection (though DNS does fall back to TCP for large responses >512 bytes).\n(d) UDP \u2014 position updates are sent so frequently that a lost packet is immediately superseded by the next one; TCP retransmission would cause head-of-line blocking and stale data."
+    },
+    {
+      "id": "ar-socket-server",
+      "sectionId": "s-sockets",
+      "prompt": "Write pseudocode for a simple TCP echo server that accepts one connection at a time, reads a message, sends it back, and closes the connection. Include all socket API calls in order (socket, bind, listen, accept, recv, send, close).",
+      "referenceAnswer": "1. s = socket(AF_INET, SOCK_STREAM)\n2. s.bind(('0.0.0.0', 8080))\n3. s.listen(backlog=5)\n4. Loop:\n   a. conn, addr = s.accept()     // blocks until a client connects\n   b. data = conn.recv(1024)       // read up to 1024 bytes\n   c. conn.send(data)              // echo it back\n   d. conn.close()                 // close client connection\n5. s.close()                       // cleanup (unreachable in infinite loop without signal handling)"
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [],
+  "exerciseSlugs": [],
+  "references": [
+    "Fall, Kevin R.; Stevens, W. Richard. TCP/IP Illustrated, Volume 1: The Protocols, 2nd ed. Addison-Wesley, 2011. Chapters 12\u201324.",
+    "Kurose, Ross. Computer Networking: A Top-Down Approach, 8th ed. Pearson, 2021. Chapter 3.",
+    "RFC 793 \u2014 Transmission Control Protocol (IETF, 1981).",
+    "RFC 768 \u2014 User Datagram Protocol (IETF, 1980).",
+    "https://en.wikipedia.org/wiki/Transmission_Control_Protocol",
+    "https://en.wikipedia.org/wiki/User_Datagram_Protocol",
+    "https://docs.python.org/3/library/socket.html"
+  ]
+}

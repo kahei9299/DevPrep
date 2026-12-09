@@ -3,17 +3,47 @@
   "title": "CS Fundamentals",
   "description": "Core computer science concepts for technical interview preparation. Covers data structures, algorithms, complexity analysis, operating systems, networking, databases, and software engineering fundamentals.",
   "topic-order": [
-    "Arrays and Strings",
+    "Big-O Complexity Analysis",
+    "Arrays and Memory Layout",
     "Hash Maps and Sets",
     "Linked Lists",
-    "Stacks and Queues"
+    "Stacks and Queues",
+    "Trees and Binary Search Trees",
+    "Graphs",
+    "Heaps and Priority Queues",
+    "Sorting and Searching",
+    "Dynamic Programming",
+    "Recursion and Backtracking",
+    "Bit Manipulation",
+    "Tries",
+    "Union-Find and Disjoint Sets",
+    "Sliding Window and Two Pointers",
+    "Computer Architecture",
+    "Processes and Threads",
+    "Networking",
+    "Database Fundamentals",
+    "Software Engineering Fundamentals"
   ],
   "lessons-of-topic": {
-    "Arrays and Strings": [],
-    "Hash Maps and Sets": [
-      "hash-maps-and-sets"
-    ],
+    "Big-O Complexity Analysis": ["big-o-complexity-analysis"],
+    "Arrays and Memory Layout": ["arrays-and-memory-layout"],
+    "Hash Maps and Sets": ["hash-maps-and-sets"],
     "Linked Lists": [],
-    "Stacks and Queues": []
+    "Stacks and Queues": [],
+    "Trees and Binary Search Trees": [],
+    "Graphs": [],
+    "Heaps and Priority Queues": [],
+    "Sorting and Searching": [],
+    "Dynamic Programming": [],
+    "Recursion and Backtracking": [],
+    "Bit Manipulation": [],
+    "Tries": [],
+    "Union-Find and Disjoint Sets": [],
+    "Sliding Window and Two Pointers": [],
+    "Computer Architecture": [],
+    "Processes and Threads": ["processes-and-threads"],
+    "Networking": ["tcp-and-udp"],
+    "Database Fundamentals": [],
+    "Software Engineering Fundamentals": []
   }
 }
