@@ -99,6 +99,7 @@ static string display_output(TreeNode* root) {
 static string display_output(const string &s) { return s; }
 static string display_output(const char *s) { return string(s); }
 static string display_output(int val) { return to_string(val); }
+static string display_output(unsigned int val) { return to_string(static_cast<int>(val)); }
 static string display_output(long long val) { return to_string(val); }
 static string display_output(bool val) { return val ? "true" : "false"; }
 static string display_output(const vector<int> &v) {

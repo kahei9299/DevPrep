@@ -35,10 +35,7 @@ class Marker {
     }
 
     public boolean isCorrect(int a, int b, int c, String output) {
-        String expected = longestDiverseString(a, b, c);
-        if (!isValidHappyString(a, b, c, expected)) {
-            return false;
-        }
-        return expected.equals(output);
+        int expectedLen = longestDiverseString(a, b, c).length();
+        return isValidHappyString(a, b, c, output) && output.length() == expectedLen;
     }
 }

@@ -1,0 +1,1754 @@
+{
+  "two-sum": {
+    "status": "accepted",
+    "passedTc": 31,
+    "totalTc": 31,
+    "sourceHash": "168d9332698ce500",
+    "timestamp": "2026-12-09T11:54:43.048Z"
+  },
+  "coin-change": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "c3bc135551b380a2",
+    "timestamp": "2026-12-09T12:21:28.769Z"
+  },
+  "detect-squares": {
+    "status": "accepted",
+    "passedTc": 59,
+    "totalTc": 59,
+    "sourceHash": "ef8e81d58029a2a9",
+    "timestamp": "2026-12-09T12:29:48.805Z"
+  },
+  "find-median-from-data-stream": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "ff5594f0d88b479b",
+    "timestamp": "2026-12-09T12:12:52.080Z"
+  },
+  "serialize-and-deserialize-binary-tree": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "10d4ce820a5bbc45",
+    "timestamp": "2026-12-09T12:11:14.188Z"
+  },
+  "concatenation-of-array": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "4913239c0ce3a549",
+    "timestamp": "2026-12-09T11:54:14.402Z"
+  },
+  "contains-duplicate": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "32a51aa460ee7929",
+    "timestamp": "2026-12-09T11:54:29.479Z"
+  },
+  "valid-anagram": {
+    "status": "accepted",
+    "passedTc": 25,
+    "totalTc": 25,
+    "sourceHash": "8d934589bf279cad",
+    "timestamp": "2026-12-09T11:54:35.510Z"
+  },
+  "longest-common-prefix": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "b672978328598f30",
+    "timestamp": "2026-12-09T11:54:53.600Z"
+  },
+  "group-anagrams": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "8edfa7ee2a1214a6",
+    "timestamp": "2026-12-09T11:54:58.122Z"
+  },
+  "remove-element": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "7d92fadc0941088f",
+    "timestamp": "2026-12-09T11:55:08.668Z"
+  },
+  "majority-element": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "095e63137e1c4d9b",
+    "timestamp": "2026-12-09T11:55:20.723Z"
+  },
+  "design-hashset": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "8fb185a39f50b26b",
+    "timestamp": "2026-12-09T11:55:32.783Z"
+  },
+  "design-hashmap": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "0fbae708b33ca8eb",
+    "timestamp": "2026-12-09T11:55:46.350Z"
+  },
+  "sort-an-array": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "98ac21e2d72fff27",
+    "timestamp": "2026-12-09T11:55:59.920Z"
+  },
+  "sort-colors": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "d217a6b728c9da9d",
+    "timestamp": "2026-12-09T11:56:13.482Z"
+  },
+  "top-k-frequent-elements": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "5b10292da769654c",
+    "timestamp": "2026-12-09T11:56:18.009Z"
+  },
+  "encode-and-decode-strings": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "7df707bc6f860adb",
+    "timestamp": "2026-12-09T11:56:25.539Z"
+  },
+  "range-sum-query-2d-immutable": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "7ce1afe9baa2838d",
+    "timestamp": "2026-12-09T11:56:36.080Z"
+  },
+  "product-of-array-except-self": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "5a2f3d42a64a2aa2",
+    "timestamp": "2026-12-09T11:56:45.128Z"
+  },
+  "valid-sudoku": {
+    "status": "accepted",
+    "passedTc": 62,
+    "totalTc": 62,
+    "sourceHash": "d3ff23135a229652",
+    "timestamp": "2026-12-09T11:56:52.664Z"
+  },
+  "longest-consecutive-sequence": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "36c9a43bd6899610",
+    "timestamp": "2026-12-09T11:57:00.197Z"
+  },
+  "best-time-to-buy-and-sell-stock-ii": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "902aaca9963f0bc9",
+    "timestamp": "2026-12-09T11:57:12.253Z"
+  },
+  "majority-element-ii": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "284849ecd7eb868d",
+    "timestamp": "2026-12-09T11:57:25.808Z"
+  },
+  "subarray-sum-equals-k": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "ea826c13fdc25bd3",
+    "timestamp": "2026-12-09T11:57:37.860Z"
+  },
+  "first-missing-positive": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "12e049afbb0d3c37",
+    "timestamp": "2026-12-09T11:57:49.925Z"
+  },
+  "reverse-string": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "8f5977d147b68601",
+    "timestamp": "2026-12-09T11:57:55.951Z"
+  },
+  "valid-palindrome": {
+    "status": "accepted",
+    "passedTc": 25,
+    "totalTc": 25,
+    "sourceHash": "fec232841163ba51",
+    "timestamp": "2026-12-09T11:58:00.473Z"
+  },
+  "valid-palindrome-ii": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "e85ffe684f3b09de",
+    "timestamp": "2026-12-09T11:58:06.501Z"
+  },
+  "merge-strings-alternately": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "1866399955d75e57",
+    "timestamp": "2026-12-09T11:58:12.525Z"
+  },
+  "merge-sorted-array": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "3b0a0a9572c06c79",
+    "timestamp": "2026-12-09T11:58:20.052Z"
+  },
+  "remove-duplicates-from-sorted-array": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "b1983888f97a5df9",
+    "timestamp": "2026-12-09T11:58:26.076Z"
+  },
+  "two-sum-ii-input-array-is-sorted": {
+    "status": "accepted",
+    "passedTc": 62,
+    "totalTc": 62,
+    "sourceHash": "53f9c5fc83d99e64",
+    "timestamp": "2026-12-09T11:58:36.624Z"
+  },
+  "3sum": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "9d237b56329db1c7",
+    "timestamp": "2026-12-09T11:58:41.147Z"
+  },
+  "4sum": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "e298e4d5fe196f29",
+    "timestamp": "2026-12-09T11:58:48.675Z"
+  },
+  "rotate-array": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "2961ee78a0f8d504",
+    "timestamp": "2026-12-09T11:58:54.701Z"
+  },
+  "container-with-most-water": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "56d559bd11a9bdce",
+    "timestamp": "2026-12-09T11:59:06.757Z"
+  },
+  "boats-to-save-people": {
+    "status": "accepted",
+    "passedTc": 31,
+    "totalTc": 31,
+    "sourceHash": "f91ee754d14c7187",
+    "timestamp": "2026-12-09T11:59:14.287Z"
+  },
+  "trapping-rain-water": {
+    "status": "accepted",
+    "passedTc": 61,
+    "totalTc": 61,
+    "sourceHash": "1c2cf11c0eb96ee9",
+    "timestamp": "2026-12-09T11:59:24.830Z"
+  },
+  "contains-duplicate-ii": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "ce5875cbe07e362c",
+    "timestamp": "2026-12-09T11:59:32.358Z"
+  },
+  "best-time-to-buy-and-sell-stock": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "aa105c4bea3d55ad",
+    "timestamp": "2026-12-09T11:59:41.398Z"
+  },
+  "longest-substring-without-repeating-characters": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "d1e53e2d9108c3b5",
+    "timestamp": "2026-12-09T11:59:47.426Z"
+  },
+  "longest-repeating-character-replacement": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "d0c8cfd1cb070a5f",
+    "timestamp": "2026-12-09T11:59:53.453Z"
+  },
+  "permutation-in-string": {
+    "status": "accepted",
+    "passedTc": 52,
+    "totalTc": 52,
+    "sourceHash": "dee2b82def6cb604",
+    "timestamp": "2026-12-09T12:00:03.999Z"
+  },
+  "minimum-size-subarray-sum": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "c2f1e377e184f5de",
+    "timestamp": "2026-12-09T12:00:10.027Z"
+  },
+  "find-k-closest-elements": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "cb80485c3860f440",
+    "timestamp": "2026-12-09T12:00:17.558Z"
+  },
+  "minimum-window-substring": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "c6002b6d9f87e608",
+    "timestamp": "2026-12-09T12:00:22.073Z"
+  },
+  "sliding-window-maximum": {
+    "status": "accepted",
+    "passedTc": 52,
+    "totalTc": 52,
+    "sourceHash": "af78795d2a50038a",
+    "timestamp": "2026-12-09T12:00:35.615Z"
+  },
+  "baseball-game": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "67a88ed9afbc5fa6",
+    "timestamp": "2026-12-09T12:00:49.149Z"
+  },
+  "valid-parentheses": {
+    "status": "accepted",
+    "passedTc": 25,
+    "totalTc": 25,
+    "sourceHash": "7920789e011dcc2d",
+    "timestamp": "2026-12-09T12:00:53.664Z"
+  },
+  "implement-stack-using-queues": {
+    "status": "wrong_answer",
+    "passedTc": 12,
+    "totalTc": 32,
+    "sourceHash": "8206b5da6d9dbf58",
+    "timestamp": "2026-12-09T12:00:59.683Z"
+  },
+  "implement-queue-using-stacks": {
+    "status": "wrong_answer",
+    "passedTc": 12,
+    "totalTc": 32,
+    "sourceHash": "55d89c75c5dcb589",
+    "timestamp": "2026-12-09T12:01:05.703Z"
+  },
+  "min-stack": {
+    "status": "accepted",
+    "passedTc": 62,
+    "totalTc": 62,
+    "sourceHash": "eda63073b73495c6",
+    "timestamp": "2026-12-09T12:01:16.252Z"
+  },
+  "evaluate-reverse-polish-notation": {
+    "status": "accepted",
+    "passedTc": 62,
+    "totalTc": 62,
+    "sourceHash": "13e0bdcafd8d844f",
+    "timestamp": "2026-12-09T12:01:26.794Z"
+  },
+  "asteroid-collision": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "4252ee0dce0d4403",
+    "timestamp": "2026-12-09T12:01:41.863Z"
+  },
+  "daily-temperatures": {
+    "status": "accepted",
+    "passedTc": 63,
+    "totalTc": 63,
+    "sourceHash": "37b42ecf705742b9",
+    "timestamp": "2026-12-09T12:01:52.411Z"
+  },
+  "online-stock-span": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "f18cc6a19c5da740",
+    "timestamp": "2026-12-09T12:02:07.472Z"
+  },
+  "car-fleet": {
+    "status": "accepted",
+    "passedTc": 62,
+    "totalTc": 62,
+    "sourceHash": "baa335fcd95346be",
+    "timestamp": "2026-12-09T12:02:18.017Z"
+  },
+  "simplify-path": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "0e7ca7f3219be3f7",
+    "timestamp": "2026-12-09T12:02:27.055Z"
+  },
+  "decode-string": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "26681d57f6267b33",
+    "timestamp": "2026-12-09T12:02:40.598Z"
+  },
+  "maximum-frequency-stack": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "a6f3bc36b0399ebd",
+    "timestamp": "2026-12-09T12:02:57.176Z"
+  },
+  "largest-rectangle-in-histogram": {
+    "status": "accepted",
+    "passedTc": 61,
+    "totalTc": 61,
+    "sourceHash": "fb6db77b6ac80523",
+    "timestamp": "2026-12-09T12:03:07.722Z"
+  },
+  "generate-parentheses": {
+    "status": "accepted",
+    "passedTc": 50,
+    "totalTc": 50,
+    "sourceHash": "291490d944ca65e5",
+    "timestamp": "2026-12-09T12:03:15.255Z"
+  },
+  "binary-search": {
+    "status": "accepted",
+    "passedTc": 51,
+    "totalTc": 51,
+    "sourceHash": "ace51842ed4f15e6",
+    "timestamp": "2026-12-09T12:03:22.791Z"
+  },
+  "search-insert-position": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "44ad64716febe485",
+    "timestamp": "2026-12-09T12:03:30.320Z"
+  },
+  "guess-number-higher-or-lower": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "54b35d2887743357",
+    "timestamp": "2026-12-09T12:03:37.848Z"
+  },
+  "sqrtx": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "f44315c8047939fa",
+    "timestamp": "2026-12-09T12:03:43.871Z"
+  },
+  "search-a-2d-matrix": {
+    "status": "accepted",
+    "passedTc": 51,
+    "totalTc": 51,
+    "sourceHash": "5eb1f56f9ec72937",
+    "timestamp": "2026-12-09T12:03:54.418Z"
+  },
+  "koko-eating-bananas": {
+    "status": "accepted",
+    "passedTc": 51,
+    "totalTc": 51,
+    "sourceHash": "964faec8bfb8c57c",
+    "timestamp": "2026-12-09T12:04:01.951Z"
+  },
+  "capacity-to-ship-packages-within-d-days": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "5ed47bbbf43fbe51",
+    "timestamp": "2026-12-09T12:04:13.998Z"
+  },
+  "find-minimum-in-rotated-sorted-array": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "5c967b5452d7a328",
+    "timestamp": "2026-12-09T12:04:26.049Z"
+  },
+  "search-in-rotated-sorted-array": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "8a8022e868786598",
+    "timestamp": "2026-12-09T12:04:35.084Z"
+  },
+  "search-in-rotated-sorted-array-ii": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "ffbbc85a9635d58a",
+    "timestamp": "2026-12-09T12:04:41.110Z"
+  },
+  "time-based-key-value-store": {
+    "status": "accepted",
+    "passedTc": 51,
+    "totalTc": 51,
+    "sourceHash": "fbfe424ace9d0718",
+    "timestamp": "2026-12-09T12:04:51.662Z"
+  },
+  "split-array-largest-sum": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "48b4aca40754cf5d",
+    "timestamp": "2026-12-09T12:04:57.689Z"
+  },
+  "median-of-two-sorted-arrays": {
+    "status": "accepted",
+    "passedTc": 51,
+    "totalTc": 51,
+    "sourceHash": "fb07b07f4ecf232c",
+    "timestamp": "2026-12-09T12:05:08.228Z"
+  },
+  "find-in-mountain-array": {
+    "status": "accepted",
+    "passedTc": 35,
+    "totalTc": 35,
+    "sourceHash": "2368a816257265fb",
+    "timestamp": "2026-12-09T12:05:21.792Z"
+  },
+  "reverse-linked-list": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "067b89f8ab6c254c",
+    "timestamp": "2026-12-09T12:05:38.355Z"
+  },
+  "merge-two-sorted-lists": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "a044fedde0e868e8",
+    "timestamp": "2026-12-09T12:05:45.883Z"
+  },
+  "linked-list-cycle": {
+    "status": "wrong_answer",
+    "passedTc": 31,
+    "totalTc": 31,
+    "sourceHash": "acdc56b81dbe9559",
+    "timestamp": "2026-12-09T12:05:51.901Z"
+  },
+  "reorder-list": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "6c8a4b439ab165f4",
+    "timestamp": "2026-12-09T12:06:09.977Z"
+  },
+  "remove-nth-node-from-end-of-list": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "f354568d22e74d59",
+    "timestamp": "2026-12-09T12:06:17.508Z"
+  },
+  "copy-list-with-random-pointer": {
+    "status": "accepted",
+    "passedTc": 54,
+    "totalTc": 54,
+    "sourceHash": "f191a602e009f6fc",
+    "timestamp": "2026-12-09T12:06:31.061Z"
+  },
+  "add-two-numbers": {
+    "status": "accepted",
+    "passedTc": 54,
+    "totalTc": 54,
+    "sourceHash": "f58007b5b82b56e2",
+    "timestamp": "2026-12-09T12:06:41.608Z"
+  },
+  "find-the-duplicate-number": {
+    "status": "accepted",
+    "passedTc": 57,
+    "totalTc": 57,
+    "sourceHash": "ccd402e63464cdb9",
+    "timestamp": "2026-12-09T12:06:55.164Z"
+  },
+  "reverse-linked-list-ii": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "251a293a9cdecea9",
+    "timestamp": "2026-12-09T12:07:10.232Z"
+  },
+  "design-circular-queue": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "7429bb2f9a3be2a9",
+    "timestamp": "2026-12-09T12:07:23.789Z"
+  },
+  "lru-cache": {
+    "status": "accepted",
+    "passedTc": 55,
+    "totalTc": 55,
+    "sourceHash": "9a8912f36857ea41",
+    "timestamp": "2026-12-09T12:07:34.354Z"
+  },
+  "lfu-cache": {
+    "status": "accepted",
+    "passedTc": 31,
+    "totalTc": 31,
+    "sourceHash": "1ec82518216cb81d",
+    "timestamp": "2026-12-09T12:07:44.894Z"
+  },
+  "merge-k-sorted-lists": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "c06bd9e68b1453cd",
+    "timestamp": "2026-12-09T12:07:52.420Z"
+  },
+  "reverse-nodes-in-k-group": {
+    "status": "accepted",
+    "passedTc": 57,
+    "totalTc": 57,
+    "sourceHash": "6b43405aae47d11f",
+    "timestamp": "2026-12-09T12:08:05.969Z"
+  },
+  "binary-tree-inorder-traversal": {
+    "status": "accepted",
+    "passedTc": 31,
+    "totalTc": 31,
+    "sourceHash": "00ea769605b58a09",
+    "timestamp": "2026-12-09T12:08:13.498Z"
+  },
+  "binary-tree-preorder-traversal": {
+    "status": "accepted",
+    "passedTc": 31,
+    "totalTc": 31,
+    "sourceHash": "59d391bd94bdc93a",
+    "timestamp": "2026-12-09T12:08:21.027Z"
+  },
+  "binary-tree-postorder-traversal": {
+    "status": "accepted",
+    "passedTc": 31,
+    "totalTc": 31,
+    "sourceHash": "967eac3319abc2d6",
+    "timestamp": "2026-12-09T12:08:28.554Z"
+  },
+  "invert-binary-tree": {
+    "status": "accepted",
+    "passedTc": 31,
+    "totalTc": 31,
+    "sourceHash": "de820a837bf9ef57",
+    "timestamp": "2026-12-09T12:08:33.077Z"
+  },
+  "maximum-depth-of-binary-tree": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "76fb38b97f06ac35",
+    "timestamp": "2026-12-09T12:08:40.603Z"
+  },
+  "diameter-of-binary-tree": {
+    "status": "accepted",
+    "passedTc": 57,
+    "totalTc": 57,
+    "sourceHash": "d3fe8cf7e7580783",
+    "timestamp": "2026-12-09T12:08:54.156Z"
+  },
+  "balanced-binary-tree": {
+    "status": "accepted",
+    "passedTc": 57,
+    "totalTc": 57,
+    "sourceHash": "0447afe83de9ee3c",
+    "timestamp": "2026-12-09T12:09:07.704Z"
+  },
+  "same-tree": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "51562729b1a7f258",
+    "timestamp": "2026-12-09T12:09:15.231Z"
+  },
+  "subtree-of-another-tree": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "22d18d84d747644c",
+    "timestamp": "2026-12-09T12:09:22.754Z"
+  },
+  "lowest-common-ancestor-of-a-binary-search-tree": {
+    "status": "accepted",
+    "passedTc": 33,
+    "totalTc": 33,
+    "sourceHash": "d2771c4028f414f9",
+    "timestamp": "2026-12-09T12:09:30.283Z"
+  },
+  "insert-into-a-binary-search-tree": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "b27a4a84755a0b09",
+    "timestamp": "2026-12-09T12:09:37.815Z"
+  },
+  "delete-node-in-a-bst": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "cdd44d848831d329",
+    "timestamp": "2026-12-09T12:09:45.345Z"
+  },
+  "binary-tree-level-order-traversal": {
+    "status": "accepted",
+    "passedTc": 31,
+    "totalTc": 31,
+    "sourceHash": "066ba83efcff1c73",
+    "timestamp": "2026-12-09T12:09:52.870Z"
+  },
+  "binary-tree-right-side-view": {
+    "status": "accepted",
+    "passedTc": 57,
+    "totalTc": 57,
+    "sourceHash": "b1cba21018cc3e3f",
+    "timestamp": "2026-12-09T12:10:06.426Z"
+  },
+  "construct-quad-tree": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "38cbd65e3274f959",
+    "timestamp": "2026-12-09T12:10:13.954Z"
+  },
+  "count-good-nodes-in-binary-tree": {
+    "status": "accepted",
+    "passedTc": 57,
+    "totalTc": 57,
+    "sourceHash": "9530ab2836faf00a",
+    "timestamp": "2026-12-09T12:10:27.506Z"
+  },
+  "validate-binary-search-tree": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "bec28ef1e36397a5",
+    "timestamp": "2026-12-09T12:10:33.532Z"
+  },
+  "kth-smallest-element-in-a-bst": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "b8241b546cb860d1",
+    "timestamp": "2026-12-09T12:10:41.059Z"
+  },
+  "construct-binary-tree-from-preorder-and-inorder-traversal": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "5b4346366c013734",
+    "timestamp": "2026-12-09T12:10:48.589Z"
+  },
+  "house-robber-iii": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "6d9feaaf9370906c",
+    "timestamp": "2026-12-09T12:10:54.615Z"
+  },
+  "delete-leaves-with-a-given-value": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "3c068a2fd4eac857",
+    "timestamp": "2026-12-09T12:11:02.138Z"
+  },
+  "binary-tree-maximum-path-sum": {
+    "status": "accepted",
+    "passedTc": 31,
+    "totalTc": 31,
+    "sourceHash": "5ba87cb9df2187bb",
+    "timestamp": "2026-12-09T12:11:09.669Z"
+  },
+  "kth-largest-element-in-a-stream": {
+    "status": "accepted",
+    "passedTc": 53,
+    "totalTc": 53,
+    "sourceHash": "df232bcb92b1dd46",
+    "timestamp": "2026-12-09T12:11:24.730Z"
+  },
+  "last-stone-weight": {
+    "status": "accepted",
+    "passedTc": 52,
+    "totalTc": 52,
+    "sourceHash": "82db8f1ec580d271",
+    "timestamp": "2026-12-09T12:11:35.270Z"
+  },
+  "k-closest-points-to-origin": {
+    "status": "accepted",
+    "passedTc": 52,
+    "totalTc": 52,
+    "sourceHash": "a943fcef18b55c60",
+    "timestamp": "2026-12-09T12:11:45.819Z"
+  },
+  "kth-largest-element-in-an-array": {
+    "status": "accepted",
+    "passedTc": 51,
+    "totalTc": 51,
+    "sourceHash": "8772d9a2328119ec",
+    "timestamp": "2026-12-09T12:11:56.351Z"
+  },
+  "task-scheduler": {
+    "status": "accepted",
+    "passedTc": 53,
+    "totalTc": 53,
+    "sourceHash": "ecc3070ca83d996b",
+    "timestamp": "2026-12-09T12:12:05.388Z"
+  },
+  "design-twitter": {
+    "status": "accepted",
+    "passedTc": 53,
+    "totalTc": 53,
+    "sourceHash": "5c6bf8a03455efa1",
+    "timestamp": "2026-12-09T12:12:15.935Z"
+  },
+  "single-threaded-cpu": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "35dbc89515fcfeeb",
+    "timestamp": "2026-12-09T12:12:29.491Z"
+  },
+  "reorganize-string": {
+    "status": "wrong_answer",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "6f401d73e0857156",
+    "timestamp": "2026-12-09T12:12:35.513Z"
+  },
+  "longest-happy-string": {
+    "status": "wrong_answer",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "ff60165a1fbafe79",
+    "timestamp": "2026-12-09T12:12:40.032Z"
+  },
+  "car-pooling": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "634be89bdbcfa345",
+    "timestamp": "2026-12-09T12:12:47.560Z"
+  },
+  "ipo": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "38bb01f8e42b7045",
+    "timestamp": "2026-12-09T12:12:59.607Z"
+  },
+  "sum-of-all-subset-xor-totals": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "837e376c0aa02e74",
+    "timestamp": "2026-12-09T12:13:07.136Z"
+  },
+  "subsets": {
+    "status": "accepted",
+    "passedTc": 51,
+    "totalTc": 51,
+    "sourceHash": "6ad00d2a5b6c0334",
+    "timestamp": "2026-12-09T12:13:14.667Z"
+  },
+  "combination-sum": {
+    "status": "accepted",
+    "passedTc": 53,
+    "totalTc": 53,
+    "sourceHash": "19daa8a9a4e14868",
+    "timestamp": "2026-12-09T12:13:25.204Z"
+  },
+  "combination-sum-ii": {
+    "status": "accepted",
+    "passedTc": 52,
+    "totalTc": 52,
+    "sourceHash": "5bcc1f0a315b1f15",
+    "timestamp": "2026-12-09T12:13:35.746Z"
+  },
+  "combinations": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "9ca372a77e7a2608",
+    "timestamp": "2026-12-09T12:13:43.274Z"
+  },
+  "permutations": {
+    "status": "accepted",
+    "passedTc": 53,
+    "totalTc": 53,
+    "sourceHash": "bb79c516acb78e34",
+    "timestamp": "2026-12-09T12:13:53.827Z"
+  },
+  "subsets-ii": {
+    "status": "accepted",
+    "passedTc": 53,
+    "totalTc": 53,
+    "sourceHash": "705b3d22830c3103",
+    "timestamp": "2026-12-09T12:14:04.371Z"
+  },
+  "permutations-ii": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "63bf76145ce0b2a7",
+    "timestamp": "2026-12-09T12:14:11.900Z"
+  },
+  "word-search": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "e9b83690c25e46a0",
+    "timestamp": "2026-12-09T12:14:19.431Z"
+  },
+  "palindrome-partitioning": {
+    "status": "accepted",
+    "passedTc": 53,
+    "totalTc": 53,
+    "sourceHash": "3321765b8102d709",
+    "timestamp": "2026-12-09T12:14:29.964Z"
+  },
+  "letter-combinations-of-a-phone-number": {
+    "status": "accepted",
+    "passedTc": 53,
+    "totalTc": 53,
+    "sourceHash": "e99e3e8a6d1f73df",
+    "timestamp": "2026-12-09T12:14:40.510Z"
+  },
+  "matchsticks-to-square": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "f5adecaaa04d9f4d",
+    "timestamp": "2026-12-09T12:14:48.038Z"
+  },
+  "partition-to-k-equal-sum-subsets": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "d4babd03b2fddfab",
+    "timestamp": "2026-12-09T12:14:54.062Z"
+  },
+  "n-queens": {
+    "status": "accepted",
+    "passedTc": 50,
+    "totalTc": 50,
+    "sourceHash": "ffaae9685369160c",
+    "timestamp": "2026-12-09T12:15:07.621Z"
+  },
+  "n-queens-ii": {
+    "status": "accepted",
+    "passedTc": 9,
+    "totalTc": 9,
+    "sourceHash": "1be2b9712c45c86e",
+    "timestamp": "2026-12-09T12:15:13.644Z"
+  },
+  "word-break-ii": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "065b83eddba7e975",
+    "timestamp": "2026-12-09T12:15:21.171Z"
+  },
+  "implement-trie-prefix-tree": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "ca944f04d2c3cb1d",
+    "timestamp": "2026-12-09T12:15:25.695Z"
+  },
+  "design-add-and-search-words-data-structure": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "6966c20f7c0a8b66",
+    "timestamp": "2026-12-09T12:15:33.223Z"
+  },
+  "extra-characters-in-a-string": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "c8b0f2abbe5cdf48",
+    "timestamp": "2026-12-09T12:15:40.748Z"
+  },
+  "word-search-ii": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "1889bb43382535ff",
+    "timestamp": "2026-12-09T12:15:48.279Z"
+  },
+  "island-perimeter": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "93878a8d7489eef5",
+    "timestamp": "2026-12-09T12:15:55.813Z"
+  },
+  "verifying-an-alien-dictionary": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "6c013ef199aed940",
+    "timestamp": "2026-12-09T12:16:03.344Z"
+  },
+  "find-the-town-judge": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "6fd4023dbe7c7d4f",
+    "timestamp": "2026-12-09T12:16:10.875Z"
+  },
+  "number-of-islands": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "38b0f71c46551d13",
+    "timestamp": "2026-12-09T12:16:15.396Z"
+  },
+  "max-area-of-island": {
+    "status": "accepted",
+    "passedTc": 53,
+    "totalTc": 53,
+    "sourceHash": "db66ac6bcf43b4d5",
+    "timestamp": "2026-12-09T12:16:25.942Z"
+  },
+  "clone-graph": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "f25309305c93d215",
+    "timestamp": "2026-12-09T12:16:30.468Z"
+  },
+  "walls-and-gates": {
+    "status": "accepted",
+    "passedTc": 53,
+    "totalTc": 53,
+    "sourceHash": "fc3a8ef26ef0e9b6",
+    "timestamp": "2026-12-09T12:16:41.017Z"
+  },
+  "rotting-oranges": {
+    "status": "accepted",
+    "passedTc": 53,
+    "totalTc": 53,
+    "sourceHash": "81f017a5d1eaaf0e",
+    "timestamp": "2026-12-09T12:16:51.565Z"
+  },
+  "pacific-atlantic-water-flow": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "e4b0d4e6ab390462",
+    "timestamp": "2026-12-09T12:16:59.095Z"
+  },
+  "surrounded-regions": {
+    "status": "accepted",
+    "passedTc": 53,
+    "totalTc": 53,
+    "sourceHash": "fe98152f090b4de6",
+    "timestamp": "2026-12-09T12:17:09.643Z"
+  },
+  "open-the-lock": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "b877230c22870dc5",
+    "timestamp": "2026-12-09T12:17:17.174Z"
+  },
+  "course-schedule": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "30a485e5af6cf6b8",
+    "timestamp": "2026-12-09T12:17:24.704Z"
+  },
+  "course-schedule-ii": {
+    "status": "accepted",
+    "passedTc": 54,
+    "totalTc": 54,
+    "sourceHash": "751eb61ddca71c2d",
+    "timestamp": "2026-12-09T12:17:35.248Z"
+  },
+  "graph-valid-tree": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "64b86f7f3e0b8875",
+    "timestamp": "2026-12-09T12:17:42.779Z"
+  },
+  "course-schedule-iv": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "7b4bc0576368216a",
+    "timestamp": "2026-12-09T12:17:50.312Z"
+  },
+  "number-of-connected-components-in-an-undirected-graph": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "6eb8cddfc804621c",
+    "timestamp": "2026-12-09T12:17:57.843Z"
+  },
+  "redundant-connection": {
+    "status": "accepted",
+    "passedTc": 53,
+    "totalTc": 53,
+    "sourceHash": "22909417bc21239f",
+    "timestamp": "2026-12-09T12:18:08.383Z"
+  },
+  "accounts-merge": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "d0e66efc44be9093",
+    "timestamp": "2026-12-09T12:18:15.916Z"
+  },
+  "evaluate-division": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "99986d66f261c002",
+    "timestamp": "2026-12-09T12:18:23.447Z"
+  },
+  "minimum-height-trees": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "b96f2f74d01f96ef",
+    "timestamp": "2026-12-09T12:18:30.981Z"
+  },
+  "word-ladder": {
+    "status": "accepted",
+    "passedTc": 53,
+    "totalTc": 53,
+    "sourceHash": "a161dcc6148d7c74",
+    "timestamp": "2026-12-09T12:18:41.529Z"
+  },
+  "path-with-minimum-effort": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "77a618e10c273407",
+    "timestamp": "2026-12-09T12:18:49.058Z"
+  },
+  "network-delay-time": {
+    "status": "accepted",
+    "passedTc": 55,
+    "totalTc": 55,
+    "sourceHash": "6384e319ebdff9a9",
+    "timestamp": "2026-12-09T12:18:59.604Z"
+  },
+  "reconstruct-itinerary": {
+    "status": "accepted",
+    "passedTc": 53,
+    "totalTc": 53,
+    "sourceHash": "5fd225f8333e50bb",
+    "timestamp": "2026-12-09T12:19:10.149Z"
+  },
+  "min-cost-to-connect-all-points": {
+    "status": "accepted",
+    "passedTc": 53,
+    "totalTc": 53,
+    "sourceHash": "ecbd6e21ea0dc1f3",
+    "timestamp": "2026-12-09T12:19:20.692Z"
+  },
+  "swim-in-rising-water": {
+    "status": "accepted",
+    "passedTc": 54,
+    "totalTc": 54,
+    "sourceHash": "2640b257e9461682",
+    "timestamp": "2026-12-09T12:19:31.239Z"
+  },
+  "alien-dictionary": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "fdea2b39107f75fd",
+    "timestamp": "2026-12-09T12:19:38.766Z"
+  },
+  "cheapest-flights-within-k-stops": {
+    "status": "accepted",
+    "passedTc": 53,
+    "totalTc": 53,
+    "sourceHash": "0a221b395f9fe0cd",
+    "timestamp": "2026-12-09T12:19:49.310Z"
+  },
+  "find-critical-and-pseudo-critical-edges-in-minimum-spanning-tree": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "a4f090426e928671",
+    "timestamp": "2026-12-09T12:19:56.837Z"
+  },
+  "build-a-matrix-with-conditions": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "25f2b32e51122650",
+    "timestamp": "2026-12-09T12:20:04.371Z"
+  },
+  "greatest-common-divisor-traversal": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "04c816dcf997c2e7",
+    "timestamp": "2026-12-09T12:20:11.903Z"
+  },
+  "climbing-stairs": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "978dc236dede07d1",
+    "timestamp": "2026-12-09T12:20:20.951Z"
+  },
+  "min-cost-climbing-stairs": {
+    "status": "accepted",
+    "passedTc": 57,
+    "totalTc": 57,
+    "sourceHash": "7000d30c1076136a",
+    "timestamp": "2026-12-09T12:20:29.995Z"
+  },
+  "n-th-tribonacci-number": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "2c42e91542e1b453",
+    "timestamp": "2026-12-09T12:20:39.045Z"
+  },
+  "house-robber": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "9945152ab0e1c9e1",
+    "timestamp": "2026-12-09T12:20:49.584Z"
+  },
+  "house-robber-ii": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "602237dec9ba9204",
+    "timestamp": "2026-12-09T12:21:00.136Z"
+  },
+  "longest-palindromic-substring": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "39b64ad63c910ba1",
+    "timestamp": "2026-12-09T12:21:06.157Z"
+  },
+  "palindromic-substrings": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "9e970d3cfee8c21a",
+    "timestamp": "2026-12-09T12:21:12.186Z"
+  },
+  "decode-ways": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "8953fcee9254c5f8",
+    "timestamp": "2026-12-09T12:21:21.233Z"
+  },
+  "maximum-product-subarray": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "0abe195589c8469c",
+    "timestamp": "2026-12-09T12:21:37.814Z"
+  },
+  "word-break": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "2bf39252e9cf9a55",
+    "timestamp": "2026-12-09T12:21:49.871Z"
+  },
+  "longest-increasing-subsequence": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "752e5b1b890ac0d9",
+    "timestamp": "2026-12-09T12:22:00.422Z"
+  },
+  "partition-equal-subset-sum": {
+    "status": "accepted",
+    "passedTc": 57,
+    "totalTc": 57,
+    "sourceHash": "d67d76a6242d6cff",
+    "timestamp": "2026-12-09T12:22:10.958Z"
+  },
+  "combination-sum-iv": {
+    "status": "wrong_answer",
+    "passedTc": 12,
+    "totalTc": 33,
+    "sourceHash": "3d066d6d899c5c74",
+    "timestamp": "2026-12-09T12:22:15.476Z"
+  },
+  "perfect-squares": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "3157a5cb0f16d618",
+    "timestamp": "2026-12-09T12:22:21.507Z"
+  },
+  "integer-break": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "af91ec8967b7d1db",
+    "timestamp": "2026-12-09T12:22:27.536Z"
+  },
+  "stone-game-iii": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "e7ad75f28a14abbf",
+    "timestamp": "2026-12-09T12:22:33.561Z"
+  },
+  "unique-paths": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "728751b222b812e9",
+    "timestamp": "2026-12-09T12:22:42.611Z"
+  },
+  "unique-paths-ii": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "0142ec53399c0ce1",
+    "timestamp": "2026-12-09T12:22:50.143Z"
+  },
+  "minimum-path-sum": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "3687a49ac4c7efd8",
+    "timestamp": "2026-12-09T12:22:57.674Z"
+  },
+  "longest-common-subsequence": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "432b7692c4923f53",
+    "timestamp": "2026-12-09T12:23:11.223Z"
+  },
+  "last-stone-weight-ii": {
+    "status": "accepted",
+    "passedTc": 31,
+    "totalTc": 31,
+    "sourceHash": "5b57eaedcc547258",
+    "timestamp": "2026-12-09T12:23:17.247Z"
+  },
+  "best-time-to-buy-and-sell-stock-with-cooldown": {
+    "status": "accepted",
+    "passedTc": 57,
+    "totalTc": 57,
+    "sourceHash": "0cc3e7f1e37c114b",
+    "timestamp": "2026-12-09T12:23:26.284Z"
+  },
+  "coin-change-ii": {
+    "status": "accepted",
+    "passedTc": 57,
+    "totalTc": 57,
+    "sourceHash": "f1a11d08b680d082",
+    "timestamp": "2026-12-09T12:23:35.318Z"
+  },
+  "target-sum": {
+    "status": "accepted",
+    "passedTc": 57,
+    "totalTc": 57,
+    "sourceHash": "40d55faf6c4a98d7",
+    "timestamp": "2026-12-09T12:23:44.351Z"
+  },
+  "interleaving-string": {
+    "status": "accepted",
+    "passedTc": 58,
+    "totalTc": 58,
+    "sourceHash": "0a269e41ac537dba",
+    "timestamp": "2026-12-09T12:23:54.895Z"
+  },
+  "stone-game": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "388fe50545b780e3",
+    "timestamp": "2026-12-09T12:24:02.425Z"
+  },
+  "stone-game-ii": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "5c33d29b5e435f85",
+    "timestamp": "2026-12-09T12:24:08.450Z"
+  },
+  "longest-increasing-path-in-a-matrix": {
+    "status": "accepted",
+    "passedTc": 59,
+    "totalTc": 59,
+    "sourceHash": "6bcd03a77bd139b8",
+    "timestamp": "2026-12-09T12:24:22.001Z"
+  },
+  "distinct-subsequences": {
+    "status": "accepted",
+    "passedTc": 59,
+    "totalTc": 59,
+    "sourceHash": "b2517ddeccce41d0",
+    "timestamp": "2026-12-09T12:24:32.543Z"
+  },
+  "edit-distance": {
+    "status": "accepted",
+    "passedTc": 57,
+    "totalTc": 57,
+    "sourceHash": "f35ba4928106212a",
+    "timestamp": "2026-12-09T12:24:43.087Z"
+  },
+  "burst-balloons": {
+    "status": "accepted",
+    "passedTc": 59,
+    "totalTc": 59,
+    "sourceHash": "0f1c972e51a115ef",
+    "timestamp": "2026-12-09T12:24:53.634Z"
+  },
+  "regular-expression-matching": {
+    "status": "accepted",
+    "passedTc": 66,
+    "totalTc": 66,
+    "sourceHash": "2368ed996ee13aa0",
+    "timestamp": "2026-12-09T12:25:02.670Z"
+  },
+  "lemonade-change": {
+    "status": "accepted",
+    "passedTc": 31,
+    "totalTc": 31,
+    "sourceHash": "159fa72c771a9bc2",
+    "timestamp": "2026-12-09T12:25:10.197Z"
+  },
+  "maximum-subarray": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "f95d869c8330783e",
+    "timestamp": "2026-12-09T12:25:22.254Z"
+  },
+  "maximum-sum-circular-subarray": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "48a6af52e846a8e0",
+    "timestamp": "2026-12-09T12:25:28.278Z"
+  },
+  "longest-turbulent-subarray": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "ae5c3be760351515",
+    "timestamp": "2026-12-09T12:25:34.306Z"
+  },
+  "jump-game": {
+    "status": "accepted",
+    "passedTc": 31,
+    "totalTc": 31,
+    "sourceHash": "0d9edd3f4b0e92a9",
+    "timestamp": "2026-12-09T12:25:46.355Z"
+  },
+  "jump-game-ii": {
+    "status": "accepted",
+    "passedTc": 57,
+    "totalTc": 57,
+    "sourceHash": "616183d5e28318b9",
+    "timestamp": "2026-12-09T12:25:55.390Z"
+  },
+  "jump-game-vii": {
+    "status": "accepted",
+    "passedTc": 33,
+    "totalTc": 33,
+    "sourceHash": "d3f98b7327ce37ff",
+    "timestamp": "2026-12-09T12:26:05.934Z"
+  },
+  "gas-station": {
+    "status": "accepted",
+    "passedTc": 57,
+    "totalTc": 57,
+    "sourceHash": "0cb96c4711e924ec",
+    "timestamp": "2026-12-09T12:26:16.476Z"
+  },
+  "hand-of-straights": {
+    "status": "accepted",
+    "passedTc": 58,
+    "totalTc": 58,
+    "sourceHash": "fabd5e1f13ffb9ac",
+    "timestamp": "2026-12-09T12:26:27.019Z"
+  },
+  "dota2-senate": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "89619badc7042b29",
+    "timestamp": "2026-12-09T12:26:33.039Z"
+  },
+  "merge-triplets-to-form-target-triplet": {
+    "status": "accepted",
+    "passedTc": 58,
+    "totalTc": 58,
+    "sourceHash": "8d544cc54c24b21f",
+    "timestamp": "2026-12-09T12:26:43.575Z"
+  },
+  "partition-labels": {
+    "status": "accepted",
+    "passedTc": 57,
+    "totalTc": 57,
+    "sourceHash": "106d5e60562d469c",
+    "timestamp": "2026-12-09T12:26:52.610Z"
+  },
+  "valid-parenthesis-string": {
+    "status": "accepted",
+    "passedTc": 67,
+    "totalTc": 67,
+    "sourceHash": "aad0394391bc7e6a",
+    "timestamp": "2026-12-09T12:27:03.144Z"
+  },
+  "candy": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "8ad9ac1a541935a6",
+    "timestamp": "2026-12-09T12:27:09.169Z"
+  },
+  "insert-interval": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "5b917eff4a7941b9",
+    "timestamp": "2026-12-09T12:27:16.695Z"
+  },
+  "merge-intervals": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "f71d7ea16af2453d",
+    "timestamp": "2026-12-09T12:27:24.222Z"
+  },
+  "non-overlapping-intervals": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "2de76fbdd075b812",
+    "timestamp": "2026-12-09T12:27:31.752Z"
+  },
+  "meeting-rooms": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "b1ce17248bc9d467",
+    "timestamp": "2026-12-09T12:27:39.283Z"
+  },
+  "meeting-rooms-ii": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "3083ca4340d45563",
+    "timestamp": "2026-12-09T12:27:46.816Z"
+  },
+  "meeting-rooms-iii": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "d2b46ab03bb300a6",
+    "timestamp": "2026-12-09T12:27:54.343Z"
+  },
+  "minimum-interval-to-include-each-query": {
+    "status": "accepted",
+    "passedTc": 57,
+    "totalTc": 57,
+    "sourceHash": "cc3081b7dafb94eb",
+    "timestamp": "2026-12-09T12:28:04.888Z"
+  },
+  "excel-sheet-column-title": {
+    "status": "accepted",
+    "passedTc": 31,
+    "totalTc": 31,
+    "sourceHash": "2d4fdf099f6cfa59",
+    "timestamp": "2026-12-09T12:28:10.913Z"
+  },
+  "greatest-common-divisor-of-strings": {
+    "status": "accepted",
+    "passedTc": 32,
+    "totalTc": 32,
+    "sourceHash": "04430528f9694201",
+    "timestamp": "2026-12-09T12:28:18.440Z"
+  },
+  "insert-greatest-common-divisors-in-linked-list": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "42f2dcd416cbdc91",
+    "timestamp": "2026-12-09T12:28:24.466Z"
+  },
+  "transpose-matrix": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "d16b725ad7f6c4ac",
+    "timestamp": "2026-12-09T12:28:31.991Z"
+  },
+  "rotate-image": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "e4699b1221e611cb",
+    "timestamp": "2026-12-09T12:28:39.524Z"
+  },
+  "spiral-matrix": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "2788374f9a1e2b06",
+    "timestamp": "2026-12-09T12:28:47.053Z"
+  },
+  "set-matrix-zeroes": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "39d72890e02625fa",
+    "timestamp": "2026-12-09T12:28:54.585Z"
+  },
+  "happy-number": {
+    "status": "accepted",
+    "passedTc": 71,
+    "totalTc": 71,
+    "sourceHash": "4aba8dadbfffab83",
+    "timestamp": "2026-12-09T12:29:02.113Z"
+  },
+  "plus-one": {
+    "status": "accepted",
+    "passedTc": 63,
+    "totalTc": 63,
+    "sourceHash": "92c7883667c8a3f1",
+    "timestamp": "2026-12-09T12:29:14.159Z"
+  },
+  "roman-to-integer": {
+    "status": "accepted",
+    "passedTc": 33,
+    "totalTc": 33,
+    "sourceHash": "eb825ef3304c33d7",
+    "timestamp": "2026-12-09T12:29:20.181Z"
+  },
+  "powx-n": {
+    "status": "wrong_answer",
+    "passedTc": 80,
+    "totalTc": 80,
+    "sourceHash": "ccec33df48017c91",
+    "timestamp": "2026-12-09T12:29:26.205Z"
+  },
+  "multiply-strings": {
+    "status": "accepted",
+    "passedTc": 68,
+    "totalTc": 68,
+    "sourceHash": "b629d675d6e86e12",
+    "timestamp": "2026-12-09T12:29:38.258Z"
+  },
+  "single-number": {
+    "status": "accepted",
+    "passedTc": 68,
+    "totalTc": 68,
+    "sourceHash": "77b261796c922a8c",
+    "timestamp": "2026-12-09T12:30:02.360Z"
+  },
+  "number-of-1-bits": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "fea01b365e6ffee8",
+    "timestamp": "2026-12-09T12:30:08.385Z"
+  },
+  "counting-bits": {
+    "status": "accepted",
+    "passedTc": 31,
+    "totalTc": 31,
+    "sourceHash": "6da370dc560c697d",
+    "timestamp": "2026-12-09T12:30:15.912Z"
+  },
+  "add-binary": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "7bda2c4bcefb5681",
+    "timestamp": "2026-12-09T12:30:23.435Z"
+  },
+  "reverse-bits": {
+    "done": true,
+    "status": "error",
+    "error": "Submission failed: details: Main.cpp: In function 'int main()':\nMain.cpp:493:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  493 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:502:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  502 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:511:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  511 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:520:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  520 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:529:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  529 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:538:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  538 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:547:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  547 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:556:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  556 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:565:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  565 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:574:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  574 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:583:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  583 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:592:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  592 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:601:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  601 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:610:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  610 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:619:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  619 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:628:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  628 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:637:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  637 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:646:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  646 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:655:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  655 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:664:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  664 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:673:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  673 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:682:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  682 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:691:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  691 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:700:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  700 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:709:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  709 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:718:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  718 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:727:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  727 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:736:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  736 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:745:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  745 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:754:49: error: call of overloaded 'display_output(unsigned int&)' is ambiguous\n  754 |         cout << \":::RESULT:::\" << display_output(__res) << \"\\n\";\n      |                                   ~~~~~~~~~~~~~~^~~~~~~\nMain.cpp:79:15: note: candidate: 'std::string display_output(int)'\n   79 | static string display_output(int val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:80:15: note: candidate: 'std::string display_output(long long int)'\n   80 | static string display_output(long long val) { return to_string(val); }\n      |               ^~~~~~~~~~~~~~\nMain.cpp:81:15: note: candidate: 'std::string display_output(bool)'\n   81 | static string display_output(bool val) { return val ? \"true\" : \"false\"; }\n      |               ^~~~~~~~~~~~~~\n",
+    "passedTc": 0,
+    "totalTc": null,
+    "sourceHash": "39da9cf3c9d16006",
+    "timestamp": "2026-12-09T12:30:26.449Z"
+  },
+  "missing-number": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "00bc241caf3500b7",
+    "timestamp": "2026-12-09T12:30:33.980Z"
+  },
+  "sum-of-two-integers": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "a8a3b30bb1bb912a",
+    "timestamp": "2026-12-09T12:30:39.997Z"
+  },
+  "reverse-integer": {
+    "status": "accepted",
+    "passedTc": 82,
+    "totalTc": 82,
+    "sourceHash": "521836da99eb1fe7",
+    "timestamp": "2026-12-09T12:30:47.526Z"
+  },
+  "bitwise-and-of-numbers-range": {
+    "status": "accepted",
+    "passedTc": 31,
+    "totalTc": 31,
+    "sourceHash": "57e21baaa67ded18",
+    "timestamp": "2026-12-09T12:30:53.550Z"
+  },
+  "minimum-array-end": {
+    "status": "accepted",
+    "passedTc": 30,
+    "totalTc": 30,
+    "sourceHash": "f982e7f774b5a0b1",
+    "timestamp": "2026-12-09T12:30:59.571Z"
+  }
+}

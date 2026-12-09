@@ -29,6 +29,7 @@ public:
                     q.pop();
                 }
             } else if (operations[i] == "pop") {
+                result.push_back(q.front());
                 q.pop();
             } else if (operations[i] == "top") {
                 result.push_back(q.front());
