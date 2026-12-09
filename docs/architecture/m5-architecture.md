@@ -138,9 +138,28 @@ CREATE TABLE IF NOT EXISTS lesson_progress (
   updated_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS lesson_sessions (
+  id            TEXT NOT NULL PRIMARY KEY,
+  slug          TEXT NOT NULL,
+  mode          TEXT NOT NULL CHECK(mode IN ('initial', 'review', 'voluntary')),
+  -- Full presentation context: question IDs, types, stems, options, correctIndex,
+  -- explanations, section associations, section titles. Immutable for session lifetime.
+  assessment_snapshot TEXT NOT NULL,
+  current_section TEXT,            -- stable section ID of current navigation position
+  completed     INTEGER NOT NULL DEFAULT 0,
+  final_accuracy    REAL,          -- set on completion: first-attempt correct / total
+  final_confidence  INTEGER,       -- set on completion: user self-rating 1-5
+  created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_lesson_sessions_slug ON lesson_sessions(slug);
+-- At most one active (incomplete) session per lesson per mode
+CREATE UNIQUE INDEX IF NOT EXISTS idx_lesson_sessions_active
+  ON lesson_sessions(slug, mode) WHERE completed = 0;
+
 CREATE TABLE IF NOT EXISTS lesson_answers (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
-  session_id    TEXT NOT NULL,
+  session_id    TEXT NOT NULL REFERENCES lesson_sessions(id) ON DELETE CASCADE,
   slug          TEXT NOT NULL,
   question_id   TEXT NOT NULL,
   selected      INTEGER NOT NULL,
@@ -150,22 +169,9 @@ CREATE TABLE IF NOT EXISTS lesson_answers (
 );
 CREATE INDEX IF NOT EXISTS idx_lesson_answers_session ON lesson_answers(session_id);
 CREATE INDEX IF NOT EXISTS idx_lesson_answers_slug ON lesson_answers(slug);
-
-CREATE TABLE IF NOT EXISTS lesson_sessions (
-  id            TEXT NOT NULL PRIMARY KEY,
-  slug          TEXT NOT NULL,
-  mode          TEXT NOT NULL CHECK(mode IN ('initial', 'review', 'voluntary')),
-  question_snapshot TEXT NOT NULL,
-  answers_json  TEXT NOT NULL DEFAULT '{}',
-  current_section TEXT,
-  completed     INTEGER NOT NULL DEFAULT 0,
-  completion_nonce TEXT,
-  created_at    TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at    TEXT NOT NULL DEFAULT (datetime('now'))
-);
-CREATE INDEX IF NOT EXISTS idx_lesson_sessions_slug ON lesson_sessions(slug);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_lesson_sessions_nonce
-  ON lesson_sessions(completion_nonce) WHERE completion_nonce IS NOT NULL;
+-- Enforce immutable first answers: at most one first answer per session per question
+CREATE UNIQUE INDEX IF NOT EXISTS idx_lesson_answers_first
+  ON lesson_answers(session_id, question_id) WHERE is_first = 1;
 
 CREATE TABLE IF NOT EXISTS exercise_progress (
   slug          TEXT NOT NULL PRIMARY KEY,
@@ -223,6 +229,17 @@ if (currentVersion < 3) {
 }
 ```
 
+**Three scenarios covered:**
+1. **Fresh v3 initialisation** (new database): `currentVersion = 0` → runs v1 schema, then v1→v2 migration, then v2→v3 migration. All tables created from scratch.
+2. **v2→v3 migration** (existing database): `currentVersion = 2` → creates new lesson tables, recreates review_schedule with composite PK. Existing data preserved.
+3. **Restoration of a v2 backup** into a v3 application: `validateBackup` passes (version-gated table check), restore replaces the database file, `initDb → applyMigrations` runs the v2→v3 migration on reopen, creating missing lesson tables. Existing review and submission data restored intact.
+
+**Migration acceptance criteria:**
+- All existing review rows preserved with `type='problem'`.
+- `ease_factor`, `interval_days`, `repetitions` values unchanged.
+- `ON CONFLICT(type, slug)` works for both problem and lesson rows.
+- Existing API clients work without modification (problem-only defaults).
+
 ### 2.4 Backup Compatibility
 
 The current `validateBackup` in `backup.ts` checks all entries in `REQUIRED_TABLES`. A v2 backup restored into a v3 application would fail because it lacks M5 tables.
@@ -250,7 +267,7 @@ In `validateBackup`: read the backup's `user_version`, then check only the table
 
 ### 2.5 Historical Assessment Integrity
 
-`lesson_answers` rows are immutable once written. The `session_id` foreign key ties each answer to its originating session. `lesson_sessions.question_snapshot` preserves the question set at session-start time. Subsequent content updates do not alter recorded scores.
+`lesson_answers` rows are immutable once written. The `session_id` foreign key ties each answer to its originating session. Historical assessment results remain interpretable after content updates or deletion. The `assessment_snapshot` in `lesson_sessions` preserves the complete question text, options, correct answers, explanations, and section associations as they were at session start. `lesson_answers` rows reference the snapshot via `session_id`, not the current content on disk. If a lesson's content is later edited or removed, completed sessions and their scores remain intact and attributable to their original grading context.
 
 ---
 
@@ -281,49 +298,68 @@ stateDiagram-v2
 ### 3.3 Session Creation
 
 1. Client requests `POST /api/learn/sessions` with `{slug, mode}`.
-2. Server checks for an existing incomplete session for `(slug, mode)`. If found, returns it (resume).
-3. Otherwise, loads `lesson.json`, snapshots the graded question set into `question_snapshot` (a JSON array of question IDs and correct answers). This snapshot is immutable for the session's lifetime.
-4. Returns `{sessionId, questions, currentSection}`.
+2. Server validates mode eligibility:
+   - `initial`: only allowed if no completed initial session exists for this lesson.
+   - `review`: only allowed if the lesson has a due review in `review_schedule`.
+   - `voluntary`: always allowed for completed lessons.
+3. Server checks for an existing incomplete session for `(slug, mode)` via the `UNIQUE(slug, mode) WHERE completed = 0` index. If found, returns it (resume with existing answers and position).
+4. Otherwise, loads `lesson.json` and snapshots the complete graded question presentation context into `assessment_snapshot`: question IDs, types, stems, options (in display order), correct answer indices, explanations, section associations, and section titles. This snapshot is immutable for the session's lifetime and preserves the full grading and presentation context even if content.md or lesson.json changes later.
+5. Returns `{sessionId, sections, currentSection}`. Graded question stems and options are included for the current section only. `correctIndex` and `explanation` fields are **withheld** — they are revealed only via the answer submission response (§3.4).
 
 ### 3.4 Answer Submission
 
 1. Client sends `POST /api/learn/sessions/:id/answer` with `{questionId, selected}`.
-2. Server checks: is this question in the session's snapshot? Has it been answered before in this session?
-3. If first answer: record in `lesson_answers` with `is_first=1`. Update `answers_json` in the session. Return `{correct, explanation}`.
-4. If already answered: reject. First answers are immutable.
+2. Server validates: is this question in the session's `assessment_snapshot`? Is the session still incomplete?
+3. Server checks the `UNIQUE(session_id, question_id) WHERE is_first = 1` constraint:
+   - **First answer:** Insert into `lesson_answers` with `is_first=1`. Server looks up `correctIndex` from the `assessment_snapshot` (never from the client), computes `correct = (selected === correctIndex)`. Return `{correct, correctIndex, explanation}`.
+   - **Idempotent retry** (same `questionId` and same `selected` value): return the existing answer result without inserting a new row.
+   - **Conflicting retry** (same `questionId` but different `selected` value): reject with `409`. First answers are immutable.
+4. The `correctIndex` and `explanation` for a question are only sent to the browser in the answer submission response — never in lesson content APIs or session load responses before the question is attempted.
 
 ### 3.5 Completion
 
-1. Client sends `POST /api/learn/sessions/:id/complete` with `{confidence, nonce}`.
-2. Server validates: all questions answered? Session not already completed?
-3. **Atomic transaction:**
-   - Compute accuracy = (first-attempt correct) / (total graded questions).
-   - For `initial` mode: insert/update `lesson_progress` with accuracy, confidence, completed_at. Call `ensureLessonReviewScheduled(slug)`.
-   - For `review` mode: call `updateLessonReviewSchedule(slug, accuracy)`.
-   - For `voluntary` mode: no progress or schedule changes.
-   - Set `lesson_sessions.completed = 1`, `completion_nonce = nonce`.
-4. The `completion_nonce` unique index prevents duplicate completions.
-5. Concurrent tabs: second `complete` call fails on nonce conflict → returns the existing completion result.
+1. Client sends `POST /api/learn/sessions/:id/complete` with `{confidence}`.
+2. **Atomic transaction** (all steps within a single SQLite transaction):
+   a. `UPDATE lesson_sessions SET completed = 1, final_accuracy = ?, final_confidence = ?, updated_at = datetime('now') WHERE id = ? AND completed = 0` — if 0 rows affected, the session was already completed. Return the existing completion result (idempotent).
+   b. Server computes accuracy from `lesson_answers`: `COUNT(correct=1 AND is_first=1) / COUNT(is_first=1)` for this session.
+   c. Store `final_accuracy` and `final_confidence` in the session row (durable completed result).
+   d. For `initial` mode: insert/update `lesson_progress` with accuracy, confidence, completed_at. Call `initializeAndScheduleLessonReview(slug, accuracy)` — this creates the review_schedule entry AND applies the accuracy-based SM-2 quality mapping (§4.2) to set the initial interval, ease factor, and repetitions in a single operation.
+   e. For `review` mode: call `updateLessonReviewSchedule(slug, accuracy)` — updates the existing review_schedule entry using the accuracy-based quality mapping.
+   f. For `voluntary` mode: no progress or schedule changes.
+   g. Commit.
+3. **Idempotency boundary:** The `completed = 0` precondition in step (a) is the authoritative guard. A concurrent tab or retry hitting the same session finds `completed = 1` and returns the existing `final_accuracy` and `final_confidence` without side effects. No completion nonce is needed.
+4. **Exactly-once guarantee:** Progress updates and scheduling occur within the same transaction as the `completed = 0 → 1` transition. If the transaction fails, nothing is written. If it succeeds, the session cannot be completed again.
 
 ### 3.6 Content Changes During Active Sessions
 
 The session's `question_snapshot` is frozen at creation. If lesson content changes while a session is active, the session continues with its original questions. The next new session picks up the updated content.
 
-### 3.7 Abandonment
+### 3.7 Abandonment and Reset
 
-Navigating away leaves the session in `completed=0` state. It persists in SQLite. On next visit to the same lesson in the same mode, the existing session is resumed with its recorded answers and position.
+Navigating away leaves the session in `completed=0` state. It persists in SQLite. On next visit to the same lesson in the same mode, the existing session is resumed with its recorded answers and position. Navigating away is NOT automatic abandonment — the session persists indefinitely for later resumption.
 
-Sessions older than 30 days with `completed=0` can be garbage-collected.
+Users can explicitly abandon an active session via `DELETE /api/learn/sessions/:id`. Abandonment deletes the session and its associated `lesson_answers` rows (via `ON DELETE CASCADE`) without modifying existing completion records or review schedules. This allows the user to start a fresh session for the same lesson and mode.
 
 ---
 
 ## 4. Spaced Repetition
 
-### 4.1 Existing Problem Scheduling (Unchanged)
+### 4.1 Existing Problem Scheduling (Updated for Typed Identity)
 
 `updateReviewSchedule(slug, rating: 1|2|3|4)` in `dao.ts:338`. Maps ratings to SM-2 quality: `{1→1, 2→2, 3→4, 4→5}`. Custom interval rules for Again/Hard/Good/Easy. Ease floor 1.3, interval cap 365.
 
-This function is not modified. It continues to operate on `type='problem'` rows via the slug alone (a wrapper adds the type filter).
+The scheduling logic is preserved. All existing `review_schedule` queries in `dao.ts` must be updated to include `type` in their WHERE clauses and ON CONFLICT targets:
+
+| Current function | Updated signature | Key SQL change |
+|---|---|---|
+| `getReviewSchedule(slug)` | `getReviewSchedule(type, slug)` | `WHERE type = ? AND slug = ?` |
+| `getAllReviewSchedules()` | unchanged (returns all, includes `type` column) | `SELECT type, slug, ...` |
+| `getDueReviews(dateStr?)` | `getDueReviews(dateStr?, type?)` | optional `AND type = ?` filter |
+| `getUpcomingReviews(limit?)` | `getUpcomingReviews(limit?, type?)` | optional `AND type = ?` filter |
+| `updateReviewSchedule(slug, rating, ifUpdatedAt?)` | `updateProblemReviewSchedule(slug, rating, ifUpdatedAt?)` | `ON CONFLICT(type, slug)` with `type='problem'` |
+| `ensureReviewScheduled(slug)` | `ensureProblemReviewScheduled(slug)` | `INSERT ... VALUES('problem', ?) ... ON CONFLICT(type, slug)` |
+
+Existing API clients that do not specify a type default to `type='problem'`. The combined review UI on `/reviews` explicitly requests both types or filters by one.
 
 ### 4.2 Lesson Scheduling Adapter
 
@@ -433,24 +469,37 @@ Extends `contentPaths.ts` with parallel functions:
 
 **Coherent unit resolution:** Both `lesson.json` and `content.md` are resolved from the same directory. If the user directory has a `lesson.json` but no `content.md`, the lesson is loaded entirely from the user directory (no mixed sourcing). Missing files produce a validation diagnostic, not a silent fallback.
 
+**Unavailable content:** If a lesson slug appears in a path definition but the lesson files don't exist on disk, the path progress excludes it and the UI shows it as unavailable. If a user has progress for a lesson whose content was later removed, the progress record is preserved (orphaned but harmless) and excluded from active display.
+
 ### 5.3 Seed Manifest Integration
 
 `syncUserContent()` in `contentPaths.ts` currently collects files from `problems/` and `courses/`. Extend `collectBundledFiles()` to also scan `lessons/`, `learn/`, and `tags.json`. The same pristine-copy auto-update and edit-preservation semantics apply.
 
+**Coherent lesson sync:** When bundled content updates either `lesson.json` or `content.md` for a lesson, both files should be treated as a unit for sync purposes. If one file is pristine (matches the previous seed hash) and the other is user-edited, the pristine file is auto-updated while the user edit is preserved — but a validation warning is emitted since the files may be inconsistent. The existing per-file hash comparison in `syncUserContent` handles this correctly; the coherence check happens at load/validation time.
+
 ### 5.4 Content Validation
 
-A validation function `validateLesson(slug)` checks:
-- `lesson.json` exists and parses as valid JSON.
-- `content.md` exists and is non-empty.
-- All required fields present in `lesson.json` (see content specification).
-- All question IDs are unique.
-- All section IDs in question associations exist in content.md H2 headings.
-- All tags reference entries in `tags.json`.
-- At least one graded question exists.
-- At least one active-recall prompt exists.
-- Cross-link targets (relatedProblems, relatedLessons) reference valid slugs.
+A validation function `validateLesson(slug)` returns structured results with severity levels.
 
-Invalid bundled content fails the build. Invalid user content logs diagnostics and skips the lesson (does not crash).
+**Hard errors** (lesson is rejected — not loaded, not shown in paths):
+- `lesson.json` missing or not valid JSON.
+- `content.md` missing or empty.
+- Missing required fields in `lesson.json` (see content specification).
+- Invalid or unknown question `type`.
+- Duplicate question or section IDs.
+- `correctIndex` out of range for the question's options array.
+- Question references a non-existent section ID.
+- Zero objectively graded questions.
+- Zero active-recall prompts.
+- Tags not found in canonical `tags.json`.
+
+**Warnings** (lesson loads but flagged for review):
+- Unresolved cross-link targets (`relatedProblems`/`relatedLessons` referencing non-existent slugs).
+- Advisory educational quality issues (fewer than 3 questions, no code examples in a code-related topic).
+
+Bundled content must pass with zero hard errors before release. Invalid user content with hard errors logs diagnostics and skips the lesson (does not crash). Warnings are reported but do not prevent loading.
+
+**Machine-readable output:** Validation tooling produces JSON output (`{slug, errors: [...], warnings: [...]}`) for CI integration and automated content pipelines.
 
 ### 5.5 Path Traversal Protection
 
@@ -461,6 +510,8 @@ All slug parameters pass through `isSafeSegment()` (existing in `contentPaths.ts
 Lesson `content.md` is rendered using the existing `renderMarkdown()` from `src/lib/utils/markdown.ts`. Code blocks get syntax highlighting via `highlightCodeHtml()` (35+ languages, no external dependency).
 
 **H2 section splitting** is defined in the [content specification](m5-content-specification.md) §5. The implementation uses `marked.lexer()` to tokenise the Markdown, grouping tokens by `type: 'heading', depth: 2` boundaries. The assumption that this correctly handles `##` inside fenced code blocks requires unit test verification (see §10.2).
+
+**Safe rendering:** The existing `renderMarkdown()` uses `marked` with its default sanitization. Raw HTML in lesson Markdown must be sanitized to prevent XSS. `<details>/<summary>` tags are supported for deep-dive expandable sections (used in the content specification's layered content pattern). Unsafe links (`javascript:`, `data:` schemes) must be rejected. This matches the existing rendering applied to `statement.md` for coding problems.
 
 ---
 
@@ -557,7 +608,7 @@ The M5 routes are purely additive. No existing routes are modified structurally.
 | Method | Route | Purpose |
 |---|---|---|
 | GET | `/api/learn/lessons` | List all available lessons (slug, title, difficulty, tags) |
-| GET | `/api/learn/lessons/:slug` | Load lesson content (metadata + rendered sections + questions) |
+| GET | `/api/learn/lessons/:slug` | Load lesson content (metadata + rendered sections + question stems/options — **excludes** `correctIndex` and `explanation` for graded questions) |
 | GET | `/api/learn/paths` | List all learning paths with progress |
 | GET | `/api/learn/paths/:id` | Load path definition with per-lesson progress |
 | GET | `/api/learn/lesson-index?path=:id` | Lazy search index for a path |
@@ -567,10 +618,11 @@ The M5 routes are purely additive. No existing routes are modified structurally.
 
 | Method | Route | Purpose |
 |---|---|---|
-| POST | `/api/learn/sessions` | Create or resume a session `{slug, mode}` |
-| GET | `/api/learn/sessions/:id` | Load session state |
-| POST | `/api/learn/sessions/:id/answer` | Submit answer `{questionId, selected}` |
-| POST | `/api/learn/sessions/:id/complete` | Complete session `{confidence, nonce}` |
+| POST | `/api/learn/sessions` | Create or resume a session `{slug, mode}` (validates mode eligibility) |
+| GET | `/api/learn/sessions/:id` | Load session state (questions without correctIndex/explanation) |
+| POST | `/api/learn/sessions/:id/answer` | Submit answer `{questionId, selected}` → returns `{correct, correctIndex, explanation}` |
+| POST | `/api/learn/sessions/:id/complete` | Complete session `{confidence}` — server computes accuracy |
+| DELETE | `/api/learn/sessions/:id` | Explicitly abandon session (deletes session + answers, no effect on completion/review state) |
 
 ### 7.3 Progress APIs
 
@@ -587,27 +639,28 @@ The existing `/api/reviews` gains a `type` query parameter:
 ```
 GET /api/reviews?type=problem  — existing behavior
 GET /api/reviews?type=lesson   — lesson reviews only
-GET /api/reviews               — all types (default, existing behavior preserved)
-POST /api/reviews              — extended: {type, slug, rating?, accuracy?, ifUpdatedAt}
+GET /api/reviews               — all types (default for existing clients: type=problem)
+POST /api/reviews              — problems only: {slug, rating, ifUpdatedAt}
 ```
 
-For problems: `rating` is required (1-4), `accuracy` is ignored.
-For lessons: `accuracy` is required (0-1), `rating` is ignored. The lesson adapter computes quality internally.
+POST `/api/reviews` accepts problem ratings only (the existing 1-4 rating system). **Lesson review scheduling is not exposed via the review API.** Lesson schedule updates occur exclusively within the session completion transaction (§3.5) — when a review-mode session completes, the server computes accuracy from `lesson_answers` and applies the lesson scheduling adapter (§4.2) atomically. This prevents client-supplied accuracy values from bypassing the server-owned grading pipeline.
+
+Existing API clients continue to work unchanged (problem-only POST, no `type` field needed).
 
 ### 7.5 Validation and Error Behaviour
 
 - All slug/path parameters validated via `isSafeSegment()`.
 - Missing lessons return `404 {error: "Lesson not found"}`.
-- Invalid session operations return `409 {error: "..."}` (already answered, already completed, nonce conflict).
+- Invalid session operations return `409 {error: "..."}` (conflicting answer for already-answered question, mode ineligible).
 - Malformed requests return `400 {error: "..."}`.
 - Responses follow the existing `json()` pattern from SvelteKit.
 
-### 7.6 Idempotency
+### 7.6 Idempotency and Concurrency
 
-- Session creation is idempotent: same `(slug, mode)` returns the existing incomplete session.
-- Answer submission is idempotent for the same `(sessionId, questionId)`: returns the existing answer.
-- Session completion uses a nonce unique index — duplicate `complete` calls return the existing result.
-- Review scheduling uses optimistic concurrency via `ifUpdatedAt`.
+- **Session creation** is idempotent: same `(slug, mode)` returns the existing incomplete session via the `UNIQUE(slug, mode) WHERE completed = 0` index.
+- **Answer submission** is idempotent for the same `(sessionId, questionId, selected)`: returns the existing answer. A different `selected` value for an already-answered question is rejected with 409.
+- **Session completion** is idempotent: the `UPDATE ... WHERE completed = 0` conditional ensures at most one completion. Retries and concurrent tabs receive the existing completion result (`final_accuracy`, `final_confidence`) without side effects.
+- **Problem review scheduling** uses optimistic concurrency via `ifUpdatedAt` (existing pattern preserved).
 
 ---
 
@@ -663,8 +716,9 @@ Exercises use `Marker.java` just like problems. The marker cache hash includes t
 `scripts/prepare-offline.sh` gains entries for custom images:
 
 ```bash
-docker pull devprep-cpp:latest 2>/dev/null || docker build -t devprep-cpp:latest docker/devprep-cpp/
-docker pull devprep-python:latest 2>/dev/null || docker build -t devprep-python:latest docker/devprep-python/
+# Build from controlled Dockerfiles — do not pull these local tags from a public registry
+docker build -t devprep-cpp:latest docker/devprep-cpp/
+docker build -t devprep-python:latest docker/devprep-python/
 ```
 
 Dockerfiles for custom images live in `docker/devprep-cpp/` and `docker/devprep-python/`.
@@ -672,6 +726,18 @@ Dockerfiles for custom images live in `docker/devprep-cpp/` and `docker/devprep-
 ### 8.6 Exercise Progress
 
 Exercise completion is tracked in `exercise_progress`, separate from `lesson_progress`. Exercises are excluded from coding practice selection (the existing practice system filters by course membership; exercises are not in any NeetCode course). Exercises are also excluded from coding-course statistics.
+
+### 8.7 Design Gates for M5.2/M5.3
+
+The following requirements are documented now. Their implementation is deferred to the corresponding milestones.
+
+1. **Runtime profile completeness.** `RUNTIME_PROFILES` (§8.1) must govern language, Docker image, compiler standard, compiler flags, and relevant cache identity — not only image selection. Compiler standard and flags must be part of the cache key to prevent stale cached artefacts when flags change.
+2. **Run/submit consistency.** Both `executeRun` and `executeSubmit` must resolve the same allowlisted runtime profile from the same `metadata.json` field. A mismatch would produce inconsistent results between Run and Submit.
+3. **Environment override preservation.** The existing `COJUDGE_CPP_IMAGE` environment variable is preserved for ordinary coding problems. Exercise runtime profiles are a separate code path that does not interact with the env var.
+4. **ContainerPool consistency.** `acquire()`, `release()`, and `cleanupStale()` must all use the profile's resolved image consistently. Verify that `cleanupStale()` does not destroy exercise containers pooled under a different image key than the one used at release time.
+5. **Controlled image builds.** Custom Docker images (`devprep-cpp`, `devprep-python`) must be built from controlled Dockerfiles in `docker/`. `prepare-offline.sh` builds from the Dockerfile if the image doesn't exist locally — do not pull these local image tags from a public registry as a fallback.
+6. **Offline verification.** Verify prepared installations can execute exercises entirely offline after `prepare-offline.sh` completes.
+7. **Exercise isolation from coding workflows.** Exercise submissions must not contaminate normal problem solved state, review schedules, course statistics, or practice sessions. Enforced by: (a) `type: "exercise"` in `metadata.json`, (b) exercise progress in a separate `exercise_progress` table, (c) practice/course queries filtering by type.
 
 ---
 
@@ -684,7 +750,7 @@ Exercise completion is tracked in `exercise_progress`, separate from `lesson_pro
 | Schema v3 migration | Migration creates tables, preserves review data, handles re-run | In-memory SQLite, `_setDb()` |
 | Lesson DAO | CRUD for progress, answers, sessions | In-memory SQLite |
 | Lesson scheduling adapter | All 6 quality values, ease floor, interval cap, worked examples | Pure function tests |
-| Assessment session lifecycle | Create, resume, answer, complete, abandon, duplicate nonce | In-memory SQLite |
+| Assessment session lifecycle | Create, resume, answer (first/idempotent/conflict), complete, concurrent complete, abandon, mode eligibility | In-memory SQLite |
 | Content validation | Valid lesson, missing fields, invalid tags, missing questions | Fixture files in test dir |
 | Content resolution | Bundled fallback, user override, coherent unit, missing file | Mock filesystem |
 | H2 section splitting | Normal sections, `##` inside code fences, empty sections | Pure function tests |
@@ -750,7 +816,7 @@ Each M5.1 engineering deliverable maps to at least one test:
 | `marked.lexer()` correctly handles `##` inside triple-backtick fences | Write a unit test with the specific pattern before building the renderer. |
 | GCC 14 Docker image exists and builds on target platforms (macOS ARM64, Linux x86) | Build the Dockerfile and test on both architectures before M5.2. |
 | `better-sqlite3` table recreation (DROP + RENAME) preserves indexes | Verify in a migration test. The DDL re-creates indexes explicitly. |
-| Session garbage collection (30-day cleanup) doesn't affect active users | Single-user model — a session older than 30 days is safely abandoned. |
+| `marked` default sanitization is sufficient for lesson Markdown | Verify that raw HTML and unsafe links are stripped. Write a unit test with `<script>`, `javascript:`, and `<details>` inputs. |
 
 ### 10.3 Key Trade-offs
 

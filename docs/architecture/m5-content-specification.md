@@ -545,43 +545,43 @@ Before a lesson is marked as validated:
       "id": "q-avg-lookup",
       "sectionId": "s-operations",
       "type": "perf",
-      "stem": "Consider these two approaches to checking whether a list of n integers contains any duplicates:\n\n**Approach A:** Sort the list, then scan for adjacent equal elements.\n**Approach B:** Insert each element into a hash set; if an insert finds the element already present, return true.\n\nWhich is faster on average and why?",
+      "stem": "Consider these two approaches to checking whether a list of n integers contains any duplicates:\n\n**Approach A:** Sort the list, then scan for adjacent equal elements.\n**Approach B:** Insert each element into a hash set; if an insert finds the element already present, return true.\n\nWhich has better asymptotic time complexity on average?",
       "options": [
-        "Approach B — O(n) average vs. O(n log n) for sorting; hash set lookups are O(1) amortized",
-        "Approach A — sorting is cache-friendly and has lower constant factors than hashing",
+        "Approach B — O(n) expected time vs. O(n log n) for sorting, because hash set operations are O(1) amortised",
+        "Approach A — O(n log n) is tight and sorting has no pathological cases, unlike hashing",
         "They are equivalent — both are O(n log n)",
-        "Approach B — but only for small n; Approach A wins for large n due to memory overhead"
+        "Approach B — but only for small n; Approach A wins for large n due to hash set memory overhead"
       ],
       "correctIndex": 0,
-      "explanation": "Approach B runs in O(n) average time because each hash set insert and lookup is O(1) amortized. Approach A requires O(n log n) for the sort. While sorting can be cache-friendly, the asymptotic advantage of hashing dominates for duplicate detection. Memory overhead of the hash set is O(n), same as the input."
+      "explanation": "Approach B runs in O(n) expected time because each hash set insert and membership test is O(1) amortised. Approach A requires O(n log n) for comparison-based sorting. The asymptotic advantage holds regardless of n. Note: wall-clock performance depends on constant factors, cache behaviour and hash quality — sorting can be faster in practice for some workloads despite worse asymptotics."
     },
     {
       "id": "q-debug-counter",
       "sectionId": "s-operations",
       "type": "debug",
-      "stem": "This function should return the most frequent element in a list. What is the bug?\n\n```python\ndef most_frequent(nums):\n    counts = {}\n    for n in nums:\n        counts[n] = counts.get(n, 0) + 1\n    max_count = 0\n    result = nums[0]\n    for key, val in counts.items():\n        if val >= max_count:\n            max_count = val\n            result = key\n    return result\n```",
+      "stem": "This function should return the most frequent element in a non-empty list. If there is a tie, any of the most frequent elements is acceptable. What is the bug?\n\n```python\ndef most_frequent(nums):\n    counts = {}\n    for n in nums:\n        counts[n] = counts.get(n, 0) + 1\n    max_count = 0\n    result = nums[0]\n    for key, val in counts.items():\n        if val >= max_count:\n            max_count = val\n            result = key\n    return result\n```\n\nAssume `nums` is always a non-empty list of integers.",
       "options": [
-        "The >= comparison should be >; using >= returns the last element with the maximum count instead of the first",
+        "The >= comparison should be >; using >= makes the result depend on dict iteration order when counts are tied",
         "counts.get(n, 0) should be counts.get(n, 1) since the first occurrence should count as 1",
-        "max_count should be initialised to 1, not 0",
-        "The function crashes on an empty list because of nums[0]"
+        "max_count should be initialised to 1, not 0, since every element appears at least once",
+        "There is no bug — the function correctly returns a most frequent element for any non-empty input"
       ],
       "correctIndex": 3,
-      "explanation": "If `nums` is empty, `nums[0]` raises an IndexError. The function does not handle the empty-list edge case. The >= vs > distinction is a design choice (not a bug per se), and `counts.get(n, 0) + 1` correctly counts the first occurrence as 1."
+      "explanation": "Given a non-empty list and ties-allowed semantics, the function is correct. `max_count = 0` works because every element has count ≥ 1, so the first dict entry immediately becomes the result. The `>=` comparison means ties are broken by dict iteration order, which is acceptable when any tied element is valid. `counts.get(n, 0) + 1` correctly produces 1 for the first occurrence. Option A describes a real design consideration but not a bug given the stated requirements."
     },
     {
       "id": "q-worst-case",
       "sectionId": "s-collisions",
       "type": "mcq",
-      "stem": "What is the worst-case time complexity of a hash map lookup, and when does it occur?",
+      "stem": "Assuming a hash map implementation using **separate chaining with linked lists**, what is the worst-case time complexity of a lookup, and when does it occur?",
       "options": [
-        "O(n) — when all keys hash to the same bucket, reducing the structure to a linked list",
-        "O(log n) — when the hash map uses a balanced tree for collision resolution",
+        "O(n) — when all keys hash to the same bucket, the chain becomes a linked list of length n",
+        "O(log n) — the hash function distributes keys logarithmically even in the worst case",
         "O(1) — hash maps always provide constant-time lookup regardless of collisions",
-        "O(n²) — when the hash function produces quadratic clustering"
+        "O(n²) — when the hash function produces quadratic clustering in the linked list"
       ],
       "correctIndex": 0,
-      "explanation": "If all n keys hash to the same bucket (a pathological hash function or adversarial input), every lookup must traverse the entire chain — O(n). Java 8+ mitigates this by converting long chains to balanced trees (O(log n) worst case), but the classic answer for separate chaining is O(n)."
+      "explanation": "With separate chaining using linked lists, if all n keys hash to the same bucket (a pathological hash function or adversarial input), every lookup must traverse the entire chain — O(n). Note: Java 8+ mitigates this by converting long chains to balanced trees (O(log n) worst case), but the question specifies linked-list chaining."
     },
     {
       "id": "q-scenario-cache",
@@ -595,7 +595,7 @@ Before a lesson is marked as validated:
         "A hash map alone with periodic full scans to find the LRU entry"
       ],
       "correctIndex": 0,
-      "explanation": "The classic LRU cache uses a hash map (O(1) lookup by key) combined with a doubly linked list (O(1) move-to-front on access, O(1) eviction from tail). A BST would give O(log n) operations. Linear scan is O(n) per lookup — too slow at 50K req/s. A hash map with periodic scans has O(n) eviction cost."
+      "explanation": "The classic LRU cache uses a hash map (O(1) lookup by key) combined with a doubly linked list (O(1) move-to-front on access, O(1) eviction from tail). A BST would give O(log n) operations. Linear scan is O(n) per lookup — too slow at 50K req/s. A hash map with periodic scans has O(n) eviction cost. Note on concurrency: the requirement mentions concurrent reads. In practice, concurrent access to the LRU list (which updates on every read due to recency tracking) requires synchronisation — either a mutex (which serialises access) or a concurrent data structure like a lock-free hash map with sharded LRU segments. This is a common follow-up discussion point in system design interviews."
     },
     {
       "id": "q-ub-iterator",
@@ -603,13 +603,13 @@ Before a lesson is marked as validated:
       "type": "ub",
       "stem": "Which line, if any, causes undefined behavior in this C++ code?\n\n```cpp\n#include <unordered_map>\n#include <iostream>\n\nint main() {\n    std::unordered_map<int, int> m = {{1,10},{2,20},{3,30}};\n    for (auto it = m.begin(); it != m.end(); ++it) {  // line 1\n        if (it->second == 20) {                        // line 2\n            m.erase(it);                               // line 3\n        }                                              // line 4\n    }\n    std::cout << m.size() << std::endl;                // line 5\n    return 0;\n}\n```",
       "options": [
-        "Line 3 — erasing via iterator then incrementing the invalidated iterator on line 1 is undefined behavior",
+        "The ++it on line 1 — after m.erase(it) on line 3 invalidates the iterator, the subsequent loop increment uses an invalidated iterator",
         "Line 1 — iterating an unordered_map has no guaranteed order, which is undefined behavior",
         "Line 5 — size() after erase may return an incorrect value",
-        "No undefined behavior — erase returns an iterator to the next element"
+        "No undefined behavior — erase(it) returns a valid iterator to the next element, and the loop uses it correctly"
       ],
       "correctIndex": 0,
-      "explanation": "After `m.erase(it)`, the iterator `it` is invalidated. The subsequent `++it` in the for-loop increment uses an invalidated iterator, which is undefined behavior. The fix is `it = m.erase(it)` (which returns a valid iterator to the next element) and skip the `++it` in that case. Note: unordered iteration order is unspecified, not undefined behavior."
+      "explanation": "The call `m.erase(it)` on line 3 is itself well-defined and returns a valid iterator to the next element. However, the code discards that return value. When the for-loop reaches `++it` on line 1, it increments the now-invalidated iterator — this is undefined behavior. The fix is `it = m.erase(it)` (capture the returned iterator) with an `else ++it` branch to avoid double-increment. Note: unordered iteration order is unspecified (implementation-defined), not undefined behavior."
     }
   ],
   "activeRecall": [

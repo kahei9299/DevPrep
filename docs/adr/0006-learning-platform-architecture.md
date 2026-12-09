@@ -65,6 +65,8 @@ Coding problems retain their current four-rating system (1=Again, 2=Hard, 3=Good
 
 Lessons use a separate scheduling adapter that maps objective first-attempt accuracy to SM-2 quality values (0–5) via exact mathematical thresholds. The two policies coexist in the same table but are invoked through different code paths.
 
+All existing DAO queries (`getReviewSchedule`, `getDueReviews`, `getUpcomingReviews`, `updateReviewSchedule`, `ensureReviewScheduled`) are updated to use typed identities in their WHERE clauses and ON CONFLICT targets. Existing API clients that do not specify a type default to `type='problem'`.
+
 **Rationale:** A single table avoids data fragmentation and enables the unified `/reviews` page. Separate scheduling policies accommodate the fundamentally different input signals (user-selected rating vs. computed accuracy).
 
 ### 5. Per-Exercise Runtime Profiles (M5.2)
@@ -87,7 +89,7 @@ This ADR acknowledges **C++20 on GCC 13 as the current NeetCode problem baseline
 
 Assessment sessions (learning and review) are persisted server-side in SQLite. Session state includes the question set snapshot, answers given, and navigation position. Sessions survive browser refresh, closure, and application restart.
 
-Completion is atomic and idempotent: a single transaction applies progress updates, records the score, and schedules the review. Duplicate completion requests (from retries or concurrent tabs) are rejected via a session-completion nonce.
+Completion is conditional: a database-enforced uniqueness constraint on `(slug, mode) WHERE completed = 0` ensures at most one active session per lesson per mode. Completion atomically transitions the session to `completed = 1` within a transaction that checks the precondition (`WHERE completed = 0`), preventing double-completion regardless of client retry behaviour. Accuracy is computed server-side from persisted answers; it is never accepted from the client.
 
 **Rationale:** Server-side persistence is consistent with the M3 architecture (SQLite for all user state). Client-side session storage (as used by practice sessions) would not survive browser data clearing, which contradicts the durability requirements established in M3.
 
