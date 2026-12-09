@@ -11,6 +11,7 @@ Build a trie for `addWord`. For `search`, traverse the trie character by charact
 
 ```cpp
 #include <string>
+#include <vector>
 using namespace std;
 
 struct TrieNode {
@@ -20,7 +21,6 @@ struct TrieNode {
 
 class WordDictionary {
     TrieNode root;
-
     bool dfs(TrieNode* node, const string& word, int i) {
         if (i == (int)word.size()) return node->isEnd;
         if (word[i] == '.') {
@@ -33,8 +33,7 @@ class WordDictionary {
     }
 public:
     WordDictionary() {}
-
-    void addWord(string word) {
+    void addWord(const string& word) {
         auto* node = &root;
         for (char c : word) {
             int idx = c - 'a';
@@ -43,9 +42,29 @@ public:
         }
         node->isEnd = true;
     }
+    bool search(const string& word) { return dfs(&root, word, 0); }
+};
 
-    bool search(string word) {
-        return dfs(&root, word, 0);
+class Solution {
+public:
+    vector<string> solve(vector<string>& operations, vector<string>& values) {
+        vector<string> result;
+        WordDictionary* wd = nullptr;
+        for (int i = 0; i < (int)operations.size(); i++) {
+            const auto& op = operations[i];
+            if (op == "WordDictionary") {
+                delete wd;
+                wd = new WordDictionary();
+                result.push_back("null");
+            } else if (op == "addWord") {
+                wd->addWord(values[i]);
+                result.push_back("null");
+            } else if (op == "search") {
+                result.push_back(wd->search(values[i]) ? "true" : "false");
+            }
+        }
+        delete wd;
+        return result;
     }
 };
 ```

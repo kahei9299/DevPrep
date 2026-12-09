@@ -11,6 +11,7 @@ Each trie node holds an array of 26 child pointers (a-z) and an end-of-word flag
 
 ```cpp
 #include <string>
+#include <vector>
 using namespace std;
 
 struct TrieNode {
@@ -22,8 +23,7 @@ class Trie {
     TrieNode root;
 public:
     Trie() {}
-
-    void insert(string word) {
+    void insert(const string& word) {
         auto* node = &root;
         for (char c : word) {
             int i = c - 'a';
@@ -32,8 +32,7 @@ public:
         }
         node->isEnd = true;
     }
-
-    bool search(string word) {
+    bool search(const string& word) {
         auto* node = &root;
         for (char c : word) {
             int i = c - 'a';
@@ -42,8 +41,7 @@ public:
         }
         return node->isEnd;
     }
-
-    bool startsWith(string prefix) {
+    bool startsWith(const string& prefix) {
         auto* node = &root;
         for (char c : prefix) {
             int i = c - 'a';
@@ -51,6 +49,31 @@ public:
             node = node->children[i];
         }
         return true;
+    }
+};
+
+class Solution {
+public:
+    vector<string> solve(vector<string>& operations, vector<string>& values) {
+        vector<string> result;
+        Trie* trie = nullptr;
+        for (int i = 0; i < (int)operations.size(); i++) {
+            const auto& op = operations[i];
+            if (op == "Trie") {
+                delete trie;
+                trie = new Trie();
+                result.push_back("null");
+            } else if (op == "insert") {
+                trie->insert(values[i]);
+                result.push_back("null");
+            } else if (op == "search") {
+                result.push_back(trie->search(values[i]) ? "true" : "false");
+            } else if (op == "startsWith") {
+                result.push_back(trie->startsWith(values[i]) ? "true" : "false");
+            }
+        }
+        delete trie;
+        return result;
     }
 };
 ```

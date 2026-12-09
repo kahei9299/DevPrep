@@ -36,6 +36,14 @@ public:
         return result;
     }
 };
+
+class Solution {
+public:
+    vector<string> solve(vector<string>& strs) {
+        Codec codec;
+        return codec.decode(codec.encode(strs));
+    }
+};
 ```
 
 ## Important Edge Cases
