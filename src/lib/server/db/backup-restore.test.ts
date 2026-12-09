@@ -4,10 +4,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import { SCHEMA_V1 } from './schema'
-import { initDb, closeDb, _setDb, _resetDb, SCHEMA_VERSION } from './index'
+import { initDb, closeDb, getDb, _setDb, _resetDb, SCHEMA_VERSION } from './index'
 import { createBackup, validateBackup, restoreFromBackup } from './backup'
-import { getReviewSchedule, ensureProblemReviewScheduled, updateProblemReviewSchedule } from './dao'
-import { createSession, recordAnswer, getLessonProgress, upsertLessonProgress } from './lessonDao'
+import { getReviewSchedule, ensureProblemReviewScheduled } from './dao'
+import { createSession, getSession, recordAnswer, getSessionAnswers, getLessonProgress, upsertLessonProgress } from './lessonDao'
 
 function tmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'devprep-backup-test-'))
@@ -90,6 +90,12 @@ describe('backup validation', () => {
     db.close()
     expect(() => validateBackup(dbPath)).toThrow('newer than supported')
   })
+
+  it('rejects a corrupt (non-SQLite) file before restore', () => {
+    const badPath = path.join(dir, 'corrupt.bin')
+    fs.writeFileSync(badPath, 'this is not a valid sqlite file at all')
+    expect(() => validateBackup(badPath)).toThrow()
+  })
 })
 
 describe('v2 backup restore into v3 app', () => {
@@ -117,8 +123,8 @@ describe('v2 backup restore into v3 app', () => {
 
     restoreFromBackup(backupPath)
 
-    const db = initDb(livePath)
-    _setDb(db)
+    // restoreFromBackup installs the singleton — use getDb(), don't reopen
+    const db = getDb()
 
     expect(db.pragma('user_version', { simple: true })).toBe(SCHEMA_VERSION)
 
@@ -149,26 +155,42 @@ describe('v2 backup restore into v3 app', () => {
     const sub = db.prepare("SELECT verdict FROM submissions WHERE slug = 'two-sum'").get() as any
     expect(sub.verdict).toBe('accepted')
 
+    // DAO operations work on the restored+migrated database
     ensureProblemReviewScheduled('new-problem')
     expect(getReviewSchedule('problem', 'new-problem')).not.toBeNull()
   })
 
-  it('recovers original database when restore fails during migration', () => {
+  it('recovers original database when v2 backup triggers migration failure', () => {
+    // 1. Create a populated live v3 database
     const livePath = path.join(dir, 'live', 'devprep.sqlite')
     const liveDb = initDb(livePath)
     _setDb(liveDb)
     ensureProblemReviewScheduled('original-problem')
+    upsertLessonProgress({ slug: 'live-lesson', accuracy: 0.9, confidence: 5, questionsTotal: 3, questionsCorrect: 3 })
     closeDb()
     _resetDb()
 
-    const badPath = path.join(dir, 'bad-backup.sqlite')
-    fs.writeFileSync(badPath, 'this is not a valid sqlite file')
+    // 2. Create a valid populated v2 backup with a blocker table
+    const backupPath = path.join(dir, 'v2-with-blocker.sqlite')
+    createPopulatedV2(backupPath)
+    const blocker = new Database(backupPath)
+    blocker.exec("CREATE TABLE review_schedule_v3 (blocker INTEGER)")
+    blocker.close()
 
-    expect(() => restoreFromBackup(badPath)).toThrow()
+    // 3. validateBackup succeeds (it checks v2 required tables, which are all present)
+    expect(() => validateBackup(backupPath)).not.toThrow()
 
+    // 4. restoreFromBackup fails during migration (review_schedule_v3 already exists)
+    expect(() => restoreFromBackup(backupPath)).toThrow()
+
+    // 5. Original live database is recovered
     const recovered = initDb(livePath)
     _setDb(recovered)
+    expect(recovered.pragma('user_version', { simple: true })).toBe(SCHEMA_VERSION)
     expect(getReviewSchedule('problem', 'original-problem')).not.toBeNull()
+    const lp = getLessonProgress('live-lesson')
+    expect(lp).not.toBeNull()
+    expect(lp!.accuracy).toBeCloseTo(0.9)
   })
 })
 
@@ -187,36 +209,62 @@ describe('v3 backup with learning state', () => {
     cleanup(dir)
   })
 
-  it('backs up and restores v3 database with lesson progress', async () => {
+  it('backs up and restores v3 database preserving all learning state', async () => {
     const livePath = path.join(dir, 'live', 'devprep.sqlite')
     const liveDb = initDb(livePath)
     _setDb(liveDb)
 
+    // Create problem review + lesson progress + session + answers
     ensureProblemReviewScheduled('two-sum')
     upsertLessonProgress({ slug: 'hash-maps', accuracy: 0.85, confidence: 4, questionsTotal: 7, questionsCorrect: 6 })
-    const session = createSession('hash-maps', 'initial', '{"test": true}')
+    const session = createSession('hash-maps', 'initial', '{"questions":["q1","q2","q3"]}')
     recordAnswer(session.id, 'q1', 0, true)
+    recordAnswer(session.id, 'q2', 2, false)
+    const sessionId = session.id
 
     const backupPath = path.join(dir, 'v3-backup.sqlite')
     await createBackup(backupPath)
     expect(fs.existsSync(backupPath)).toBe(true)
 
+    // Destroy live database
     closeDb()
     _resetDb()
     fs.unlinkSync(livePath)
     try { fs.unlinkSync(livePath + '-wal') } catch {}
     try { fs.unlinkSync(livePath + '-shm') } catch {}
 
+    // Restore from backup
     restoreFromBackup(backupPath)
 
-    const db = initDb(livePath)
-    _setDb(db)
-
+    // Use getDb() — restoreFromBackup already installed the singleton
+    const db = getDb()
     expect(db.pragma('user_version', { simple: true })).toBe(SCHEMA_VERSION)
+
+    // Problem review preserved
     expect(getReviewSchedule('problem', 'two-sum')).not.toBeNull()
+
+    // Lesson progress preserved
     const lp = getLessonProgress('hash-maps')
     expect(lp).not.toBeNull()
     expect(lp!.accuracy).toBeCloseTo(0.85)
+    expect(lp!.confidence).toBe(4)
+    expect(lp!.questions_total).toBe(7)
+
+    // Session preserved with assessment snapshot
+    const restoredSession = getSession(sessionId)
+    expect(restoredSession).not.toBeNull()
+    expect(restoredSession!.slug).toBe('hash-maps')
+    expect(restoredSession!.mode).toBe('initial')
+    expect(restoredSession!.assessment_snapshot).toBe('{"questions":["q1","q2","q3"]}')
+    expect(restoredSession!.completed).toBe(0)
+
+    // Answers preserved
+    const answers = getSessionAnswers(sessionId)
+    expect(answers).toHaveLength(2)
+    expect(answers[0].question_id).toBe('q1')
+    expect(answers[0].correct).toBe(1)
+    expect(answers[1].question_id).toBe('q2')
+    expect(answers[1].correct).toBe(0)
   })
 })
 
