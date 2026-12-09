@@ -1024,3 +1024,106 @@ export function removeFencedCodeBlock(markdown: string, language: string, conten
     if (start >= 0) kept.push(...lines.slice(start));
     return (removed ? kept.join('\n') : markdown).replace(/\n{3,}/g, '\n\n');
 }
+
+// ── H2 Section Splitting ──────────────────────────────────────
+
+export interface MarkdownSection {
+    id: string
+    title: string
+    markdown: string
+}
+
+/**
+ * Split Markdown into sections at H2 (`##`) boundaries using marked's lexer.
+ * Code-fence-safe: `##` inside fenced blocks is not treated as a heading.
+ * Content before the first H2 is included in the first section (preamble).
+ */
+export function splitMarkdownSections(
+    md: string,
+    sectionDefs?: Array<{ id: string; title: string }>
+): MarkdownSection[] {
+    const tokens = marked.lexer(md)
+    const sections: MarkdownSection[] = []
+    let currentRaw = ''
+    let currentTitle = ''
+
+    for (const token of tokens) {
+        if (token.type === 'heading' && (token as { depth: number }).depth === 2) {
+            if (currentTitle || currentRaw.trim()) {
+                sections.push({ id: '', title: currentTitle, markdown: currentRaw })
+            }
+            currentTitle = token.text ?? ''
+            currentRaw = token.raw ?? ''
+        } else {
+            currentRaw += token.raw ?? ''
+        }
+    }
+    if (currentTitle || currentRaw.trim()) {
+        sections.push({ id: '', title: currentTitle, markdown: currentRaw })
+    }
+
+    // Strip preamble (content before first H2) — fold into first section if it exists
+    if (sections.length > 0 && !sections[0].title) {
+        if (sections.length > 1) {
+            sections[1].markdown = sections[0].markdown + sections[1].markdown
+            sections.shift()
+        }
+    }
+
+    // Assign IDs from sectionDefs or generate from titles
+    for (let i = 0; i < sections.length; i++) {
+        if (sectionDefs && i < sectionDefs.length) {
+            sections[i].id = sectionDefs[i].id
+        } else {
+            sections[i].id = `s-${sections[i].title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
+        }
+    }
+
+    return sections
+}
+
+// ── HTML Sanitisation ─────────────────────────────────────────
+
+import sanitizeHtmlLib from 'sanitize-html'
+
+const SANITIZE_OPTIONS: sanitizeHtmlLib.IOptions = {
+    allowedTags: [
+        'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+        'p', 'br', 'hr', 'blockquote',
+        'ul', 'ol', 'li',
+        'strong', 'em', 'b', 'i', 'u', 's', 'del', 'ins', 'mark', 'sub', 'sup',
+        'code', 'pre', 'kbd', 'var', 'samp',
+        'a',
+        'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption', 'colgroup', 'col',
+        'details', 'summary',
+        'div', 'span',
+    ],
+    allowedAttributes: {
+        'a': ['href', 'title', 'target', 'rel'],
+        'th': ['align', 'valign', 'colspan', 'rowspan'],
+        'td': ['align', 'valign', 'colspan', 'rowspan'],
+        'code': ['class'],
+        'pre': ['class'],
+        'div': ['class'],
+        'span': ['class', 'style'],
+        'details': ['open'],
+    },
+    allowedStyles: {
+        'span': {
+            'color': [/.*/],
+            'background-color': [/.*/],
+            'font-weight': [/.*/],
+            'font-style': [/.*/],
+        },
+    },
+    allowedSchemes: ['http', 'https', 'mailto'],
+    disallowedTagsMode: 'discard' as const,
+}
+
+/**
+ * Sanitise HTML for safe rendering using sanitize-html library.
+ * Allowlist-based: only known-safe tags, attributes, and URL schemes pass through.
+ */
+export function sanitiseHtml(html: string): string {
+    return sanitizeHtmlLib(html, SANITIZE_OPTIONS)
+}
