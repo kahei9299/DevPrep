@@ -1,10 +1,13 @@
 import { json } from '@sveltejs/kit'
 import type { RequestHandler } from './$types'
 import { submitAnswer } from '$lib/server/assessmentEngine'
+import { parseJsonBody } from '$lib/server/parseRequestBody'
 
 export const POST: RequestHandler = async ({ params, request }) => {
-  const body = await request.json()
-  const { questionId, selected } = body as { questionId?: string; selected?: number }
+  const body = await parseJsonBody(request)
+  if ('error' in body) return json({ error: body.error }, { status: 400 })
+
+  const { questionId, selected } = body as { questionId?: unknown; selected?: unknown }
 
   if (!questionId || typeof questionId !== 'string') {
     return json({ error: 'questionId is required' }, { status: 400 })

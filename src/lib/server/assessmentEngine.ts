@@ -247,21 +247,31 @@ export function completeAssessment(sessionId: string, confidence: number): Compl
     const snap = parseSnapshot(session.assessment_snapshot)
     const questions = allSnapshotQuestions(snap)
 
-    if (questions.length === 0 || snap.gradedQuestionCount === 0) {
+    const snapshotQids = new Set(questions.map(q => q.id))
+    if (snapshotQids.size !== questions.length) {
       return { status: 'incomplete' as const }
     }
-    if (snap.gradedQuestionCount !== questions.length) {
-      return { status: 'incomplete' as const }
-    }
-
-    const answers = getSessionAnswers(sessionId)
-    const answeredIds = new Set(answers.map(a => a.question_id))
-    const unanswered = questions.filter(q => !answeredIds.has(q.id))
-    if (unanswered.length > 0) {
+    if (questions.length === 0 || snap.gradedQuestionCount !== questions.length) {
       return { status: 'incomplete' as const }
     }
 
-    const correctCount = answers.filter(a => a.correct === 1).length
+    const allAnswers = getSessionAnswers(sessionId)
+    const snapshotAnswerMap = new Map<string, { selected: number; correct: number }>()
+    for (const a of allAnswers) {
+      if (!snapshotQids.has(a.question_id)) continue
+      if (snapshotAnswerMap.has(a.question_id)) continue
+      snapshotAnswerMap.set(a.question_id, { selected: a.selected, correct: a.correct })
+    }
+
+    for (const q of questions) {
+      const ans = snapshotAnswerMap.get(q.id)
+      if (!ans) return { status: 'incomplete' as const }
+      if (ans.selected < 0 || ans.selected >= q.options.length) {
+        return { status: 'incomplete' as const }
+      }
+    }
+
+    const correctCount = Array.from(snapshotAnswerMap.values()).filter(a => a.correct === 1).length
     const accuracy = correctCount / snap.gradedQuestionCount
 
     const completed = daoCompleteSession(sessionId, accuracy, confidence)

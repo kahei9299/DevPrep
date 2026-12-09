@@ -671,4 +671,189 @@ describe('assessment engine', () => {
       expect('error' in r).toBe(true)
     })
   })
+
+  // ── Scoring integrity ──────────────────────────────────────────
+
+  describe('completion scoring integrity', () => {
+    it('ignores injected answer records for non-snapshot questions', () => {
+      const s = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s) throw new Error(s.error)
+      submitAnswer(s.sessionId, 'q-1', 1) // correct
+      submitAnswer(s.sessionId, 'q-2', 0) // wrong
+
+      // Inject a "correct" answer for a fake question directly in DB
+      db.prepare(`
+        INSERT INTO lesson_answers (session_id, slug, question_id, selected, correct, is_first)
+        VALUES (?, ?, 'fake-injected', 0, 1, 1)
+      `).run(s.sessionId, TEST_SLUG)
+
+      const result = completeAssessment(s.sessionId, 3)
+      expect(result.status).toBe('completed')
+      // Accuracy should be 1/2 = 0.5, NOT 2/3 from the injected answer
+      expect(result.accuracy).toBeCloseTo(0.5)
+    })
+
+    it('rejects completion with out-of-range selected index in stored answer', () => {
+      const s = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s) throw new Error(s.error)
+      submitAnswer(s.sessionId, 'q-1', 1)
+      submitAnswer(s.sessionId, 'q-2', 1)
+
+      // Corrupt the stored answer to have an out-of-range index
+      db.prepare(`
+        UPDATE lesson_answers SET selected = 99 WHERE session_id = ? AND question_id = 'q-1'
+      `).run(s.sessionId)
+
+      const result = completeAssessment(s.sessionId, 3)
+      expect(result.status).toBe('incomplete')
+    })
+
+    it('calculates accuracy exclusively from snapshot question answers', () => {
+      const s = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s) throw new Error(s.error)
+      submitAnswer(s.sessionId, 'q-1', 1) // correct
+      submitAnswer(s.sessionId, 'q-2', 1) // correct
+
+      // Inject multiple extra "wrong" answers for fake questions
+      for (let i = 0; i < 5; i++) {
+        db.prepare(`
+          INSERT INTO lesson_answers (session_id, slug, question_id, selected, correct, is_first)
+          VALUES (?, ?, ?, 0, 0, 1)
+        `).run(s.sessionId, TEST_SLUG, `fake-${i}`)
+      }
+
+      const result = completeAssessment(s.sessionId, 4)
+      expect(result.status).toBe('completed')
+      // Accuracy is 2/2 = 1.0, NOT 2/7 from all answers
+      expect(result.accuracy).toBe(1.0)
+    })
+  })
+
+  // ── parseJsonBody and route-level validation ───────────────────
+
+  describe('parseJsonBody', () => {
+    // Import the utility directly since it has no SvelteKit dependencies
+    let parseJsonBody: (req: Request) => Promise<Record<string, unknown> | { error: string }>
+
+    beforeEach(async () => {
+      const mod = await import('./parseRequestBody')
+      parseJsonBody = mod.parseJsonBody
+    })
+
+    it('rejects malformed JSON', async () => {
+      const req = new Request('http://localhost', { method: 'POST', body: 'not json{{{', headers: { 'Content-Type': 'application/json' } })
+      const result = await parseJsonBody(req)
+      expect('error' in result).toBe(true)
+      expect((result as { error: string }).error).toContain('Invalid JSON')
+    })
+
+    it('rejects null body', async () => {
+      const req = new Request('http://localhost', { method: 'POST', body: 'null', headers: { 'Content-Type': 'application/json' } })
+      const result = await parseJsonBody(req)
+      expect('error' in result).toBe(true)
+      expect((result as { error: string }).error).toContain('JSON object')
+    })
+
+    it('rejects array body', async () => {
+      const req = new Request('http://localhost', { method: 'POST', body: '[]', headers: { 'Content-Type': 'application/json' } })
+      const result = await parseJsonBody(req)
+      expect('error' in result).toBe(true)
+      expect((result as { error: string }).error).toContain('JSON object')
+    })
+
+    it('rejects primitive body', async () => {
+      const req = new Request('http://localhost', { method: 'POST', body: '"string"', headers: { 'Content-Type': 'application/json' } })
+      const result = await parseJsonBody(req)
+      expect('error' in result).toBe(true)
+    })
+
+    it('accepts valid JSON object', async () => {
+      const req = new Request('http://localhost', { method: 'POST', body: '{"slug":"test","mode":"initial"}', headers: { 'Content-Type': 'application/json' } })
+      const result = await parseJsonBody(req)
+      expect('error' in result).toBe(false)
+      expect((result as Record<string, unknown>).slug).toBe('test')
+    })
+  })
+
+  describe('response shape — no answer leakage', () => {
+    it('session creation response does not contain correctIndex for unanswered questions', () => {
+      const s = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s) throw new Error(s.error)
+      const serialized = JSON.stringify(s)
+      // correctIndex should NOT appear anywhere in the response for unanswered questions
+      for (const sec of s.sections) {
+        for (const q of sec.questions) {
+          expect(q.correctIndex).toBeUndefined()
+          expect(q.explanation).toBeUndefined()
+          expect(q.selected).toBeUndefined()
+        }
+      }
+    })
+
+    it('answer response only reveals feedback for the answered question', () => {
+      const s = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s) throw new Error(s.error)
+      const ans = submitAnswer(s.sessionId, 'q-1', 1)
+      expect(ans.correctIndex).toBe(1)
+      expect(ans.explanation).toBeTruthy()
+
+      // After answering q-1, resume should show q-1 feedback but NOT q-2 feedback
+      const resumed = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in resumed) throw new Error(resumed.error)
+      for (const sec of resumed.sections) {
+        for (const q of sec.questions) {
+          if (q.id === 'q-1') {
+            expect(q.answered).toBe(true)
+            expect(q.selected).toBe(1)
+            expect(q.correctIndex).toBe(1)
+          } else {
+            expect(q.answered).toBeUndefined()
+            expect(q.correctIndex).toBeUndefined()
+            expect(q.explanation).toBeUndefined()
+            expect(q.selected).toBeUndefined()
+          }
+        }
+      }
+    })
+
+    it('client-supplied correctness fields cannot alter grading', () => {
+      const s = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s) throw new Error(s.error)
+      // Even if someone crafts a request with extra fields, the engine ignores them
+      // submitAnswer only takes (sessionId, questionId, selected) — no correct field
+      const ans = submitAnswer(s.sessionId, 'q-1', 0) // wrong answer (correctIndex is 1)
+      expect(ans.correct).toBe(false)
+    })
+
+    it('answer conflict returns conflict status', () => {
+      const s = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s) throw new Error(s.error)
+      submitAnswer(s.sessionId, 'q-1', 1)
+      const conflict = submitAnswer(s.sessionId, 'q-1', 0) // different selection
+      expect(conflict.status).toBe('conflict')
+    })
+
+    it('completion retry returns existing result', () => {
+      const s = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s) throw new Error(s.error)
+      submitAnswer(s.sessionId, 'q-1', 1)
+      submitAnswer(s.sessionId, 'q-2', 1)
+      const first = completeAssessment(s.sessionId, 4)
+      const retry = completeAssessment(s.sessionId, 3) // different confidence
+      expect(retry.status).toBe('already_completed')
+      expect(retry.accuracy).toBe(first.accuracy)
+      expect(retry.confidence).toBe(4) // original confidence, not the retry's
+    })
+
+    it('abandoning completed session returns error', () => {
+      const s = startOrResumeSession(TEST_SLUG, 'initial')
+      if ('error' in s) throw new Error(s.error)
+      submitAnswer(s.sessionId, 'q-1', 1)
+      submitAnswer(s.sessionId, 'q-2', 1)
+      completeAssessment(s.sessionId, 4)
+      const result = abandonSession(s.sessionId)
+      expect(result.ok).toBe(false)
+      expect(result.error).toContain('completed')
+    })
+  })
 })
