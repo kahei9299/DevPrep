@@ -5,30 +5,33 @@ import {
   getUpcomingReviews,
   getReviewSchedule,
   getAllReviewSchedules,
-  updateReviewSchedule,
-  ensureReviewScheduled
+  updateProblemReviewSchedule,
+  ensureProblemReviewScheduled
 } from '$lib/server/db/dao'
+import type { ReviewType } from '$lib/server/db/dao'
 
 export const GET: RequestHandler = async ({ url }) => {
   const slug = url.searchParams.get('slug')
   const mode = url.searchParams.get('mode') ?? 'due'
+  const typeParam = url.searchParams.get('type') as ReviewType | null
 
   if (slug) {
-    const schedule = getReviewSchedule(slug)
+    const type = typeParam ?? 'problem'
+    const schedule = getReviewSchedule(type, slug)
     return json({ schedule })
   }
 
   if (mode === 'due') {
-    return json({ reviews: getDueReviews() })
+    return json({ reviews: getDueReviews(undefined, typeParam ?? undefined) })
   }
   if (mode === 'upcoming') {
-    return json({ reviews: getUpcomingReviews() })
+    return json({ reviews: getUpcomingReviews(20, typeParam ?? undefined) })
   }
   if (mode === 'all') {
-    return json({ reviews: getAllReviewSchedules() })
+    return json({ reviews: getAllReviewSchedules(typeParam ?? undefined) })
   }
 
-  return json({ reviews: getDueReviews() })
+  return json({ reviews: getDueReviews(undefined, typeParam ?? undefined) })
 }
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -42,8 +45,8 @@ export const POST: RequestHandler = async ({ request }) => {
   }
 
   if (action === 'schedule') {
-    ensureReviewScheduled(slug)
-    const schedule = getReviewSchedule(slug)
+    ensureProblemReviewScheduled(slug)
+    const schedule = getReviewSchedule('problem', slug)
     return json({ schedule })
   }
 
@@ -51,7 +54,7 @@ export const POST: RequestHandler = async ({ request }) => {
     return json({ error: 'rating must be 1 (Again), 2 (Hard), 3 (Good), or 4 (Easy)' }, { status: 400 })
   }
 
-  const schedule = updateReviewSchedule(slug, rating as 1 | 2 | 3 | 4, ifUpdatedAt)
+  const schedule = updateProblemReviewSchedule(slug, rating as 1 | 2 | 3 | 4, ifUpdatedAt)
   if (!schedule) {
     return json({ error: 'Rating already applied', stale: true }, { status: 409 })
   }

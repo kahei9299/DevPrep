@@ -13,7 +13,7 @@ import {
 } from '$lib/server/contentPaths'
 import type { PageServerLoad } from './$types'
 
-export const load: PageServerLoad = async () => {
+export const load: PageServerLoad = async ({ url }) => {
   await ensureUserContentSeeded()
   const allProblems = await loadMergedProblemSummaries(getProblemsDir(), getBundledProblemsDir())
   const problemMap = Object.fromEntries(allProblems.map(p => [p.id, { title: p.title, difficulty: p.difficulty }]))

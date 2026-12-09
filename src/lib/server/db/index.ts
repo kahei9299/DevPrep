@@ -13,9 +13,9 @@
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
 import path from 'node:path'
-import { SCHEMA_V1, REQUIRED_TABLES } from './schema'
+import { SCHEMA_V1, SCHEMA_V3_NEW_TABLES, SCHEMA_V3_REVIEW_MIGRATION } from './schema'
 
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 
 let _db: Database.Database | null = null
 
@@ -88,6 +88,19 @@ function applyMigrations(db: Database.Database): void {
         db.exec('ALTER TABLE editor_drafts ADD COLUMN revision INTEGER NOT NULL DEFAULT 1')
       }
       db.pragma('user_version = 2')
+      db.exec('COMMIT')
+    } catch (e) {
+      db.exec('ROLLBACK')
+      throw e
+    }
+  }
+
+  if (currentVersion < 3) {
+    db.exec('BEGIN')
+    try {
+      db.exec(SCHEMA_V3_NEW_TABLES)
+      db.exec(SCHEMA_V3_REVIEW_MIGRATION)
+      db.pragma('user_version = 3')
       db.exec('COMMIT')
     } catch (e) {
       db.exec('ROLLBACK')
