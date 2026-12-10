@@ -1,0 +1,39 @@
+{
+  "id": "cpp-quant",
+  "title": "Modern C++20/23",
+  "description": "Modern C++ for quantitative development and low-latency systems. Covers value semantics, templates, memory model, concurrency, and performance engineering.",
+  "topic-order": [
+    "Pointers, References, and Polymorphism",
+    "Value Categories and Move Semantics",
+    "Memory Model and Object Lifetime",
+    "Templates and Type Traits",
+    "Object Layout and Memory",
+    "Exception Safety",
+    "Translation Units and Build",
+    "C++20 Features",
+    "C++23 Features",
+    "STL Containers and Algorithms",
+    "Cache Efficiency and Data-Oriented Design",
+    "Undefined Behaviour",
+    "Compiler Behaviour",
+    "Concurrency",
+    "Linux Systems and Trading Infrastructure"
+  ],
+  "lessons-of-topic": {
+    "Pointers, References, and Polymorphism": ["cpp-pointers-references-const", "cpp-static-dynamic-polymorphism"],
+    "Value Categories and Move Semantics": ["cpp-value-categories", "cpp-move-semantics"],
+    "Memory Model and Object Lifetime": ["cpp-raii-and-smart-pointers", "cpp-object-lifetime", "cpp-stack-heap-allocation"],
+    "Templates and Type Traits": ["cpp-templates-basics"],
+    "Object Layout and Memory": [],
+    "Exception Safety": [],
+    "Translation Units and Build": [],
+    "C++20 Features": [],
+    "C++23 Features": [],
+    "STL Containers and Algorithms": [],
+    "Cache Efficiency and Data-Oriented Design": [],
+    "Undefined Behaviour": [],
+    "Compiler Behaviour": [],
+    "Concurrency": [],
+    "Linux Systems and Trading Infrastructure": []
+  }
+}

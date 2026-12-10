@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "id": "cpp-pointers-references-const",
+  "title": "Pointers, References, and Const Correctness",
+  "difficulty": "beginner",
+  "domain": "cpp-quant",
+  "topic": "Pointers, References, and Polymorphism",
+  "tags": [
+    "pointer",
+    "reference",
+    "const-correctness",
+    "array-decay",
+    "undefined-behavior"
+  ],
+  "sections": [
+    {
+      "id": "s-pointers",
+      "title": "Pointers and Pointer Arithmetic"
+    },
+    {
+      "id": "s-arrays",
+      "title": "Arrays and Array Decay"
+    },
+    {
+      "id": "s-references",
+      "title": "References"
+    },
+    {
+      "id": "s-const",
+      "title": "Const Correctness"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Patterns"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-pointer-arith",
+      "sectionId": "s-pointers",
+      "type": "code-output",
+      "stem": "What does this C++ program print?\n\n```cpp\n#include <iostream>\nint main() {\n    int arr[] = {10, 20, 30, 40, 50};\n    int* p = arr + 2;\n    std::cout << *(p - 1) << \" \" << p[1] << std::endl;\n}\n```",
+      "options": [
+        "20 40",
+        "30 50",
+        "10 30",
+        "20 30"
+      ],
+      "correctIndex": 0,
+      "explanation": "`p` points to `arr[2]` (value 30). `p - 1` points to `arr[1]` (value 20), and `p[1]` is equivalent to `*(p + 1)` which is `arr[3]` (value 40). Output: `20 40`. Pointer arithmetic scales by the size of the pointed-to type \u2014 `p + 1` advances by `sizeof(int)` bytes, not one byte."
+    },
+    {
+      "id": "q-nullptr-deref",
+      "sectionId": "s-pointers",
+      "type": "ub",
+      "stem": "Which line, if any, causes undefined behaviour?\n\n```cpp\nint* p = nullptr;         // line 1\nint* q = p;               // line 2\nbool b = (p == nullptr);  // line 3\nint v = *p;               // line 4\n```",
+      "options": [
+        "Line 4 \u2014 dereferencing a null pointer is undefined behaviour per [expr.unary.op]/1",
+        "Line 1 \u2014 initialising a pointer to nullptr is implementation-defined",
+        "Line 2 \u2014 copying a null pointer is undefined behaviour",
+        "No undefined behaviour \u2014 null dereference is a well-defined runtime error"
+      ],
+      "correctIndex": 0,
+      "explanation": "Initialising a pointer to nullptr (line 1), copying it (line 2), and comparing it (line 3) are all well-defined. Dereferencing a null pointer (line 4) is undefined behaviour \u2014 the standard imposes no requirements on the program's behaviour. In practice this typically produces a segmentation fault, but the compiler is free to assume it never happens and may optimise surrounding code accordingly. The key distinction: UB is not 'a crash' \u2014 it means the entire program's behaviour is undefined from that point, including retroactively."
+    },
+    {
+      "id": "q-decay-sizeof",
+      "sectionId": "s-arrays",
+      "type": "code-output",
+      "stem": "What does this program print on a typical 64-bit system?\n\n```cpp\n#include <iostream>\nvoid f(int arr[]) {\n    std::cout << sizeof(arr) << \" \";\n}\nint main() {\n    int a[5] = {1,2,3,4,5};\n    std::cout << sizeof(a) << \" \";\n    f(a);\n}\n```\n\nAssume `sizeof(int) == 4` and `sizeof(int*) == 8`.",
+      "options": [
+        "20 20",
+        "20 8",
+        "8 8",
+        "20 4"
+      ],
+      "correctIndex": 1,
+      "explanation": "In `main`, `sizeof(a)` returns the total array size: 5 \u00d7 4 = 20 bytes. When `a` is passed to `f`, it decays to a pointer. Despite the `int arr[]` parameter syntax, the parameter type is `int*`, so `sizeof(arr)` inside `f` returns `sizeof(int*)` = 8 on a 64-bit system. This is one of the most common sizeof pitfalls in C and C++. Use `std::array` or `std::span` to preserve size information across function boundaries."
+    },
+    {
+      "id": "q-ref-binding",
+      "sectionId": "s-references",
+      "type": "mcq",
+      "stem": "Which of the following is a valid initialisation in C++?",
+      "options": [
+        "`int& r = 42;` \u2014 binds an lvalue reference to a prvalue",
+        "`const int& r = 42;` \u2014 a const lvalue reference extends the lifetime of a temporary",
+        "`int&& r = x;` where `x` is an `int` lvalue \u2014 binds an rvalue reference to an lvalue",
+        "`int& r;` \u2014 declares an uninitialised reference"
+      ],
+      "correctIndex": 1,
+      "explanation": "A `const` lvalue reference can bind to a prvalue (temporary). The temporary's lifetime is extended to match the reference's scope \u2014 this is guaranteed by the standard ([class.temporary]/6). Option A fails: a non-const lvalue reference cannot bind to a prvalue. Option C fails: an rvalue reference cannot bind to an lvalue directly (you would need `std::move(x)`). Option D fails: references must be initialised at declaration \u2014 there is no such thing as an uninitialised reference."
+    },
+    {
+      "id": "q-dangling-ref",
+      "sectionId": "s-references",
+      "type": "ub",
+      "stem": "Which line introduces undefined behaviour?\n\n```cpp\nconst std::string& greet() {\n    std::string s = \"hello\";  // line 1\n    return s;                 // line 2\n}\nint main() {\n    auto& r = greet();        // line 3\n    std::cout << r;           // line 4\n}\n```",
+      "options": [
+        "Line 4 \u2014 `r` is a dangling reference; `s` was destroyed when `greet` returned",
+        "Line 2 \u2014 returning a reference to a local variable is undefined behaviour at the return statement",
+        "Line 3 \u2014 binding to a dangling reference is undefined behaviour before any use",
+        "No undefined behaviour \u2014 the const reference extends the lifetime of the local"
+      ],
+      "correctIndex": 0,
+      "explanation": "The local `s` is destroyed when `greet` returns. The returned reference dangles immediately. At line 3, binding `r` to the result of `greet()` produces a reference to a destroyed object. Using that reference (line 4) is also UB, but the undefined behaviour occurs at line 4 where the dangling reference is used (lvalue-to-rvalue conversion on a dead object). Per [basic.life]/7, it is the access \u2014 not the binding \u2014 that constitutes UB. Forming a reference to dead storage is not itself listed as UB in the standard; using it via lvalue-to-rvalue conversion, member access, or similar operations is \u2014 the program has no well-defined state from that point. Option D is a common misconception: const reference lifetime extension applies only to temporaries bound directly to a const reference in the same scope, not to references returned from functions. GCC and Clang emit `-Wreturn-local-addr` for this pattern."
+    },
+    {
+      "id": "q-const-ptr-vs-ptr-const",
+      "sectionId": "s-const",
+      "type": "mcq",
+      "stem": "Given `int x = 10; int y = 20;`, which declaration makes the pointer itself immutable (cannot be reseated) but allows modifying the pointed-to value?",
+      "options": [
+        "`const int* p = &x;`",
+        "`int* const p = &x;`",
+        "`const int* const p = &x;`",
+        "`int const* p = &x;`"
+      ],
+      "correctIndex": 1,
+      "explanation": "`int* const p` is a const pointer to non-const int \u2014 the pointer cannot be reseated (`p = &y` is a compile error) but `*p = 42` is valid. `const int* p` (option A) and `int const* p` (option D) are both pointer-to-const-int \u2014 the data cannot be modified through the pointer, but the pointer itself can be reseated. The reading rule: read the declaration right-to-left. `int* const` \u2192 'const pointer to int'. `const int*` \u2192 'pointer to const int'."
+    },
+    {
+      "id": "q-const-cast-ub",
+      "sectionId": "s-const",
+      "type": "ub",
+      "stem": "Which line, if any, causes undefined behaviour?\n\n```cpp\nconst int x = 42;             // line 1\nconst int* p = &x;            // line 2\nint* q = const_cast<int*>(p); // line 3\n*q = 99;                      // line 4\nstd::cout << x;               // line 5\n```",
+      "options": [
+        "Line 3 \u2014 const_cast itself is always UB",
+        "Line 5 \u2014 reading x after modification through q is UB",
+        "No undefined behaviour \u2014 const_cast legally removes const, and the modification is valid",
+        "Line 4 \u2014 modifying an object declared const through a cast-away pointer is UB per [dcl.type.cv]/4"
+      ],
+      "correctIndex": 3,
+      "explanation": "The `const_cast` on line 3 is well-defined \u2014 casting away const is legal. The undefined behaviour occurs on line 4: modifying an object that was originally declared `const` violates [dcl.type.cv]/4. The compiler may place `x` in read-only memory or assume its value is always 42, optimising away the read on line 5. If `x` had been declared as a non-const `int` and merely accessed through a `const int*`, then `const_cast` and modification would be well-defined. The distinction is the original declaration, not the access path."
+    },
+    {
+      "id": "q-debug-swap",
+      "sectionId": "s-interview",
+      "type": "debug",
+      "stem": "This function is intended to swap two integers. What is the bug?\n\n```cpp\nvoid swap(int* a, int* b) {\n    int* temp = a;\n    a = b;\n    b = temp;\n}\n```",
+      "options": [
+        "It swaps the local pointer copies, not the pointed-to values \u2014 should dereference: `int temp = *a; *a = *b; *b = temp;`",
+        "It should use references instead of pointers",
+        "The temp variable should be declared `const int*`",
+        "It dereferences null pointers"
+      ],
+      "correctIndex": 0,
+      "explanation": "The function receives copies of the pointers `a` and `b`. Reassigning the local copies (`a = b; b = temp;`) has no effect on the caller's data or pointers. The fix is to dereference the pointers and swap the pointed-to values: `int temp = *a; *a = *b; *b = temp;`. Option B (use references) would work as an alternative API design, but the question asks about the bug in the given code \u2014 the bug is swapping pointers instead of values. This is a classic interview question testing whether the candidate understands pointer indirection."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-read-decl",
+      "sectionId": "s-const",
+      "prompt": "Without looking at the lesson, state the types of the following declarations and explain whether the pointer, the data, or both are const:\n\n1. `const int* p`\n2. `int* const p`\n3. `const int* const p`\n4. `int const* p`\n\nThen explain the right-to-left reading rule.",
+      "referenceAnswer": "1. `const int* p` \u2014 pointer to const int. The data (`*p`) cannot be modified; the pointer (`p`) can be reseated.\n2. `int* const p` \u2014 const pointer to int. The pointer cannot be reseated; the data can be modified.\n3. `const int* const p` \u2014 const pointer to const int. Neither the pointer nor the data can be changed.\n4. `int const* p` \u2014 same as (1): pointer to const int. `const` before or after the type is equivalent.\n\nRight-to-left rule: read the declaration from the variable name leftward. `int* const p` reads as 'p is a const pointer to int'. `const int* p` reads as 'p is a pointer to const int'. This mechanical rule resolves any const-pointer ambiguity."
+    },
+    {
+      "id": "ar-explain-decay",
+      "sectionId": "s-arrays",
+      "prompt": "Explain array-to-pointer decay in your own words as if answering an interview question. Cover: when it happens, what information is lost, and two ways to avoid it in modern C++.",
+      "referenceAnswer": "When a C-style array is used in most expression contexts \u2014 passed to a function, assigned to a pointer, used in arithmetic \u2014 it implicitly converts ('decays') to a pointer to its first element. The decay loses the array's size information: `sizeof` on the decayed pointer returns the pointer size, not the array size. The array's element type is preserved, but its length is gone.\n\nTwo modern alternatives that preserve size:\n1. `std::array<T, N>` \u2014 a fixed-size container that carries its size as a template parameter. It does not decay and `sizeof` returns the full array size.\n2. `std::span<T>` (C++20) \u2014 a non-owning view that stores both a pointer and a size. Functions accepting `std::span` receive both the data and its length without decay.\n\nIn interviews, mentioning decay and `std::array`/`std::span` demonstrates awareness of a fundamental C++ pitfall and its modern solutions."
+    },
+    {
+      "id": "ar-lifetime-ext",
+      "sectionId": "s-references",
+      "prompt": "Explain the temporary lifetime extension rule for const references. Give one example where it works and one where it does not (returning a const reference from a function). Explain why the second case is undefined behaviour.",
+      "referenceAnswer": "When a prvalue (temporary) is bound directly to a const lvalue reference, the temporary's lifetime is extended to match the reference's lifetime. Example: `const std::string& r = std::string(\"hello\");` \u2014 the temporary lives as long as `r`.\n\nThis does NOT work when a function returns a const reference to a local: `const std::string& f() { std::string s = \"hi\"; return s; }`. The local `s` is destroyed when the function returns. The returned reference dangles immediately \u2014 no lifetime extension occurs because the temporary is not bound directly to a reference in the caller's scope; it was bound to the function's local scope.\n\nUsing the dangling reference is undefined behaviour. The compiler may still appear to 'work' because the stack memory hasn't been overwritten yet, but this is luck, not correctness."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "cpp-value-categories"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Stroustrup, Bjarne. The C++ Programming Language, 4th ed. Addison-Wesley, 2013. Chapters 7 (Pointers), 11 (References).",
+    "Meyers, Scott. Effective Modern C++. O'Reilly, 2014. Items 1 (template type deduction), 23-24 (std::move, std::forward).",
+    "ISO/IEC 14882:2020 (C++20 Standard). [dcl.ref], [dcl.type.cv], [expr.unary.op], [class.temporary].",
+    "https://en.cppreference.com/w/cpp/language/pointer",
+    "https://en.cppreference.com/w/cpp/language/reference"
+  ]
+}
