@@ -4,6 +4,9 @@
 # It resolves the repo location from the script's own path.
 set -euo pipefail
 
+# Finder does not inherit the terminal's Homebrew PATH.
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 PORT="${DEVPREP_PORT:-4173}"
