@@ -241,20 +241,20 @@
                 base: 'vs-dark',
                 inherit: true,
                 rules: [
-                    { token: 'comment', foreground: 'b2ff66' },
-                    { token: 'keyword', foreground: 'd48f43' },
+                    { token: 'comment', foreground: '6b7280' },
+                    { token: 'keyword', foreground: 'f97583' },
                     { token: 'number', foreground: '8aac55' },
-                    { token: 'string', foreground: 'ce9178' },
+                    { token: 'string', foreground: 'a5d6ff' },
                 ],
                 colors: {
-                    'editor.background': '#3a302e',
-                    'editor.foreground': '#f0f0f0',
-                    'editorGutter.background': '#3a302e',
-                    'editorLineNumber.foreground': '#858585',
-                    'editorLineNumber.activeForeground': '#c5c5c5',
+                    'editor.background': '#141414',
+                    'editor.foreground': '#fafafa',
+                    'editorGutter.background': '#141414',
+                    'editorLineNumber.foreground': '#555555',
+                    'editorLineNumber.activeForeground': '#a3a3a3',
                     'editorCursor.foreground': '#42c882',
                     'editor.selectionBackground': '#ffffff20',
-                    'editor.lineHighlightBackground': '#ffffff10',
+                    'editor.lineHighlightBackground': '#ffffff08',
                 }
             });
 

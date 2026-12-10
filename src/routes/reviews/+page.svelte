@@ -15,6 +15,7 @@
     ease_factor: number
     repetitions: number
     reviewType: 'problem' | 'lesson'
+    available?: boolean
   }
 
   let ratingSlug: string | null = null
@@ -139,8 +140,9 @@
               </span>
             </div>
             <div class="review-actions">
-              {#if review.reviewType === 'lesson'}
-                <!-- Lessons open in review mode — no rating buttons -->
+              {#if review.available === false}
+                <span class="unavailable-label">Unavailable</span>
+              {:else if review.reviewType === 'lesson'}
                 <a href="{reviewHref(review)}" class="action-btn">Start Review</a>
               {:else if ratedSlugs.has(review.slug)}
                 <span class="rated-label">Rated</span>
@@ -338,7 +340,7 @@
     color: var(--color-text-secondary);
     cursor: pointer;
   }
-  .rated-label {
+  .rated-label, .unavailable-label {
     font-size: 0.75rem;
     color: var(--color-text-secondary);
     font-style: italic;

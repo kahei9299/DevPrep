@@ -1,8 +1,9 @@
 import { error } from '@sveltejs/kit'
 import type { PageServerLoad } from './$types'
-import { ensureUserContentSeeded } from '$lib/server/contentPaths'
+import { ensureUserContentSeeded, getBundledProblemsDir, getProblemsDir } from '$lib/server/contentPaths'
 import { loadPathDefinitionSync, loadLessonSync, listAvailableLessons } from '$lib/server/lessonContent'
 import { validateLesson } from '$lib/server/lessonValidation'
+import { loadMergedProblemSummaries } from '$lib/server/courseCatalog'
 import { getSessionPublicResponse, type SessionResponse } from '$lib/server/assessmentEngine'
 import { getActiveSession, getLessonProgress, getAllLessonProgress, type SessionMode } from '$lib/server/db/lessonDao'
 import { getReviewSchedule, getDueReviews } from '$lib/server/db/dao'
@@ -147,5 +148,24 @@ export const load: PageServerLoad = async ({ params, url }) => {
     sidebarTopics,
     contentAvailable: lessonAvailable,
     relatedProblems: lessonAvailable ? lesson.relatedProblems : [],
+    suggestedProblems: await computeTagSuggestions(
+      lessonAvailable ? lesson.tags : [],
+      lessonAvailable ? lesson.relatedProblems : []
+    ),
+  }
+}
+
+async function computeTagSuggestions(tags: string[], explicitSlugs: string[]): Promise<Array<{ slug: string; title: string; category: string }>> {
+  if (tags.length === 0) return []
+  const tagSet = new Set(tags.map(t => t.toLowerCase()))
+  const explicitSet = new Set(explicitSlugs)
+  try {
+    const problems = await loadMergedProblemSummaries(getProblemsDir(), getBundledProblemsDir())
+    return problems
+      .filter(p => !explicitSet.has(p.id) && p.category && tagSet.has(p.category.toLowerCase().replace(/\s+/g, '-')))
+      .slice(0, 8)
+      .map(p => ({ slug: p.id, title: p.title, category: p.category ?? '' }))
+  } catch {
+    return []
   }
 }

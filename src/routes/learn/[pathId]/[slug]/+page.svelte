@@ -510,14 +510,24 @@
           </ol>
         </div>
 
-        {#if data.relatedProblems?.length > 0}
+        {#if data.relatedProblems?.length > 0 || data.suggestedProblems?.length > 0}
           <div class="related-problems">
             <h3>Related Problems</h3>
-            <div class="related-list">
-              {#each data.relatedProblems as slug}
-                <a href="/problems/{slug}" class="related-link">{slug}</a>
-              {/each}
-            </div>
+            {#if data.relatedProblems?.length > 0}
+              <div class="related-list">
+                {#each data.relatedProblems as slug}
+                  <a href="/problems/{slug}" class="related-link">{slug}</a>
+                {/each}
+              </div>
+            {/if}
+            {#if data.suggestedProblems?.length > 0}
+              <div class="suggested-label">By topic</div>
+              <div class="related-list">
+                {#each data.suggestedProblems as p}
+                  <a href="/problems/{p.slug}" class="related-link suggested" title={p.category}>{p.title}</a>
+                {/each}
+              </div>
+            {/if}
           </div>
         {/if}
 
@@ -928,6 +938,17 @@
   .related-link:hover {
     background: var(--color-surface-hover);
     color: var(--color-primary);
+  }
+  .related-link.suggested {
+    border-style: dashed;
+    color: var(--color-text-secondary);
+  }
+  .suggested-label {
+    font-size: 0.7rem;
+    color: var(--color-text-secondary);
+    margin: 0.5rem 0 0.25rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
   }
 
   .start-actions {

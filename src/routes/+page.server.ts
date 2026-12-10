@@ -78,11 +78,13 @@ export const load: PageServerLoad = async ({ url }) => {
         }))
         .toSorted((a, b) => (a.title || '').localeCompare(b.title || ''));
 
-    // Learning progress (lightweight — counts only)
+    // Learning progress (counts against available set only)
     const discovery = await listAvailableLessons();
+    const availableSet = new Set(discovery.available);
     const lessonProgress = getAllLessonProgress();
-    const completedLessons = lessonProgress.filter(p => p.completed === 1).length;
-    const dueReviewCount = getDueReviews(undefined, 'lesson').length;
+    const completedLessons = lessonProgress.filter(p => p.completed === 1 && availableSet.has(p.slug)).length;
+    const dueLessonReviews = getDueReviews(undefined, 'lesson').length;
+    const dueProblemReviews = getDueReviews(undefined, 'problem').length;
 
     return {
         courses: courses.map((course) => ({ id: course.id, title: course.info.title, source: courseSources[course.id] ?? 'bundled' })),
@@ -98,7 +100,7 @@ export const load: PageServerLoad = async ({ url }) => {
         lessonProgress: {
             total: discovery.available.length,
             completed: completedLessons,
-            dueReviews: dueReviewCount,
+            dueReviews: dueLessonReviews + dueProblemReviews,
         },
     };
 };

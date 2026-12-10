@@ -199,6 +199,33 @@
     // Statement bodies are not in the page payload (see +page.server.ts);
     // they are fetched per course on the first search keystroke so statement
     // search keeps working without bloating every course-tab navigation.
+    // Lesson search index (lazy — fetched once on first search keystroke)
+    type LessonIndexEntry = { slug: string; title: string; tags: string[]; pathId: string; topic: string; difficulty: string }
+    let lessonIndex: LessonIndexEntry[] | null = null
+    let lessonIndexPending = false
+    async function ensureLessonIndex() {
+        if (!browser || lessonIndex || lessonIndexPending) return
+        lessonIndexPending = true
+        try {
+            const res = await fetch('/api/learn/lesson-index')
+            if (res.ok) {
+                const d = await res.json()
+                lessonIndex = d.lessons ?? []
+            }
+        } catch { /* search still works for problems */ }
+        finally { lessonIndexPending = false }
+    }
+    $: if (browser && searchQuery.trim()) void ensureLessonIndex()
+    $: matchedLessons = (() => {
+        if (!searchQuery.trim() || !lessonIndex) return [] as LessonIndexEntry[]
+        const q = searchQuery.toLowerCase().trim()
+        return lessonIndex.filter(l =>
+            l.title.toLowerCase().includes(q) ||
+            l.tags.some(t => t.toLowerCase().includes(q)) ||
+            l.slug.toLowerCase().includes(q)
+        )
+    })()
+
     let statementIndexByCourse: Record<string, Record<string, string>> = {};
     let statementIndexPending: Record<string, boolean> = {};
     async function ensureStatementIndex(courseId: string | null) {
@@ -2267,9 +2294,9 @@
         <input
             type="text"
             class="search-input"
-            placeholder="Search problems..."
+            placeholder="Search problems and lessons..."
             bind:value={searchQuery}
-            aria-label="Search problems"
+            aria-label="Search problems and lessons"
         />
         {#if searchQuery}
             <button
@@ -2326,6 +2353,24 @@
             results={gameResultData[historyProblem.id] || []}
             on:close={() => historyProblem = null}
         />
+    {/if}
+
+    {#if searchQuery.trim() && matchedLessons.length > 0}
+        <div class="lesson-search-results">
+            <h3 class="search-group-label">Lessons ({matchedLessons.length})</h3>
+            <div class="lesson-results-list">
+                {#each matchedLessons as lesson}
+                    <a href="/learn/{lesson.pathId}/{lesson.slug}" class="lesson-result-row">
+                        <span class="lesson-result-title">{lesson.title}</span>
+                        <span class="badge {lesson.difficulty === 'beginner' ? 'easy' : lesson.difficulty === 'intermediate' ? 'medium' : 'hard'}">{lesson.difficulty}</span>
+                        <span class="lesson-result-topic">{lesson.topic}</span>
+                    </a>
+                {/each}
+            </div>
+        </div>
+        {#if filteredProblems.length > 0}
+            <h3 class="search-group-label">Problems ({filteredProblems.length})</h3>
+        {/if}
     {/if}
 
     {#each Object.keys(grouped).toSorted((a, b) => {
@@ -2564,6 +2609,46 @@
     .feature-badge.due {
         background: var(--color-medium);
         color: #000;
+    }
+    .lesson-search-results {
+        margin-bottom: 1rem;
+    }
+    .search-group-label {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--color-text-secondary);
+        margin: 0.75rem 0 0.5rem;
+    }
+    .lesson-results-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .lesson-result-row {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem;
+        border-radius: var(--border-radius-sm);
+        text-decoration: none;
+        color: var(--color-text);
+        font-size: 0.85rem;
+    }
+    .lesson-result-row:hover {
+        background: var(--color-surface-hover);
+    }
+    .lesson-result-title {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 500;
+    }
+    .lesson-result-topic {
+        font-size: 0.7rem;
+        color: var(--color-text-secondary);
     }
     /* Intro card */
     .intro {
