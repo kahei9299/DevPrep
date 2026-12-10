@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "id": "python-object-semantics",
+  "title": "Python Object Semantics",
+  "difficulty": "intermediate",
+  "domain": "python-quant",
+  "topic": "Performance Fundamentals",
+  "tags": [
+    "python",
+    "mutability",
+    "hashing",
+    "equality",
+    "copying",
+    "cpython-internals"
+  ],
+  "sections": [
+    {
+      "id": "s-object-model",
+      "title": "The Python Object Model"
+    },
+    {
+      "id": "s-mutability",
+      "title": "Mutability and Immutability"
+    },
+    {
+      "id": "s-identity-equality",
+      "title": "Identity, Equality, and Hashing"
+    },
+    {
+      "id": "s-copying",
+      "title": "Shallow and Deep Copying"
+    },
+    {
+      "id": "s-pitfalls",
+      "title": "Common Pitfalls"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Patterns"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-everything-object",
+      "sectionId": "s-object-model",
+      "type": "mcq",
+      "stem": "In Python, which of the following is NOT an object?",
+      "options": [
+        "The integer literal 42",
+        "A function defined with `def`",
+        "The `None` singleton",
+        "All of the above are objects"
+      ],
+      "correctIndex": 3,
+      "explanation": "In Python, everything is an object — integers, functions, classes, modules, and even `None`. Each has an identity (`id()`), a type (`type()`), and a value. This is a fundamental design principle of the language, not just a CPython implementation detail."
+    },
+    {
+      "id": "q-tuple-mutation",
+      "sectionId": "s-mutability",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\nt = ([1, 2], [3, 4])\nt[0].append(5)\nprint(t)\n```",
+      "options": [
+        "TypeError: 'tuple' object does not support item assignment",
+        "([1, 2, 5], [3, 4])",
+        "([1, 2], [3, 4])",
+        "([1, 2, 5], [3, 4, 5])"
+      ],
+      "correctIndex": 1,
+      "explanation": "The tuple is immutable — its references cannot be reassigned (e.g., `t[0] = [9]` would raise TypeError). But the list objects it references are still mutable. `t[0].append(5)` mutates the list in place without reassigning the tuple slot. This is a common misconception: tuple immutability applies to the references, not to the referenced objects."
+    },
+    {
+      "id": "q-is-vs-equals",
+      "sectionId": "s-identity-equality",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\na = [1, 2, 3]\nb = a\nc = [1, 2, 3]\nprint(a is b, a is c, a == c)\n```",
+      "options": [
+        "True True True",
+        "False False True",
+        "True False True",
+        "True False False"
+      ],
+      "correctIndex": 2,
+      "explanation": "`b = a` makes `b` an alias for the same object, so `a is b` is `True`. `c = [1, 2, 3]` creates a new list object with the same value, so `a is c` is `False` (different objects) but `a == c` is `True` (same value). This reliably demonstrates the difference between identity (`is`) and equality (`==`) without depending on CPython's integer caching or string interning."
+    },
+    {
+      "id": "q-hash-contract",
+      "sectionId": "s-identity-equality",
+      "type": "mcq",
+      "stem": "Which statement about Python's hash/equality contract is correct?",
+      "options": [
+        "If `a == b`, then `hash(a) == hash(b)` must hold",
+        "If `hash(a) == hash(b)`, then `a == b` must hold",
+        "Objects that define `__eq__` automatically get a valid `__hash__`",
+        "Mutable objects can safely implement `__hash__` as long as they also implement `__eq__`"
+      ],
+      "correctIndex": 0,
+      "explanation": "The hash/equality contract requires that equal objects have equal hashes. The reverse is not required — hash collisions are normal. In Python 3, defining `__eq__` without `__hash__` sets `__hash__` to `None`, making instances unhashable. This prevents mutable objects with custom equality from being used as dict keys, which would break if the object mutated after insertion."
+    },
+    {
+      "id": "q-shallow-copy",
+      "sectionId": "s-copying",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\nimport copy\noriginal = [[1, 2], [3, 4]]\nshallow = copy.copy(original)\nshallow[0].append(5)\nshallow[1] = [9, 9]\nprint(original)\nprint(shallow)\n```",
+      "options": [
+        "[[1, 2], [3, 4]]\n[[1, 2, 5], [9, 9]]",
+        "[[1, 2], [3, 4]]\n[[1, 2], [9, 9]]",
+        "[[1, 2, 5], [9, 9]]\n[[1, 2, 5], [9, 9]]",
+        "[[1, 2, 5], [3, 4]]\n[[1, 2, 5], [9, 9]]"
+      ],
+      "correctIndex": 3,
+      "explanation": "A shallow copy creates a new outer list but shares the inner objects. `shallow[0].append(5)` mutates the shared inner list, visible in both. `shallow[1] = [9, 9]` replaces the reference in the shallow copy only — `original[1]` still points to `[3, 4]`. This is the key distinction: shallow copy shares nested objects, deep copy recursively copies everything."
+    },
+    {
+      "id": "q-mutable-default",
+      "sectionId": "s-pitfalls",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\ndef add_item(item, lst=[]):\n    lst.append(item)\n    return lst\n\nprint(add_item(1))\nprint(add_item(2))\nprint(add_item(3))\n```",
+      "options": [
+        "[1]\n[2]\n[3]",
+        "[1]\n[2]\n[1, 2, 3]",
+        "[1]\n[1, 2]\n[1, 2, 3]",
+        "TypeError: list is not callable"
+      ],
+      "correctIndex": 2,
+      "explanation": "Default argument values are evaluated once when the function is defined, not on each call. The same list object is shared across all calls that use the default. Each `append` modifies this shared list. The fix is to use `None` as default: `def add_item(item, lst=None): lst = lst if lst is not None else []`."
+    },
+    {
+      "id": "q-tuple-hash",
+      "sectionId": "s-pitfalls",
+      "type": "debug",
+      "stem": "This code attempts to use tuples as dictionary keys to count coordinate pairs. It raises an error on some inputs. What is the bug?\n\n```python\ndef count_pairs(pairs):\n    counts = {}\n    for pair in pairs:\n        t = tuple(pair)\n        counts[t] = counts.get(t, 0) + 1\n    return counts\n\n# Works:\ncount_pairs([[1, 2], [3, 4], [1, 2]])\n# Fails:\ncount_pairs([[[1, 2], [3, 4]], [[5, 6], [7, 8]]])\n```",
+      "options": [
+        "The tuple conversion fails because lists cannot be converted to tuples",
+        "Tuples containing lists are unhashable — they cannot be used as dictionary keys because the nested lists are mutable",
+        "The `counts.get()` call fails when the tuple contains nested sequences",
+        "The function should use `frozenset` instead of `tuple` for all inputs"
+      ],
+      "correctIndex": 1,
+      "explanation": "When `pair` is `[[1, 2], [3, 4]]`, `tuple(pair)` produces `([1, 2], [3, 4])` — a tuple containing lists. This tuple is unhashable because its hash depends on its contents, and mutable list contents could change. Using it as a dict key raises `TypeError: unhashable type: 'list'`. The fix for nested structures is to recursively convert to tuples: a tuple of tuples is hashable."
+    },
+    {
+      "id": "q-scenario-intern",
+      "sectionId": "s-interview",
+      "type": "scenario",
+      "stem": "During a code review, a junior developer wrote a string deduplication function that uses `is` to compare strings:\n\n```python\ndef deduplicate(strings):\n    seen = []\n    result = []\n    for s in strings:\n        if not any(s is x for x in seen):\n            seen.append(s)\n            result.append(s)\n    return result\n```\n\nThe function passes all unit tests in development but fails in production with large datasets. What is the most likely cause?",
+      "options": [
+        "String interning makes `is` work for short strings in tests, but dynamically constructed strings in production are separate objects even when equal",
+        "The `any()` function short-circuits and misses later duplicates in the `seen` list",
+        "The function has O(n^2) complexity, causing timeout — `is` comparison itself is correct",
+        "Lists cannot be used for membership testing with `is`"
+      ],
+      "correctIndex": 0,
+      "explanation": "CPython interns certain strings (identifiers, small literals) so `is` appears to work for equality in simple tests. In production, strings from files, network, or user input are typically not interned — two equal strings are separate objects. The fix is `s == x` (or better, use a set). This illustrates why `is` should only be used for identity checks (e.g., `is None`), never for value comparison."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-mutable-immutable",
+      "sectionId": "s-mutability",
+      "prompt": "Without looking at the lesson, explain why a tuple containing a list is immutable but unhashable. What exactly is immutable about the tuple, and what is not?",
+      "referenceAnswer": "A tuple's immutability means its sequence of references cannot change — you cannot add, remove, or reassign elements. However, if a reference points to a mutable object (like a list), that object can still be mutated in place. The tuple becomes unhashable because Python's hash contract requires that an object's hash remain constant over its lifetime. Since the tuple's hash depends on the hashes of its elements, and a mutable element has no stable hash, the tuple itself cannot provide a stable hash. This is enforced at runtime: `hash(([1, 2],))` raises TypeError."
+    },
+    {
+      "id": "ar-copy-strategy",
+      "sectionId": "s-copying",
+      "prompt": "Given a nested data structure `config = {'db': {'host': 'localhost', 'ports': [5432, 5433]}, 'cache': True}`, write code to create an independent copy. Explain what would go wrong with a shallow copy.",
+      "referenceAnswer": "Use `copy.deepcopy(config)`. A shallow copy (`copy.copy(config)`) creates a new outer dict but shares the nested objects. Modifying the shallow copy's `config['db']['ports'].append(5434)` would also modify the original's ports list, since both dicts point to the same inner list object. `deepcopy` recursively copies all nested structures, so each copy is fully independent."
+    },
+    {
+      "id": "ar-eq-hash",
+      "sectionId": "s-identity-equality",
+      "prompt": "Sketch a custom class `Point(x, y)` that can be used as a dictionary key. What methods must you implement, and what constraint must hold between them?",
+      "referenceAnswer": "Implement `__eq__` and `__hash__`. The constraint: if two Points are equal, their hashes must be equal (`a == b` implies `hash(a) == hash(b)`). Example: `__eq__` compares `(self.x, self.y) == (other.x, other.y)`, and `__hash__` returns `hash((self.x, self.y))`. The Point must be treated as immutable — if `x` or `y` change after insertion into a dict, the hash changes and the entry becomes unreachable."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "python-performance-fundamentals",
+    "python-data-structures-internals"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Python Language Reference, §3 Data model: https://docs.python.org/3/reference/datamodel.html",
+    "Python Standard Library, copy module: https://docs.python.org/3/library/copy.html",
+    "Luciano Ramalho. Fluent Python, 2nd ed., Chapters 6 (Object References) and 8 (Type Hints in Functions).",
+    "https://docs.python.org/3/glossary.html#term-hashable"
+  ]
+}

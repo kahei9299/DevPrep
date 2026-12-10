@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "id": "python-data-structures-internals",
+  "title": "Python Data Structures Internals",
+  "difficulty": "intermediate",
+  "domain": "python-quant",
+  "topic": "Built-in Data Structures",
+  "tags": [
+    "python",
+    "list-internals",
+    "dict-internals",
+    "deque",
+    "hashing",
+    "complexity-analysis",
+    "amortized-analysis"
+  ],
+  "sections": [
+    {
+      "id": "s-list",
+      "title": "list: Dynamic Arrays"
+    },
+    {
+      "id": "s-dict",
+      "title": "dict: Hash Tables"
+    },
+    {
+      "id": "s-set",
+      "title": "set and frozenset"
+    },
+    {
+      "id": "s-tuple",
+      "title": "tuple: Immutable Sequences"
+    },
+    {
+      "id": "s-deque",
+      "title": "collections.deque"
+    },
+    {
+      "id": "s-choosing",
+      "title": "Choosing the Right Data Structure"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-list-growth",
+      "sectionId": "s-list",
+      "type": "mcq",
+      "stem": "CPython's `list.append` is amortised O(1). What happens internally when the underlying array is full?",
+      "options": [
+        "A new array roughly 1.125x the current size is allocated, and all elements are copied",
+        "The list switches to a linked-list representation to avoid copying",
+        "A new array exactly double the current size is allocated, and all elements are copied",
+        "Elements are stored in a hash table so no reallocation is needed"
+      ],
+      "correctIndex": 0,
+      "explanation": "CPython over-allocates by roughly 12.5% (the growth pattern is 0, 4, 8, 16, 24, 32, 40, 52, 64, 76, ...). This is smaller than the classic 2x doubling strategy to save memory, while still achieving amortised O(1) append. The exact formula is an implementation detail and has changed across CPython versions."
+    },
+    {
+      "id": "q-list-insert-output",
+      "sectionId": "s-list",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\nimport sys\na = []\nold = sys.getsizeof(a)\ngrowths = 0\nfor i in range(20):\n    a.append(i)\n    new = sys.getsizeof(a)\n    if new != old:\n        growths += 1\n        old = new\nprint(growths)\n```",
+      "options": [
+        "4",
+        "5",
+        "6",
+        "20"
+      ],
+      "correctIndex": 0,
+      "explanation": "The list does not reallocate on every append because of over-allocation. Starting from an empty list, CPython reallocates 4 times over the first 20 appends as the internal capacity grows through the thresholds at indices 0, 4, 8, and 16. The exact growth sequence is an implementation detail, but the key insight is that 20 appends cause far fewer than 20 reallocations \u2014 this demonstrates amortised O(1) behaviour. The exact count depends on CPython version and platform (the growth formula is an implementation detail that has changed between versions)."
+    },
+    {
+      "id": "q-dict-order",
+      "sectionId": "s-dict",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\nd = {'b': 2, 'a': 1, 'c': 3}\nd['a'] = 10\nprint(list(d.keys()))\n```",
+      "options": [
+        "['a', 'b', 'c']",
+        "['b', 'a', 'c']",
+        "['b', 'c', 'a']",
+        "The order is undefined"
+      ],
+      "correctIndex": 1,
+      "explanation": "Since Python 3.7, dict preserves insertion order as a language specification guarantee (not just a CPython implementation detail). Updating an existing key ('a') does not change its position in the insertion order. The keys remain in their original insertion order: 'b', 'a', 'c'."
+    },
+    {
+      "id": "q-set-operations",
+      "sectionId": "s-set",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\na = {1, 2, 3, 4}\nb = {3, 4, 5, 6}\nprint(len(a ^ b), len(a & b))\n```",
+      "options": [
+        "2 4",
+        "6 2",
+        "4 2",
+        "4 4"
+      ],
+      "correctIndex": 2,
+      "explanation": "The symmetric difference `a ^ b` contains elements in either set but not both: {1, 2, 5, 6}, so length 4. The intersection `a & b` contains elements in both sets: {3, 4}, so length 2."
+    },
+    {
+      "id": "q-tuple-mutability",
+      "sectionId": "s-tuple",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\nt = ([1, 2], [3, 4])\ntry:\n    t[0].append(99)\n    print('A', t[0])\nexcept TypeError:\n    print('B')\n```",
+      "options": [
+        "B",
+        "A [1, 2, 99]",
+        "A [1, 2]",
+        "Raises AttributeError"
+      ],
+      "correctIndex": 1,
+      "explanation": "The tuple is immutable in that its references cannot be reassigned (t[0] = something_else would raise TypeError). However, the objects it references can still be mutated. Calling t[0].append(99) mutates the list object that t[0] refers to, which succeeds. This is one of the most common Python misconceptions in interviews."
+    },
+    {
+      "id": "q-deque-vs-list",
+      "sectionId": "s-deque",
+      "type": "perf",
+      "stem": "Consider these two approaches for implementing a queue that processes 1 million items:\n\n**Approach A:** Use `list.append()` to enqueue and `list.pop(0)` to dequeue.\n**Approach B:** Use `collections.deque.append()` to enqueue and `deque.popleft()` to dequeue.\n\nWhich is faster and why?",
+      "options": [
+        "Approach B \u2014 but only because deque uses less memory, not because of time complexity differences",
+        "Approach A \u2014 list is backed by a contiguous array with better cache locality, making pop(0) fast in practice",
+        "They are equivalent \u2014 both are O(n) total since each operation is O(1) amortised",
+        "Approach B \u2014 deque.popleft() is O(1) while list.pop(0) is O(n), making B roughly O(n) total vs O(n^2) for A"
+      ],
+      "correctIndex": 3,
+      "explanation": "list.pop(0) must shift all remaining elements left, costing O(n) per operation and O(n^2) total for n items. deque is implemented as a doubly-linked list of fixed-size blocks, so popleft() is O(1) \u2014 it simply advances a pointer. For 1 million items, the difference is dramatic: Approach A takes ~500 billion element moves vs ~1 million pointer updates for Approach B."
+    },
+    {
+      "id": "q-hash-requirement",
+      "sectionId": "s-dict",
+      "type": "mcq",
+      "stem": "Which of the following Python objects can be used as a dictionary key?",
+      "options": [
+        "A list of integers",
+        "A tuple containing only strings and integers",
+        "A set of integers",
+        "A bytearray"
+      ],
+      "correctIndex": 1,
+      "explanation": "Dictionary keys must be hashable. A tuple is hashable only if all its elements are hashable \u2014 strings and integers are hashable, so a tuple of them works. Lists, sets, and bytearrays are mutable and therefore not hashable (they have no __hash__ method). frozenset would work, but set does not."
+    },
+    {
+      "id": "q-scenario-timeseries",
+      "sectionId": "s-choosing",
+      "type": "scenario",
+      "stem": "You are building a streaming analytics pipeline that receives market tick data at 100,000 ticks per second. For each security, you need to:\n\n1. Maintain a sliding window of the last 500 ticks.\n2. Look up the current window by security symbol (a string).\n3. Compute a rolling average over the window on each new tick.\n\nWhich combination of data structures is most appropriate?",
+      "options": [
+        "A single sorted list of all ticks across all securities, using binary search to find each security's window",
+        "dict mapping symbols to lists, calling list.pop(0) to evict the oldest tick \u2014 simpler than deque and equivalent performance",
+        "dict mapping symbols to deques with maxlen=500 \u2014 O(1) symbol lookup, O(1) append/eviction, and O(n) for the rolling average over the fixed 500-element window",
+        "dict mapping symbols to tuples, replacing the entire tuple on each tick to maintain immutability"
+      ],
+      "correctIndex": 2,
+      "explanation": "A dict of deques is optimal: dict gives O(1) symbol lookup, deque with maxlen=500 gives O(1) append with automatic eviction of the oldest element (no manual pop needed). The rolling average is O(500) = O(1) per tick since the window size is fixed. Using list.pop(0) would be O(500) per eviction \u2014 tolerable here, but deque is strictly better. A sorted list across all securities would be O(n log n) for inserts. Replacing an entire tuple on every tick creates 100K tuple allocations per second with 500 elements each \u2014 wasteful."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-dict-compact",
+      "sectionId": "s-dict",
+      "prompt": "Explain how CPython's compact dict implementation differs from a traditional hash table. Why does this make dicts both memory-efficient and insertion-ordered?",
+      "referenceAnswer": "Traditional hash tables store (hash, key, value) triples directly in a sparse array with many empty slots. CPython's compact dict uses two arrays: (1) a sparse index array (1-byte or 2-byte entries) that maps hash positions to indices, and (2) a dense entries array that stores (hash, key, value) triples in insertion order with no gaps. This saves memory because the sparse array has small entries (vs full triples), and the dense array has no empty slots. Insertion order is preserved because new entries are appended to the dense array. This design was adopted in CPython 3.6 as an implementation detail and became a language guarantee in Python 3.7."
+    },
+    {
+      "id": "ar-complexity-table",
+      "sectionId": "s-choosing",
+      "prompt": "Without looking at the lesson, write out the average-case time complexity for: list.append, list.insert(0, x), list[i], dict[key], dict insertion, deque.append, deque.popleft, deque[i]. Which of these are amortised?",
+      "referenceAnswer": "list.append: O(1) amortised (occasionally O(n) for reallocation). list.insert(0, x): O(n) (must shift all elements). list[i]: O(1) (direct array index). dict[key]: O(1) average (hash lookup; O(n) worst case). dict insertion: O(1) amortised (occasionally O(n) for resize). deque.append: O(1) (not amortised \u2014 always O(1) since blocks are pre-allocated). deque.popleft: O(1) (advance pointer within block; free block if empty). deque[i]: O(n) (must traverse block pointers). Amortised operations: list.append and dict insertion."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "python-object-semantics",
+    "python-performance-fundamentals"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "https://docs.python.org/3/library/stdtypes.html",
+    "https://docs.python.org/3/library/collections.html#collections.deque",
+    "https://docs.python.org/3/faq/design.html#how-are-lists-implemented-in-cpython",
+    "https://docs.python.org/3/glossary.html#term-hashable",
+    "Raymond Hettinger, 'The Tech Behind Python Dicts', PyCon 2017 \u2014 compact dict design and performance"
+  ]
+}

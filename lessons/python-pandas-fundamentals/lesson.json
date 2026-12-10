@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "id": "python-pandas-fundamentals",
+  "title": "pandas Fundamentals",
+  "difficulty": "intermediate",
+  "domain": "python-quant",
+  "topic": "pandas Core",
+  "tags": [
+    "python",
+    "pandas",
+    "dataframe",
+    "series",
+    "groupby",
+    "indexing"
+  ],
+  "sections": [
+    {
+      "id": "s-series",
+      "title": "Series and Index"
+    },
+    {
+      "id": "s-dataframe",
+      "title": "DataFrame Structure"
+    },
+    {
+      "id": "s-indexing",
+      "title": "Indexing with loc and iloc"
+    },
+    {
+      "id": "s-groupby",
+      "title": "GroupBy Operations"
+    },
+    {
+      "id": "s-merge",
+      "title": "Merging and Joining"
+    },
+    {
+      "id": "s-pitfalls",
+      "title": "Common Pitfalls and Performance"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-series-align",
+      "sectionId": "s-series",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\nimport pandas as pd\na = pd.Series([1, 2, 3], index=['x', 'y', 'z'])\nb = pd.Series([10, 20, 30], index=['y', 'z', 'w'])\nprint((a + b).tolist())\n```",
+      "options": [
+        "[nan, nan, 12.0, 23.0]",
+        "[11, 22, 33]",
+        "[nan, 12.0, 23.0, nan]",
+        "KeyError: index mismatch"
+      ],
+      "correctIndex": 0,
+      "explanation": "pandas aligns Series by index labels before arithmetic, using the sorted union of both indices. The union is ['w', 'x', 'y', 'z'] (alphabetical). 'w' exists only in `b` and 'x' only in `a`, so both produce NaN. For common labels: y=2+10=12.0, z=3+20=23.0. Result: [nan, nan, 12.0, 23.0]."
+    },
+    {
+      "id": "q-loc-vs-iloc",
+      "sectionId": "s-indexing",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\nimport pandas as pd\ndf = pd.DataFrame({'a': [10, 20, 30]}, index=[2, 0, 1])\nprint(df.loc[0, 'a'], df.iloc[0, 0])\n```",
+      "options": [
+        "10 10",
+        "20 10",
+        "30 20",
+        "10 20"
+      ],
+      "correctIndex": 1,
+      "explanation": "`df.loc[0, 'a']` uses label-based indexing: the row with index label 0 has value 20. `df.iloc[0, 0]` uses position-based indexing: the first row (index label 2) has value 10. This is why confusing loc and iloc is a common source of bugs."
+    },
+    {
+      "id": "q-groupby-transform",
+      "sectionId": "s-groupby",
+      "type": "mcq",
+      "stem": "In pandas, what is the key difference between `groupby().agg()` and `groupby().transform()`?",
+      "options": [
+        "`agg()` can only compute one statistic, while `transform()` can compute multiple",
+        "`transform()` is always faster because it avoids creating intermediate groups",
+        "`agg()` returns one row per group (reduces), while `transform()` returns a value for every original row (broadcasts the result back)",
+        "There is no functional difference; `transform()` is just syntactic sugar for `agg()`"
+      ],
+      "correctIndex": 2,
+      "explanation": "`agg()` reduces each group to a single value, producing a smaller DataFrame/Series with one row per group. `transform()` computes a value per group but broadcasts it back to match the original DataFrame's shape, making it useful for operations like 'subtract the group mean from each row'."
+    },
+    {
+      "id": "q-merge-how",
+      "sectionId": "s-merge",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\nimport pandas as pd\nleft = pd.DataFrame({'key': ['a', 'b', 'c'], 'val': [1, 2, 3]})\nright = pd.DataFrame({'key': ['b', 'c', 'd'], 'val': [20, 30, 40]})\nresult = pd.merge(left, right, on='key', how='inner')\nprint(result['key'].tolist(), result['val_x'].tolist())\n```",
+      "options": [
+        "['a', 'b', 'c', 'd'] [1, 2, 3, nan]",
+        "['a', 'b', 'c'] [1, 2, 3]",
+        "['b', 'c'] [20, 30]",
+        "['b', 'c'] [2, 3]"
+      ],
+      "correctIndex": 3,
+      "explanation": "An inner merge keeps only rows where the key exists in both DataFrames. Keys 'b' and 'c' match. The overlapping column 'val' gets suffixes '_x' (left) and '_y' (right). `val_x` contains the left values: 2 and 3."
+    },
+    {
+      "id": "q-debug-chained",
+      "sectionId": "s-pitfalls",
+      "type": "debug",
+      "stem": "A developer writes this code to set negative values to zero in column 'price'. It runs without error but the DataFrame is unchanged. What is the bug?\n\n```python\nimport pandas as pd\ndf = pd.DataFrame({'price': [10, -5, 20, -3]})\ndf[df['price'] < 0]['price'] = 0\nprint(df['price'].tolist())\n```",
+      "options": [
+        "The boolean mask `df['price'] < 0` is inverted; it should be `df['price'] > 0`",
+        "Assignment to 0 should use `df['price'].replace(-5, 0)` instead",
+        "Chained indexing (`df[mask]['col'] = val`) operates on a copy, not the original DataFrame. Use `df.loc[df['price'] < 0, 'price'] = 0` instead",
+        "The DataFrame is immutable after creation; a new DataFrame must be assigned"
+      ],
+      "correctIndex": 2,
+      "explanation": "Chained indexing (`df[condition]['col'] = val`) first creates a temporary slice, then assigns to it. The assignment modifies the copy, not the original DataFrame. The correct approach is `df.loc[df['price'] < 0, 'price'] = 0`, which indexes directly into the original. In pandas 2.0+ with Copy-on-Write enabled, chained assignment raises a ChainedAssignmentError with Copy-on-Write enabled, or shows SettingWithCopyWarning (or silently fails) without it."
+    },
+    {
+      "id": "q-perf-vectorized",
+      "sectionId": "s-pitfalls",
+      "type": "perf",
+      "stem": "Consider three approaches to computing a new column `total` = `price * quantity` for a DataFrame with 1 million rows:\n\n**A:** `df['total'] = df['price'] * df['quantity']`\n**B:** `df['total'] = df.apply(lambda row: row['price'] * row['quantity'], axis=1)`\n**C:** `for i in range(len(df)): df.iloc[i, 2] = df.iloc[i, 0] * df.iloc[i, 1]`\n\nWhich is fastest and why?",
+      "options": [
+        "B is fastest because apply with a lambda is optimized internally by pandas to use vectorized operations",
+        "C is fastest because iloc provides direct memory access without creating intermediate arrays",
+        "All three are equivalent because pandas optimizes them to the same internal operation",
+        "A is fastest (10-100x over B) because vectorized NumPy operations avoid Python-level iteration; C is slowest due to per-row iloc overhead"
+      ],
+      "correctIndex": 3,
+      "explanation": "Approach A uses vectorized NumPy multiplication, executed entirely in C with no Python-level loop. Approach B calls a Python function per row, adding interpreter overhead for each of 1M rows. Approach C is worst: each `iloc` call involves index validation and Python object creation. Typical benchmarks: A < 10ms, B ~ 1-5s, C ~ 10-30s for 1M rows."
+    },
+    {
+      "id": "q-groupby-output",
+      "sectionId": "s-groupby",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\nimport pandas as pd\ndf = pd.DataFrame({'g': ['a', 'b', 'a', 'b'], 'v': [1, 2, 3, 4]})\nresult = df.groupby('g')['v'].agg(['sum', 'count'])\nprint(result.loc['a', 'sum'], result.loc['b', 'count'])\n```",
+      "options": [
+        "3 4",
+        "4 2",
+        "1 2",
+        "6 2"
+      ],
+      "correctIndex": 1,
+      "explanation": "Group 'a' contains values [1, 3], so sum=4. Group 'b' contains values [2, 4], so count=2. `agg(['sum', 'count'])` produces a DataFrame with the group labels as index and 'sum'/'count' as columns."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-loc-iloc",
+      "sectionId": "s-indexing",
+      "prompt": "Without looking at the lesson, explain the difference between `.loc` and `.iloc` in pandas. Give an example where using the wrong one produces a different result.",
+      "referenceAnswer": "`.loc` is label-based: `df.loc[0]` selects the row whose index label is 0, regardless of position. `.iloc` is position-based: `df.iloc[0]` selects the first row regardless of its label. They differ when the index is not a default RangeIndex. Example: if `df.index = [5, 3, 1]`, then `df.loc[1]` returns the last row (label 1), while `df.iloc[1]` returns the second row (label 3). `.loc` includes the stop value in slices; `.iloc` excludes it like Python."
+    },
+    {
+      "id": "ar-groupby-pattern",
+      "sectionId": "s-groupby",
+      "prompt": "Describe the split-apply-combine pattern in pandas groupby. When would you use `transform()` instead of `agg()`?",
+      "referenceAnswer": "Split: partition the DataFrame into groups based on key column(s). Apply: compute a function on each group independently. Combine: assemble results back into a single structure. Use `agg()` when you want a summary (one row per group, e.g., group totals). Use `transform()` when you need the result broadcast back to the original shape (e.g., subtract group mean from each row, compute percent of group total). `transform()` must return a value for every input row."
+    },
+    {
+      "id": "ar-merge-types",
+      "sectionId": "s-merge",
+      "prompt": "Explain the four join types (inner, left, right, outer) in `pd.merge()`. What happens to rows with no match in each case?",
+      "referenceAnswer": "Inner: keeps only rows with matching keys in both DataFrames; unmatched rows are dropped. Left: keeps all rows from the left DataFrame; unmatched right columns become NaN. Right: keeps all rows from the right DataFrame; unmatched left columns become NaN. Outer: keeps all rows from both; NaN fills wherever a key has no match in the other DataFrame. The default is inner join."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "python-numpy-arrays",
+    "python-data-structures-internals"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "pandas documentation: https://pandas.pydata.org/docs/",
+    "McKinney, Wes. Python for Data Analysis, 3rd ed., O'Reilly, 2022.",
+    "pandas User Guide \u2014 Indexing and Selecting Data: https://pandas.pydata.org/docs/user_guide/indexing.html",
+    "pandas User Guide \u2014 Group by: split-apply-combine: https://pandas.pydata.org/docs/user_guide/groupby.html"
+  ]
+}
