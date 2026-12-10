@@ -1,10 +1,12 @@
 import type { PageServerLoad } from './$types'
-import { listPathIds } from '$lib/server/contentPaths'
+import { ensureUserContentSeeded, listPathIds } from '$lib/server/contentPaths'
 import { loadPathDefinitionSync, loadLessonSync, listAvailableLessons } from '$lib/server/lessonContent'
 import { getAllLessonProgress } from '$lib/server/db/lessonDao'
 import { getDueReviews, getAllReviewSchedules } from '$lib/server/db/dao'
 
 export const load: PageServerLoad = async () => {
+  await ensureUserContentSeeded()
+
   const [pathIds, discovery] = await Promise.all([
     listPathIds(),
     listAvailableLessons(),

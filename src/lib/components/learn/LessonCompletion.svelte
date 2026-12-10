@@ -8,17 +8,14 @@
   export let completed: boolean = false
   export let onSubmitConfidence: (confidence: number) => void = () => {}
   export let submitting: boolean = false
-  export let pathId: string = ''
 
   let selectedConfidence = 3
-  let submitted = false
 
   $: isLocked = completed && confidence != null
   $: displayAccuracy = accuracy != null ? Math.round(accuracy * 100) : null
 
   function submit() {
     if (isLocked || submitting) return
-    submitted = true
     onSubmitConfidence(selectedConfidence)
   }
 
@@ -32,7 +29,7 @@
 </script>
 
 <div class="completion">
-  <h2>{modeLabel(mode)} Complete</h2>
+  <h2>{#if isLocked}{modeLabel(mode)} Complete{:else}Complete {modeLabel(mode)}{/if}</h2>
 
   {#if displayAccuracy != null}
     <div class="accuracy-display">
@@ -64,7 +61,7 @@
       <button
         class="btn-primary"
         on:click={submit}
-        disabled={submitting || submitted}
+        disabled={submitting}
       >
         {#if submitting}Saving...{:else}Submit{/if}
       </button>
@@ -89,7 +86,7 @@
   {/if}
 
   <div class="actions">
-    <a href="/learn/{pathId}" class="btn-secondary">Back to Path</a>
+    <a href="/learn" class="btn-secondary">Back to Learning Paths</a>
   </div>
 </div>
 
