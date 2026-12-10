@@ -510,6 +510,17 @@
           </ol>
         </div>
 
+        {#if data.relatedProblems?.length > 0}
+          <div class="related-problems">
+            <h3>Related Problems</h3>
+            <div class="related-list">
+              {#each data.relatedProblems as slug}
+                <a href="/problems/{slug}" class="related-link">{slug}</a>
+              {/each}
+            </div>
+          </div>
+        {/if}
+
         <div class="start-actions">
           {#if data.canStartInitial}
             <button class="btn-primary" on:click={() => startSession('initial')} disabled={loading}>
@@ -892,6 +903,31 @@
   }
   .section-list li {
     margin-bottom: 0.25rem;
+  }
+
+  .related-problems {
+    margin-bottom: 1.5rem;
+  }
+  .related-problems h3 {
+    font-size: 0.9rem;
+    margin-bottom: 0.5rem;
+  }
+  .related-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .related-link {
+    font-size: 0.8rem;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    color: var(--color-text);
+    text-decoration: none;
+  }
+  .related-link:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-primary);
   }
 
   .start-actions {

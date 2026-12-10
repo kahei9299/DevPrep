@@ -2205,8 +2205,19 @@
         {/if}
     </nav>
     <nav class="feature-nav" aria-label="Features">
+        <a href="/learn" class="feature-link">
+            Learning Paths
+            {#if data.lessonProgress?.total > 0}
+                <span class="feature-badge">{data.lessonProgress.completed}/{data.lessonProgress.total}</span>
+            {/if}
+        </a>
         <a href="/practice" class="feature-link">Practice</a>
-        <a href="/reviews" class="feature-link">Reviews</a>
+        <a href="/reviews" class="feature-link">
+            Reviews
+            {#if data.lessonProgress?.dueReviews > 0}
+                <span class="feature-badge due">{data.lessonProgress.dueReviews}</span>
+            {/if}
+        </a>
         <a href="/cheatsheets" class="feature-link">Cheatsheets</a>
     </nav>
     {#if hasCustomContent || hasModifiedContent}
@@ -2541,6 +2552,18 @@
     .feature-link:hover {
         background: var(--color-surface-hover);
         color: var(--color-text);
+    }
+    .feature-badge {
+        font-size: 0.65rem;
+        padding: 0.05rem 0.3rem;
+        border-radius: 3px;
+        background: var(--color-third-bg);
+        color: var(--color-text-secondary);
+        margin-left: 0.25rem;
+    }
+    .feature-badge.due {
+        background: var(--color-medium);
+        color: #000;
     }
     /* Intro card */
     .intro {

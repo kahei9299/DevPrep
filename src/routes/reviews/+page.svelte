@@ -1,6 +1,6 @@
 <script lang="ts">
   import { browser } from '$app/environment'
-  import { invalidateAll } from '$app/navigation'
+  import { goto, invalidateAll } from '$app/navigation'
   import { getDifficultyClass } from '$lib/utils/util'
 
   export let data
@@ -9,10 +9,12 @@
     slug: string
     title?: string
     difficulty?: string
+    pathId?: string | null
     next_review: string | null
     interval_days: number
     ease_factor: number
     repetitions: number
+    reviewType: 'problem' | 'lesson'
   }
 
   let ratingSlug: string | null = null
@@ -26,6 +28,16 @@
     { value: 3, label: 'Good', desc: 'Solved with thought', color: 'var(--color-primary)' },
     { value: 4, label: 'Easy', desc: 'Solved confidently', color: 'var(--color-easy)' }
   ] as const
+
+  const FILTERS = [
+    { value: 'all', label: 'All' },
+    { value: 'problem', label: 'Coding' },
+    { value: 'lesson', label: 'Lessons' },
+  ]
+
+  function setFilter(value: string) {
+    goto(`/reviews${value !== 'all' ? `?type=${value}` : ''}`, { replaceState: true, invalidateAll: true })
+  }
 
   async function rateReview(slug: string, rating: number) {
     if (ratingBusy) return
@@ -65,6 +77,15 @@
     if (diff === 1) return 'Tomorrow'
     return `In ${diff} days`
   }
+
+  function reviewHref(review: Review): string {
+    if (review.reviewType === 'lesson' && review.pathId) {
+      return `/learn/${review.pathId}/${review.slug}`
+    }
+    return `/problems/${review.slug}`
+  }
+
+  $: totalDue = data.counts.problemDue + data.counts.lessonDue
 </script>
 
 <svelte:head>
@@ -73,21 +94,43 @@
 
 <div class="reviews-page">
   <div class="reviews-header">
-    <a href="/" class="back-link">← Back to Problems</a>
+    <a href="/" class="back-link">← Back</a>
     <h1>Spaced Repetition Reviews</h1>
-    <p class="subtitle">{data.totalScheduled} problems scheduled · {data.due.length} due now</p>
+    <p class="subtitle">{data.totalScheduled} scheduled · {totalDue} due now</p>
+  </div>
+
+  <!-- Filter tabs -->
+  <div class="filter-tabs" role="tablist">
+    {#each FILTERS as f}
+      <button
+        class="filter-tab"
+        class:active={data.typeFilter === f.value}
+        on:click={() => setFilter(f.value)}
+        role="tab"
+        aria-selected={data.typeFilter === f.value}
+      >
+        {f.label}
+        {#if f.value === 'problem' && data.counts.problemDue > 0}
+          <span class="tab-count">{data.counts.problemDue}</span>
+        {/if}
+        {#if f.value === 'lesson' && data.counts.lessonDue > 0}
+          <span class="tab-count">{data.counts.lessonDue}</span>
+        {/if}
+      </button>
+    {/each}
   </div>
 
   {#if data.due.length > 0}
     <section class="review-section">
       <h2>Due for Review ({data.due.length})</h2>
       <div class="review-list">
-        {#each data.due as review (review.slug)}
+        {#each data.due as review (review.reviewType + ':' + review.slug)}
           <div class="review-card">
             <div class="review-main">
-              <a href="/problems/{review.slug}" class="review-title">
+              <a href={reviewHref(review)} class="review-title">
                 {review.title ?? review.slug}
               </a>
+              <span class="type-pill {review.reviewType}">{review.reviewType === 'lesson' ? 'Lesson' : 'Problem'}</span>
               {#if review.difficulty}
                 <span class="badge {getDifficultyClass(review.difficulty)}">{review.difficulty}</span>
               {/if}
@@ -96,7 +139,10 @@
               </span>
             </div>
             <div class="review-actions">
-              {#if ratedSlugs.has(review.slug)}
+              {#if review.reviewType === 'lesson'}
+                <!-- Lessons open in review mode — no rating buttons -->
+                <a href="{reviewHref(review)}" class="action-btn">Start Review</a>
+              {:else if ratedSlugs.has(review.slug)}
                 <span class="rated-label">Rated</span>
               {:else if ratingSlug === review.slug}
                 <div class="rating-buttons">
@@ -125,8 +171,8 @@
     </section>
   {:else}
     <div class="empty-state">
-      <p>No problems due for review right now.</p>
-      <p class="hint">Solve problems and they'll be automatically scheduled for review.</p>
+      <p>No reviews due right now.</p>
+      <p class="hint">Solve coding problems and complete lessons — they'll be automatically scheduled for review.</p>
     </div>
   {/if}
 
@@ -134,12 +180,13 @@
     <section class="review-section">
       <h2>Upcoming</h2>
       <div class="review-list">
-        {#each data.upcoming as review (review.slug)}
+        {#each data.upcoming as review (review.reviewType + ':' + review.slug)}
           <div class="review-card upcoming">
             <div class="review-main">
-              <a href="/problems/{review.slug}" class="review-title">
+              <a href={reviewHref(review)} class="review-title">
                 {review.title ?? review.slug}
               </a>
+              <span class="type-pill {review.reviewType}">{review.reviewType === 'lesson' ? 'Lesson' : 'Problem'}</span>
               {#if review.difficulty}
                 <span class="badge {getDifficultyClass(review.difficulty)}">{review.difficulty}</span>
               {/if}
@@ -162,7 +209,7 @@
     padding: 2rem 1.5rem;
     color: var(--color-text);
   }
-  .reviews-header { margin-bottom: 2rem; }
+  .reviews-header { margin-bottom: 1rem; }
   .back-link {
     font-size: 0.85rem;
     color: var(--color-text-secondary);
@@ -172,6 +219,40 @@
   h1 { margin: 0.5rem 0 0.25rem; font-size: 1.75rem; }
   .subtitle { margin: 0; font-size: 0.85rem; color: var(--color-text-secondary); }
   h2 { font-size: 1rem; margin: 0 0 0.75rem; color: var(--color-text); }
+
+  /* Filter tabs */
+  .filter-tabs {
+    display: flex;
+    gap: 0.25rem;
+    margin-bottom: 1.5rem;
+    border-bottom: 1px solid var(--color-border);
+    padding-bottom: 0.5rem;
+  }
+  .filter-tab {
+    padding: 0.35rem 0.75rem;
+    border: none;
+    border-radius: var(--border-radius-sm);
+    background: none;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.8rem;
+  }
+  .filter-tab:hover { background: var(--color-surface-hover); }
+  .filter-tab.active {
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-weight: 600;
+  }
+  .tab-count {
+    font-size: 0.65rem;
+    padding: 0.05rem 0.3rem;
+    border-radius: 3px;
+    background: var(--color-medium);
+    color: #000;
+    margin-left: 0.25rem;
+  }
+
   .review-section { margin-bottom: 2rem; }
   .review-list { display: flex; flex-direction: column; gap: 0.5rem; }
   .review-card {
@@ -196,6 +277,18 @@
   .review-title:hover { color: var(--color-primary); }
   .review-meta { font-size: 0.75rem; color: var(--color-text-secondary); }
   .review-date { font-size: 0.8rem; color: var(--color-text-secondary); white-space: nowrap; }
+
+  .type-pill {
+    font-size: 0.6rem;
+    padding: 0.1rem 0.35rem;
+    border-radius: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    background: var(--color-third-bg);
+    color: var(--color-text-secondary);
+  }
+  .type-pill.lesson { background: var(--color-second-bg); }
+
   .badge {
     display: inline-block;
     padding: 0.1rem 0.4rem;

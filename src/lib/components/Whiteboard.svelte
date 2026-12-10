@@ -2141,7 +2141,7 @@
 		const width = Math.max(1, Math.ceil(bounds.width + padding * 2));
 		const height = Math.max(1, Math.ceil(bounds.height + padding * 2));
 		const content = elementsGroup?.outerHTML ?? '<g></g>';
-		const background = isDark ? '#443835' : '#ffffff';
+		const background = isDark ? '#090909' : '#ffffff';
 		const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="--canvas: ${background}"><rect width="100%" height="100%" fill="${background}"/><g transform="translate(${-bounds.x + padding} ${-bounds.y + padding})">${content}</g></svg>`;
 		const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
 		const image = new Image();

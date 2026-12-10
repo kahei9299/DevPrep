@@ -19,40 +19,40 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --color-bg: #443835;
-  --color-second-bg: rgba(0,0,0,0.25);
-  --color-third-bg: rgba(0,0,0,0.1);
-  --color-surface: rgba(255, 255, 255, 0.05);
-  --color-surface-hover: rgba(255, 255, 255, 0.1);
+  --color-bg: #090909;
+  --color-second-bg: #0f0f0f;
+  --color-third-bg: #111111;
+  --color-surface: #141414;
+  --color-surface-hover: #1c1c1c;
 
-  --color-highlight: #d48f43;
+  --color-highlight: #e0a458;
 
-  --color-text: #f0f0f0;
-  --color-text-primary: #f0f0f0;
-  --color-text-secondary: rgba(235, 235, 245, 0.7);
+  --color-text: #fafafa;
+  --color-text-primary: #fafafa;
+  --color-text-secondary: #a3a3a3;
 
   --color-primary: #42c882;
   --color-primary-text: #000000;
 
-  --color-border: rgba(255, 255, 255, 0.1);
-  --color-border-active: rgba(255, 255, 255, 0);
+  --color-border: #292929;
+  --color-border-active: #333333;
 
   --color-easy: #42c882;
   --color-medium: #ffc107;
   --color-hard: #dc3545;
 
-  --color-incorrect: lightcoral;
-  --color-correct: lightgreen;
+  --color-incorrect: #f87171;
+  --color-correct: #4ade80;
 
-  --scrollbar-thumb: rgba(255, 255, 255, 0.28);
-  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.45);
-  --scrollbar-track: rgba(255, 255, 255, 0.06);
+  --scrollbar-thumb: #333333;
+  --scrollbar-thumb-hover: #444444;
+  --scrollbar-track: #141414;
 
-  --hl-comment: #8b949e;
-  --hl-keyword: #ff7b72;
+  --hl-comment: #6b7280;
+  --hl-keyword: #f97583;
   --hl-string: #a5d6ff;
   --hl-builtin: #d2a8ff;
-  --color-code-bg: #161b22;
+  --color-code-bg: #0d0d0d;
 }
 
 :root,
@@ -643,7 +643,7 @@
    would be one cell right). Blink slowly (~once a second) so the covered
    character stays readable. */
 .monaco-vim-visual-cursor {
-  background: #d48f43 !important;
+  background: var(--color-highlight) !important;
   animation: monaco-vim-visual-cursor-blink 2s step-start infinite;
 }
 
@@ -659,7 +659,7 @@
 /* Blurred editor: hollow block like the macOS terminal unfocused cursor. */
 .monaco-editor.monaco-vim-blurred .monaco-vim-visual-cursor {
   background: transparent !important;
-  border: 1px solid #d48f43;
+  border: 1px solid var(--color-highlight);
   animation: none;
   opacity: 1;
 }

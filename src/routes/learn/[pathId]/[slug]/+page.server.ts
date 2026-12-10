@@ -146,5 +146,6 @@ export const load: PageServerLoad = async ({ params, url }) => {
     canStartVoluntary,
     sidebarTopics,
     contentAvailable: lessonAvailable,
+    relatedProblems: lessonAvailable ? lesson.relatedProblems : [],
   }
 }
