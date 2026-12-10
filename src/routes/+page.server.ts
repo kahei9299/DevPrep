@@ -14,6 +14,9 @@ import {
     getProblemsDir,
     getProblemSources
 } from '$lib/server/contentPaths';
+import { listAvailableLessons } from '$lib/server/lessonContent';
+import { getAllLessonProgress } from '$lib/server/db/lessonDao';
+import { getDueReviews } from '$lib/server/db/dao';
 import { existsSync } from 'node:fs';
 import type { PageServerLoad } from './$types';
 
@@ -75,6 +78,14 @@ export const load: PageServerLoad = async ({ url }) => {
         }))
         .toSorted((a, b) => (a.title || '').localeCompare(b.title || ''));
 
+    // Learning progress (counts against available set only)
+    const discovery = await listAvailableLessons();
+    const availableSet = new Set(discovery.available);
+    const lessonProgress = getAllLessonProgress();
+    const completedLessons = lessonProgress.filter(p => p.completed === 1 && availableSet.has(p.slug)).length;
+    const dueLessonReviews = getDueReviews(undefined, 'lesson').length;
+    const dueProblemReviews = getDueReviews(undefined, 'problem').length;
+
     return {
         courses: courses.map((course) => ({ id: course.id, title: course.info.title, source: courseSources[course.id] ?? 'bundled' })),
         selectedCourseId: selectedCourse?.id ?? null,
@@ -85,6 +96,11 @@ export const load: PageServerLoad = async ({ url }) => {
         allProblems: allProblemsWithSource,
         // Absolute path of the user-editable content folder (~/cojudge by
         // default), shown in the "Manage Problems" popup.
-        contentDir: getContentRoot()
+        contentDir: getContentRoot(),
+        lessonProgress: {
+            total: discovery.available.length,
+            completed: completedLessons,
+            dueReviews: dueLessonReviews + dueProblemReviews,
+        },
     };
 };

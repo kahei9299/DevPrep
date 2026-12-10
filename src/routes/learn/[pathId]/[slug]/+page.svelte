@@ -510,6 +510,27 @@
           </ol>
         </div>
 
+        {#if data.relatedProblems?.length > 0 || data.suggestedProblems?.length > 0}
+          <div class="related-problems">
+            <h3>Related Problems</h3>
+            {#if data.relatedProblems?.length > 0}
+              <div class="related-list">
+                {#each data.relatedProblems as slug}
+                  <a href="/problems/{slug}" class="related-link">{slug}</a>
+                {/each}
+              </div>
+            {/if}
+            {#if data.suggestedProblems?.length > 0}
+              <div class="suggested-label">By topic</div>
+              <div class="related-list">
+                {#each data.suggestedProblems as p}
+                  <a href="/problems/{p.slug}" class="related-link suggested" title={p.category}>{p.title}</a>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        {/if}
+
         <div class="start-actions">
           {#if data.canStartInitial}
             <button class="btn-primary" on:click={() => startSession('initial')} disabled={loading}>
@@ -892,6 +913,42 @@
   }
   .section-list li {
     margin-bottom: 0.25rem;
+  }
+
+  .related-problems {
+    margin-bottom: 1.5rem;
+  }
+  .related-problems h3 {
+    font-size: 0.9rem;
+    margin-bottom: 0.5rem;
+  }
+  .related-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .related-link {
+    font-size: 0.8rem;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    color: var(--color-text);
+    text-decoration: none;
+  }
+  .related-link:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-primary);
+  }
+  .related-link.suggested {
+    border-style: dashed;
+    color: var(--color-text-secondary);
+  }
+  .suggested-label {
+    font-size: 0.7rem;
+    color: var(--color-text-secondary);
+    margin: 0.5rem 0 0.25rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
   }
 
   .start-actions {
