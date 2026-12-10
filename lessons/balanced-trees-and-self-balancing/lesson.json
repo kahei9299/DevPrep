@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "id": "balanced-trees-and-self-balancing",
+  "title": "Balanced Trees and Self-Balancing",
+  "difficulty": "intermediate",
+  "domain": "cs-fundamentals",
+  "topic": "Trees and Binary Search Trees",
+  "tags": [
+    "tree",
+    "binary-search-tree",
+    "complexity-analysis"
+  ],
+  "sections": [
+    {
+      "id": "s-motivation",
+      "title": "Why Balancing Matters"
+    },
+    {
+      "id": "s-rotations",
+      "title": "Tree Rotations"
+    },
+    {
+      "id": "s-avl",
+      "title": "AVL Trees"
+    },
+    {
+      "id": "s-redblack",
+      "title": "Red-Black Trees"
+    },
+    {
+      "id": "s-btrees",
+      "title": "B-Trees and Disk-Oriented Structures"
+    },
+    {
+      "id": "s-comparison",
+      "title": "Choosing the Right Tree"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-degenerate-height",
+      "sectionId": "s-motivation",
+      "type": "mcq",
+      "stem": "If n distinct keys are inserted into an initially empty, non-balancing BST in sorted order, what is the height of the resulting tree?",
+      "options": [
+        "O(log n) \u2014 BSTs always achieve logarithmic height",
+        "O(\u221an) \u2014 the tree forms a balanced-ish structure on average",
+        "n \u2212 1 \u2014 the tree degenerates into a linked list (a chain of right children)",
+        "n \u2014 one node per level plus the root"
+      ],
+      "correctIndex": 2,
+      "explanation": "Inserting sorted keys into a plain BST creates a right-skewed chain: each new key is greater than all existing keys and becomes the rightmost node. With n nodes arranged in a single chain, the height (longest root-to-leaf edge count) is n \u2212 1. All operations become O(n), no better than a linked list."
+    },
+    {
+      "id": "q-rotation-output",
+      "sectionId": "s-rotations",
+      "type": "code-output",
+      "stem": "What does this Python code print?\n\n```python\nclass Node:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef right_rotate(y):\n    x = y.left\n    t2 = x.right\n    x.right = y\n    y.left = t2\n    return x\n\nroot = Node(30, Node(20, Node(10), Node(25)), Node(40))\nnew_root = right_rotate(root)\nprint(new_root.val, new_root.right.val, new_root.right.left.val)\n```",
+      "options": [
+        "30 20 10",
+        "20 30 25",
+        "10 20 30",
+        "20 30 40"
+      ],
+      "correctIndex": 1,
+      "explanation": "Right rotation on node 30: its left child (20) becomes the new root. 20's right child (25) becomes 30's new left child. After rotation: new_root = 20, new_root.right = 30, new_root.right.left = 25. The BST property is preserved: 10 < 20 < 25 < 30 < 40."
+    },
+    {
+      "id": "q-avl-balance-factor",
+      "sectionId": "s-avl",
+      "type": "mcq",
+      "stem": "An AVL tree maintains a balance factor (height of left subtree minus height of right subtree) at every node. What range of balance factors is permitted?",
+      "options": [
+        "{\u22121, 0, +1} \u2014 subtree heights may differ by at most 1",
+        "Exactly 0 \u2014 both subtrees must have exactly the same height",
+        "{\u22122, \u22121, 0, +1, +2} \u2014 subtree heights may differ by at most 2",
+        "Any value, as long as rotations are performed periodically"
+      ],
+      "correctIndex": 0,
+      "explanation": "AVL trees require every node's balance factor to be \u22121, 0, or +1. If an insertion or deletion causes any node's balance factor to become \u22122 or +2, one or two rotations restore the invariant. This guarantees the tree height is at most ~1.44 log\u2082(n), ensuring O(log n) operations."
+    },
+    {
+      "id": "q-rb-properties",
+      "sectionId": "s-redblack",
+      "type": "scenario",
+      "stem": "You are choosing between an AVL tree and a Red-Black tree for an in-memory ordered map in a system that performs roughly 10\u00d7 more insertions and deletions than lookups. Which tree is likely a better choice, and why?",
+      "options": [
+        "AVL tree \u2014 its stricter balance guarantees faster operations across the board",
+        "Red-Black tree \u2014 it performs fewer rotations on insert/delete (at most 2 rotations per insert, at most 3 per delete), making mutation-heavy workloads faster despite slightly taller trees",
+        "They are identical in performance \u2014 both are O(log n) for all operations",
+        "Neither \u2014 a hash map would be better for any workload with more writes than reads"
+      ],
+      "correctIndex": 1,
+      "explanation": "AVL trees are more strictly balanced (height \u2264 1.44 log\u2082 n) than Red-Black trees (height \u2264 2 log\u2082(n+1)), so AVL trees have slightly faster lookups. However, maintaining AVL balance requires more rotations on insertions and deletions. Red-Black trees guarantee at most 2 rotations per insert and 3 per delete, while AVL trees may need O(log n) rotations per delete (though only O(1) per insert). For insert/delete-heavy workloads, Red-Black trees typically win. This is why most standard library ordered maps (C++ `std::map`, Java `TreeMap`) use Red-Black trees."
+    },
+    {
+      "id": "q-btree-reason",
+      "sectionId": "s-btrees",
+      "type": "perf",
+      "stem": "Database indexes often use B-Trees (or B+ Trees) instead of binary search trees like AVL or Red-Black trees. Why?\n\nConsider that the database index is stored on an SSD with 4 KB page reads and contains 1 million keys.",
+      "options": [
+        "B-Trees have O(1) lookup instead of O(log n)",
+        "B-Trees are always smaller in memory than binary trees",
+        "B-Trees minimise the number of disk I/O operations by packing hundreds of keys per node (matching the disk page size), so the tree height \u2014 and thus the number of page reads per lookup \u2014 is very small (typically 3\u20134 for millions of keys)",
+        "B-Trees support concurrent access while binary trees do not"
+      ],
+      "correctIndex": 2,
+      "explanation": "Disk I/O is orders of magnitude slower than in-memory operations (~100 \u03bcs for SSD vs. ~100 ns for DRAM). A binary tree with 1 million nodes has height ~20, requiring up to 20 random disk reads per lookup. A B-Tree with branching factor ~500 (each node fills a 4 KB page) has height ~3, requiring only 3 page reads. The key insight: B-Trees match their node size to the disk page size, maximising useful data per I/O operation. Both have O(log n) complexity, but the base of the logarithm is ~500 for B-Trees vs. 2 for binary trees."
+    },
+    {
+      "id": "q-height-guarantee",
+      "sectionId": "s-comparison",
+      "type": "mcq",
+      "stem": "Which of the following correctly ranks tree types by their worst-case height guarantee for n keys?",
+      "options": [
+        "Plain BST < Red-Black < AVL (plain BST has the smallest height)",
+        "All three have the same O(log n) height guarantee",
+        "Red-Black = AVL < Plain BST (Red-Black and AVL have identical height bounds)",
+        "AVL \u2264 Red-Black < Plain BST (AVL is most strictly balanced, plain BST has no guarantee)"
+      ],
+      "correctIndex": 3,
+      "explanation": "AVL trees guarantee height \u2264 1.44 log\u2082(n) \u2014 the strictest balance among common BSTs. Red-Black trees guarantee height \u2264 2 log\u2082(n + 1) \u2014 balanced but allowing more height than AVL. Plain BSTs have no height guarantee: worst case is n \u2212 1 (degenerate). So AVL \u2264 Red-Black \u226a Plain BST in terms of worst-case height."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-rotation-mechanics",
+      "sectionId": "s-rotations",
+      "prompt": "Draw (or describe) a right rotation on a node Y whose left child is X. After the rotation, which node is the new root of the subtree? What happens to X's right child? Verify that the BST property is preserved.",
+      "referenceAnswer": "Before: Y is root, X is Y's left child, T2 is X's right subtree.\nAfter right rotation: X becomes the new root. Y becomes X's right child. T2 (X's former right subtree) becomes Y's new left child.\n\nBST property preserved: T1 < X < T2 < Y < T3. After rotation: T1 is X's left (< X \u2713), T2 is Y's left (< Y \u2713, > X \u2713), T3 is Y's right (> Y \u2713). X's right is Y (> X \u2713). All ordering constraints hold."
+    },
+    {
+      "id": "ar-btree-vs-binary",
+      "sectionId": "s-btrees",
+      "prompt": "Explain why a B-Tree with branching factor 1000 and 1 billion keys has a height of only about 3, while a balanced binary tree with 1 billion keys has height about 30. What practical consequence does this have for database indexes?",
+      "referenceAnswer": "B-Tree height \u2248 log_1000(10^9) = 9/3 = 3. Binary tree height \u2248 log_2(10^9) \u2248 30.\n\nEach level of a tree requires one disk page read. With a B-Tree of height 3, a lookup needs at most 3 page reads (~3 \u00d7 100 \u03bcs = 300 \u03bcs on SSD). A balanced binary tree needs ~30 page reads (~3 ms). The B-Tree is 10\u00d7 faster because it matches node size to disk page size, packing hundreds or thousands of keys per node, dramatically reducing the tree height and thus the number of I/O operations."
+    }
+  ],
+  "relatedProblems": [
+    "validate-binary-search-tree",
+    "balanced-binary-tree",
+    "convert-sorted-array-to-binary-search-tree"
+  ],
+  "relatedLessons": [
+    "trees-and-binary-search-trees",
+    "heaps-and-priority-queues"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Cormen, Leiserson, Rivest, Stein. Introduction to Algorithms, 4th ed., Chapter 13: Red-Black Trees and Chapter 18: B-Trees.",
+    "Sedgewick, Wayne. Algorithms, 4th ed., \u00a73.3: Balanced Search Trees.",
+    "Adelson-Velsky, Landis. An algorithm for the organization of information. 1962.",
+    "https://en.wikipedia.org/wiki/AVL_tree",
+    "https://en.wikipedia.org/wiki/Red%E2%80%93black_tree",
+    "https://en.wikipedia.org/wiki/B-tree"
+  ]
+}

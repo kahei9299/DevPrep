@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "id": "linked-lists-fundamentals",
+  "title": "Linked Lists Fundamentals",
+  "difficulty": "beginner",
+  "domain": "cs-fundamentals",
+  "topic": "Linked Lists",
+  "tags": [
+    "linked-list",
+    "complexity-analysis",
+    "memory-layout"
+  ],
+  "sections": [
+    {
+      "id": "s-intro",
+      "title": "What Are Linked Lists?"
+    },
+    {
+      "id": "s-singly",
+      "title": "Singly Linked Lists"
+    },
+    {
+      "id": "s-doubly",
+      "title": "Doubly Linked Lists"
+    },
+    {
+      "id": "s-operations",
+      "title": "Operations and Complexity"
+    },
+    {
+      "id": "s-comparison",
+      "title": "Arrays vs Linked Lists"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-why-linked",
+      "sectionId": "s-intro",
+      "type": "mcq",
+      "stem": "What is the primary advantage of a linked list over a contiguous array for a collection that frequently inserts and deletes elements at arbitrary positions?",
+      "options": [
+        "Linked lists use less total memory than arrays for the same number of elements",
+        "Linked lists provide O(1) random access by index",
+        "Insertion and deletion at a known node are O(1) because no elements need to be shifted",
+        "Linked lists maintain elements in sorted order automatically"
+      ],
+      "correctIndex": 2,
+      "explanation": "In an array, inserting or deleting at position k requires shifting O(n \u2212 k) elements to maintain contiguity. In a linked list, once you have a reference to the node, insertion or deletion is O(1) \u2014 just update a few pointers. The trade-off is O(n) access by index (must traverse from the head). Linked lists typically use more memory per element due to pointer overhead."
+    },
+    {
+      "id": "q-output-traverse",
+      "sectionId": "s-singly",
+      "type": "code-output",
+      "stem": "What does this Python code print?\n\n```python\nclass Node:\n    def __init__(self, val, nxt=None):\n        self.val = val\n        self.nxt = nxt\n\nhead = Node(1, Node(2, Node(3, Node(4))))\ncurr = head\nvals = []\nwhile curr:\n    vals.append(curr.val)\n    curr = curr.nxt\nprint(vals)\n```",
+      "options": [
+        "[1, 2, 3, 4]",
+        "[4, 3, 2, 1]",
+        "[1]",
+        "Error: NoneType has no attribute 'val'"
+      ],
+      "correctIndex": 0,
+      "explanation": "The code constructs a singly linked list 1\u21922\u21923\u21924\u2192None. The while loop traverses from head to tail, appending each value. When curr becomes None (after node 4), the loop exits. Result: [1, 2, 3, 4]."
+    },
+    {
+      "id": "q-delete-middle",
+      "sectionId": "s-operations",
+      "type": "mcq",
+      "stem": "To delete a node from the middle of a singly linked list, given only a pointer to the node's predecessor, how many pointer updates are required?",
+      "options": [
+        "Three \u2014 update the predecessor's next, the target's next, and the successor's previous pointer",
+        "One \u2014 set the predecessor's next pointer to the target's next pointer",
+        "Two \u2014 set the predecessor's next pointer and free the target node's memory",
+        "Zero \u2014 the garbage collector handles it automatically"
+      ],
+      "correctIndex": 1,
+      "explanation": "In a singly linked list, deleting a node after a given predecessor requires exactly one pointer update: `pred.next = pred.next.next`. This bypasses the target node. Memory deallocation (freeing/garbage collection) is a separate concern from the data structure operation. Option A describes a doubly linked list operation. The essential pointer update count is 1."
+    },
+    {
+      "id": "q-output-insert",
+      "sectionId": "s-operations",
+      "type": "code-output",
+      "stem": "What does this Python code print?\n\n```python\nclass Node:\n    def __init__(self, val, nxt=None):\n        self.val = val\n        self.nxt = nxt\n\nhead = Node(1, Node(3, Node(5)))\nnew_node = Node(2)\nnew_node.nxt = head.nxt\nhead.nxt = new_node\n\ncurr = head\nresult = []\nwhile curr:\n    result.append(curr.val)\n    curr = curr.nxt\nprint(result)\n```",
+      "options": [
+        "[1, 3, 2, 5]",
+        "[2, 1, 3, 5]",
+        "[1, 2, 3, 5]",
+        "[1, 2, 5]"
+      ],
+      "correctIndex": 2,
+      "explanation": "The list starts as 1\u21923\u21925. The code inserts node(2) after head(1): first, new_node.nxt is set to head.nxt (node 3), then head.nxt is set to new_node. Result: 1\u21922\u21923\u21925."
+    },
+    {
+      "id": "q-doubly-advantage",
+      "sectionId": "s-doubly",
+      "type": "perf",
+      "stem": "Consider deleting a node from a linked list when given only a pointer to the node to be deleted (not its predecessor).\n\n**Structure A:** Singly linked list.\n**Structure B:** Doubly linked list.\n\nWhich allows O(1) deletion?",
+      "options": [
+        "Both \u2014 copy the next node's value into the target and delete the next node instead",
+        "Neither \u2014 deletion always requires traversal from the head to find the predecessor",
+        "Structure A \u2014 singly linked lists are simpler and therefore faster for all operations",
+        "Structure B \u2014 the prev pointer gives direct access to the predecessor, enabling O(1) pointer updates without traversal"
+      ],
+      "correctIndex": 3,
+      "explanation": "In a doubly linked list, the node to be deleted has a `prev` pointer to its predecessor. Deletion is: `node.prev.next = node.next` and (if node.next exists) `node.next.prev = node.prev` \u2014 O(1). In a singly linked list, finding the predecessor requires O(n) traversal from the head. The 'copy trick' (option A) works in some cases but fails for the tail node and changes the identity of a node, which may break external references."
+    },
+    {
+      "id": "q-debug-sentinel",
+      "sectionId": "s-singly",
+      "type": "debug",
+      "stem": "This function should prepend a value to a singly linked list and return the new head. What is the bug?\n\n```python\ndef prepend(head, val):\n    new_node = Node(val)\n    new_node.nxt = head\n    head = new_node\n```",
+      "options": [
+        "new_node.nxt should be set to head.nxt, not head",
+        "The function does not return the new node \u2014 the caller's head reference is unchanged because Python passes references by value",
+        "Node(val) should take a second argument for the next pointer",
+        "head = new_node creates a circular reference"
+      ],
+      "correctIndex": 1,
+      "explanation": "Python passes object references by value. The local variable `head` is reassigned to `new_node`, but this does not affect the caller's variable. The function must `return new_node` so the caller can update its own head reference. Without the return statement, the prepended node is created correctly but lost \u2014 the caller still points to the old head."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-implement-delete",
+      "sectionId": "s-operations",
+      "prompt": "Without looking at the lesson, write pseudocode to delete a node with a given value from a singly linked list. Handle edge cases: the value is in the head node, the value appears multiple times (delete only the first), and the value is not found.",
+      "referenceAnswer": "1. If head is None, return None (empty list).\n2. If head.val == target, return head.next (delete head).\n3. Set curr = head.\n4. While curr.next is not None:\n   a. If curr.next.val == target:\n      - Set curr.next = curr.next.next (bypass the target node).\n      - Return head.\n   b. Advance curr = curr.next.\n5. Return head (value not found, list unchanged).\n\nUsing a dummy/sentinel node simplifies this: create dummy.next = head, traverse from dummy, and return dummy.next. This eliminates the special case for deleting the head."
+    },
+    {
+      "id": "ar-tradeoffs",
+      "sectionId": "s-comparison",
+      "prompt": "List three scenarios where a linked list is a better choice than a dynamic array, and three where a dynamic array is better. Explain why in each case.",
+      "referenceAnswer": "Linked list wins:\n1. Frequent insertion/deletion at the front \u2014 O(1) vs. O(n) for arrays.\n2. Implementing a queue (with tail pointer) \u2014 O(1) enqueue and dequeue without wasted space.\n3. When elements must never move in memory (stable addresses for external references).\n\nDynamic array wins:\n1. Random access by index \u2014 O(1) vs. O(n).\n2. Sequential iteration \u2014 contiguous memory gives much better cache performance.\n3. Memory efficiency \u2014 no per-element pointer overhead (linked list nodes store 1\u20132 pointers per element)."
+    }
+  ],
+  "relatedProblems": [
+    "reverse-linked-list",
+    "merge-two-sorted-lists",
+    "linked-list-cycle"
+  ],
+  "relatedLessons": [
+    "arrays-and-memory-layout",
+    "linked-list-patterns"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Cormen, Leiserson, Rivest, Stein. Introduction to Algorithms, 4th ed., Chapter 10: Elementary Data Structures.",
+    "Sedgewick, Wayne. Algorithms, 4th ed., \u00a71.3: Bags, Queues, and Stacks.",
+    "https://en.wikipedia.org/wiki/Linked_list",
+    "https://docs.python.org/3/library/collections.html#collections.deque"
+  ]
+}

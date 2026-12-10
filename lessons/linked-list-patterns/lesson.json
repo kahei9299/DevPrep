@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "id": "linked-list-patterns",
+  "title": "Linked List Patterns",
+  "difficulty": "intermediate",
+  "domain": "cs-fundamentals",
+  "topic": "Linked Lists",
+  "tags": [
+    "linked-list",
+    "two-pointers",
+    "recursion"
+  ],
+  "sections": [
+    {
+      "id": "s-runner",
+      "title": "The Runner (Fast/Slow Pointer) Technique"
+    },
+    {
+      "id": "s-reversal",
+      "title": "Linked List Reversal"
+    },
+    {
+      "id": "s-merge",
+      "title": "Merging Sorted Lists"
+    },
+    {
+      "id": "s-cycle",
+      "title": "Cycle Detection"
+    },
+    {
+      "id": "s-interview",
+      "title": "Advanced Interview Patterns"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-runner-middle",
+      "sectionId": "s-runner",
+      "type": "mcq",
+      "stem": "The fast/slow pointer technique uses two pointers: slow advances one node at a time, fast advances two nodes at a time. When fast reaches the end of a singly linked list with n nodes, where is slow?",
+      "options": [
+        "At node n/2 (the middle of the list)",
+        "At node n/3 (one-third of the way through)",
+        "At the last node",
+        "At the head \u2014 slow does not move until fast reaches the end"
+      ],
+      "correctIndex": 0,
+      "explanation": "Fast moves at 2\u00d7 the speed of slow. When fast has traversed n nodes (reaching the end), slow has traversed n/2 nodes \u2014 the middle of the list. For even-length lists, this gives the first of the two middle nodes (or the second, depending on exact loop conditions). This O(n) technique finds the middle without knowing n in advance."
+    },
+    {
+      "id": "q-output-reverse",
+      "sectionId": "s-reversal",
+      "type": "code-output",
+      "stem": "What does this Python code print?\n\n```python\nclass Node:\n    def __init__(self, val, nxt=None):\n        self.val = val\n        self.nxt = nxt\n\ndef reverse(head):\n    prev = None\n    curr = head\n    while curr:\n        nxt = curr.nxt\n        curr.nxt = prev\n        prev = curr\n        curr = nxt\n    return prev\n\nhead = Node(1, Node(2, Node(3, Node(4))))\nrev = reverse(head)\nvals = []\nwhile rev:\n    vals.append(rev.val)\n    rev = rev.nxt\nprint(vals)\n```",
+      "options": [
+        "[1, 2, 3, 4]",
+        "[4, 3, 2, 1]",
+        "[1]",
+        "[4, 3, 2]"
+      ],
+      "correctIndex": 1,
+      "explanation": "The reverse function iteratively reverses a linked list by redirecting each node's next pointer to point backward. Starting with 1\u21922\u21923\u21924\u2192None: after iteration 1, None\u21901 2\u21923\u21924; after iteration 2, None\u21901\u21902 3\u21924; and so on. The final list is 4\u21923\u21922\u21921\u2192None. Traversal prints [4, 3, 2, 1]."
+    },
+    {
+      "id": "q-floyd-why",
+      "sectionId": "s-cycle",
+      "type": "mcq",
+      "stem": "In Floyd's cycle detection algorithm, why is the fast pointer guaranteed to eventually meet the slow pointer if a cycle exists?",
+      "options": [
+        "The fast pointer checks every node twice, so it cannot miss the slow pointer",
+        "Once both pointers are inside the cycle, the fast pointer closes the gap by exactly 1 node per step \u2014 from a relative-speed perspective, fast approaches slow at rate 1, so they must meet within one full cycle",
+        "The algorithm only works if the cycle length is a power of 2",
+        "The pointers meet because linked list cycles always have length equal to half the list"
+      ],
+      "correctIndex": 1,
+      "explanation": "Once both pointers are in the cycle, consider the gap between them measured in the direction of traversal. Each step, slow advances 1, fast advances 2. The gap decreases by 1 per step (relative speed is 2 \u2212 1 = 1). Since the gap decreases by 1 each step and starts at some value \u2264 cycle length, the pointers meet after at most (cycle length) steps. This works for any cycle length."
+    },
+    {
+      "id": "q-output-merge",
+      "sectionId": "s-merge",
+      "type": "code-output",
+      "stem": "What does this Python code print?\n\n```python\nclass Node:\n    def __init__(self, val, nxt=None):\n        self.val = val\n        self.nxt = nxt\n\ndef merge(a, b):\n    dummy = Node(0)\n    tail = dummy\n    while a and b:\n        if a.val <= b.val:\n            tail.nxt = a\n            a = a.nxt\n        else:\n            tail.nxt = b\n            b = b.nxt\n        tail = tail.nxt\n    tail.nxt = a or b\n    return dummy.nxt\n\nl1 = Node(1, Node(4, Node(6)))\nl2 = Node(2, Node(3, Node(5)))\nm = merge(l1, l2)\nvals = []\nwhile m:\n    vals.append(m.val)\n    m = m.nxt\nprint(vals)\n```",
+      "options": [
+        "[1, 2, 3, 4, 5, 6]",
+        "[2, 3, 5, 1, 4, 6]",
+        "[1, 4, 6, 2, 3, 5]",
+        "[1, 2, 3, 4, 5]"
+      ],
+      "correctIndex": 0,
+      "explanation": "The merge function combines two sorted lists by repeatedly choosing the smaller head. Step by step: take 1 (from l1), take 2 (from l2), take 3 (from l2), take 4 (from l1), take 5 (from l2), then l2 is exhausted and 6 (remaining from l1) is appended. Result: [1, 2, 3, 4, 5, 6]."
+    },
+    {
+      "id": "q-debug-reverse-k",
+      "sectionId": "s-interview",
+      "type": "debug",
+      "stem": "This function should reverse a linked list in groups of k. For the list 1\u21922\u21923\u21924\u21925 with k=2, the expected output is 2\u21921\u21924\u21923\u21925. What is the bug?\n\n```python\ndef reverse_k_group(head, k):\n    # Check if there are k nodes left\n    curr = head\n    count = 0\n    while curr and count < k:\n        curr = curr.nxt\n        count += 1\n    if count < k:\n        return head\n\n    # Reverse k nodes\n    prev = None\n    curr = head\n    for _ in range(k):\n        nxt = curr.nxt\n        curr.nxt = prev\n        prev = curr\n        curr = nxt\n\n    # head is now the tail of the reversed segment\n    head.nxt = reverse_k_group(curr, k)\n    return prev\n```",
+      "options": [
+        "The count check is wrong \u2014 it should be count <= k",
+        "head.nxt should point to curr, not to the recursive call",
+        "The for loop should iterate k-1 times, not k times",
+        "There is no bug \u2014 this correctly reverses in groups of k, leaving the last group as-is if fewer than k nodes remain"
+      ],
+      "correctIndex": 3,
+      "explanation": "The function is correct. It first checks whether k nodes remain (if not, returns the head unchanged). It then reverses k nodes iteratively: after the loop, `prev` points to the new head of the reversed segment, `head` is now the tail, and `curr` points to the (k+1)-th node. The recursive call processes the remaining list, and `head.nxt` connects the reversed segment's tail to the result. For 1\u21922\u21923\u21924\u21925 with k=2: reverse [1,2] \u2192 2\u21921, then recursively reverse [3,4] \u2192 4\u21923, then 5 remains (fewer than k). Result: 2\u21921\u21924\u21923\u21925."
+    },
+    {
+      "id": "q-perf-cycle-space",
+      "sectionId": "s-cycle",
+      "type": "perf",
+      "stem": "Consider two approaches to detecting a cycle in a linked list of n nodes:\n\n**Approach A:** Use a hash set to store visited node references. If a node is seen twice, there is a cycle.\n**Approach B:** Use Floyd's fast/slow pointer algorithm.\n\nBoth are O(n) time. Which uses less space?",
+      "options": [
+        "They use the same space \u2014 both need to track n nodes",
+        "Approach A \u2014 hash sets use a compact representation with less overhead than two pointers",
+        "Approach B \u2014 Floyd's algorithm uses O(1) extra space (just two pointers) versus O(n) for the hash set",
+        "Approach B \u2014 but only when the cycle is short; for long cycles the hash set is smaller"
+      ],
+      "correctIndex": 2,
+      "explanation": "Floyd's algorithm uses exactly two pointer variables regardless of the list size \u2014 O(1) space. The hash set approach stores up to n node references before detecting the cycle (or determining no cycle exists) \u2014 O(n) space. Both run in O(n) time, but Floyd's algorithm is strictly better in space complexity. This is a common interview follow-up: 'Can you detect the cycle without extra space?'"
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-reverse-iterative",
+      "sectionId": "s-reversal",
+      "prompt": "Without looking at the lesson, write the iterative linked list reversal algorithm. Trace through it for the list 1\u21922\u21923, showing the state of prev, curr, and nxt at each step.",
+      "referenceAnswer": "```\nprev = None, curr = head(1)\n\nStep 1: nxt = 2, curr(1).nxt = None, prev = 1, curr = 2\n  State: None\u21901  2\u21923\u2192None\n\nStep 2: nxt = 3, curr(2).nxt = 1, prev = 2, curr = 3\n  State: None\u21901\u21902  3\u2192None\n\nStep 3: nxt = None, curr(3).nxt = 2, prev = 3, curr = None\n  State: None\u21901\u21902\u21903\n\nLoop ends (curr is None). Return prev = node(3).\nResult: 3\u21922\u21921\u2192None\n```\nThe key insight: save next before overwriting the pointer, then advance all three variables. Three pointer variables, one pass, O(n) time, O(1) space."
+    },
+    {
+      "id": "ar-find-cycle-start",
+      "sectionId": "s-cycle",
+      "prompt": "Floyd's algorithm can also find the starting node of a cycle. After the fast and slow pointers meet, explain the mathematical reasoning for why resetting one pointer to the head and advancing both at the same speed will cause them to meet at the cycle start.",
+      "referenceAnswer": "Let the distance from head to cycle start be F, the cycle length be C, and suppose slow has traveled F + a steps when they meet (so it is a steps into the cycle). Fast has traveled 2(F + a) steps. Since fast is also inside the cycle: 2(F + a) \u2212 (F + a) = F + a steps ahead, and this must be a multiple of C. So F + a = kC for some integer k.\n\nNow reset one pointer to head. Both advance at speed 1. After F steps:\n- Pointer from head reaches the cycle start.\n- Pointer from meeting point has traveled F more steps inside the cycle, reaching position a + F = a + (kC \u2212 a) = kC steps into the cycle, which is the cycle start (kC mod C = 0).\n\nThey meet at the cycle start."
+    }
+  ],
+  "relatedProblems": [
+    "reverse-linked-list",
+    "linked-list-cycle",
+    "merge-two-sorted-lists",
+    "reorder-list",
+    "remove-nth-node-from-end-of-list"
+  ],
+  "relatedLessons": [
+    "linked-lists-fundamentals"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Cormen, Leiserson, Rivest, Stein. Introduction to Algorithms, 4th ed., Chapter 10: Elementary Data Structures.",
+    "Sedgewick, Wayne. Algorithms, 4th ed., \u00a71.3: Bags, Queues, and Stacks.",
+    "https://en.wikipedia.org/wiki/Cycle_detection#Floyd's_tortoise_and_hare",
+    "https://en.wikipedia.org/wiki/Merge_sort#Bottom-up_implementation_using_lists"
+  ]
+}

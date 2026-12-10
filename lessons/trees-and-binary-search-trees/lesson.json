@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "id": "trees-and-binary-search-trees",
+  "title": "Trees and Binary Search Trees",
+  "difficulty": "beginner",
+  "domain": "cs-fundamentals",
+  "topic": "Trees and Binary Search Trees",
+  "tags": [
+    "tree",
+    "binary-search-tree",
+    "recursion",
+    "dfs",
+    "bfs"
+  ],
+  "sections": [
+    {
+      "id": "s-terminology",
+      "title": "Tree Terminology"
+    },
+    {
+      "id": "s-binary-trees",
+      "title": "Binary Trees and Representations"
+    },
+    {
+      "id": "s-traversals",
+      "title": "Tree Traversals"
+    },
+    {
+      "id": "s-bst",
+      "title": "Binary Search Tree Properties"
+    },
+    {
+      "id": "s-bst-ops",
+      "title": "BST Operations and Complexity"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Patterns"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-height-def",
+      "sectionId": "s-terminology",
+      "type": "mcq",
+      "stem": "A binary tree has 7 nodes arranged as a complete binary tree (3 levels). What is the height of this tree?",
+      "options": [
+        "7 \u2014 the height equals the number of nodes",
+        "3 \u2014 the height equals the number of levels",
+        "2 \u2014 the height is the number of edges on the longest root-to-leaf path",
+        "6 \u2014 the height equals the number of edges in the tree"
+      ],
+      "correctIndex": 2,
+      "explanation": "Height is the number of edges on the longest path from root to any leaf. A complete binary tree with 7 nodes has 3 levels (root at level 0, children at level 1, grandchildren at level 2). The longest root-to-leaf path has 2 edges. Some texts define height as the number of nodes on the longest path (which would be 3), so always clarify the convention \u2014 but the edge-based definition is standard in CLRS and most algorithms textbooks."
+    },
+    {
+      "id": "q-inorder-output",
+      "sectionId": "s-traversals",
+      "type": "code-output",
+      "stem": "What does this Python code print?\n\n```python\nclass Node:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef inorder(node):\n    if not node:\n        return []\n    return inorder(node.left) + [node.val] + inorder(node.right)\n\nroot = Node(4, Node(2, Node(1), Node(3)), Node(6, Node(5), Node(7)))\nprint(inorder(root))\n```",
+      "options": [
+        "[4, 2, 1, 3, 6, 5, 7]",
+        "[1, 2, 3, 4, 5, 6, 7]",
+        "[1, 3, 2, 5, 7, 6, 4]",
+        "[4, 2, 6, 1, 3, 5, 7]"
+      ],
+      "correctIndex": 1,
+      "explanation": "Inorder traversal visits left subtree, then root, then right subtree. For a BST, this yields sorted order. The tree is: 4 (root), left subtree rooted at 2 (children 1, 3), right subtree rooted at 6 (children 5, 7). Inorder: 1, 2, 3, 4, 5, 6, 7."
+    },
+    {
+      "id": "q-preorder-output",
+      "sectionId": "s-traversals",
+      "type": "code-output",
+      "stem": "What does this Python code print?\n\n```python\nclass Node:\n    def __init__(self, val, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\ndef preorder(node):\n    if not node:\n        return []\n    return [node.val] + preorder(node.left) + preorder(node.right)\n\nroot = Node(4, Node(2, Node(1), Node(3)), Node(6, Node(5), Node(7)))\nprint(preorder(root))\n```",
+      "options": [
+        "[1, 2, 3, 4, 5, 6, 7]",
+        "[4, 2, 1, 3, 6, 5, 7]",
+        "[1, 3, 2, 5, 7, 6, 4]",
+        "[4, 6, 7, 5, 2, 3, 1]"
+      ],
+      "correctIndex": 1,
+      "explanation": "Preorder visits root first, then left subtree, then right subtree. Starting at 4: visit 4, recurse left (2: visit 2, recurse left (1), recurse right (3)), recurse right (6: visit 6, recurse left (5), recurse right (7)). Result: [4, 2, 1, 3, 6, 5, 7]."
+    },
+    {
+      "id": "q-bst-property",
+      "sectionId": "s-bst",
+      "type": "mcq",
+      "stem": "Which of the following correctly states the binary search tree property?",
+      "options": [
+        "For every node, all values in the left subtree are less than the node's value, and all values in the right subtree are greater",
+        "For every node, the left child's value is less than the node's value, and the right child's value is greater",
+        "The tree is sorted in level-order (BFS order)",
+        "Every leaf is at the same depth"
+      ],
+      "correctIndex": 0,
+      "explanation": "The BST property applies to entire subtrees, not just immediate children. Option B is a common misconception: checking only direct children is insufficient. For example, in a tree where root=5, left child=3, and 3's right child=7, the direct children of 5 satisfy left<root, but the subtree contains 7>5, violating the BST property. The correct condition: for every node n, ALL nodes in n's left subtree have values less than n's value, and ALL nodes in n's right subtree have values greater."
+    },
+    {
+      "id": "q-bst-worst-case",
+      "sectionId": "s-bst-ops",
+      "type": "perf",
+      "stem": "Consider inserting the sorted sequence [1, 2, 3, 4, 5, 6, 7] into an initially empty BST using standard (non-balancing) insertion. What is the resulting tree structure, and what is the time complexity of searching for the value 7?",
+      "options": [
+        "A balanced tree of height 2; search is O(log n)",
+        "A degenerate tree of height 6; but search is still O(log n) because BST search always halves the problem",
+        "A complete binary tree; search is O(log n)",
+        "A degenerate tree (essentially a linked list leaning right) of height 6; search is O(n)"
+      ],
+      "correctIndex": 3,
+      "explanation": "Inserting a sorted sequence into a plain BST creates a degenerate tree where each node has only a right child: 1\u21922\u21923\u21924\u21925\u21926\u21927. This is effectively a linked list. The height is n\u22121 = 6, and searching for 7 requires visiting all 7 nodes \u2014 O(n). BST search halves the problem only when the tree is balanced. This worst case is precisely why self-balancing BSTs (AVL, Red-Black) exist."
+    },
+    {
+      "id": "q-debug-bst-delete",
+      "sectionId": "s-bst-ops",
+      "type": "debug",
+      "stem": "This BST delete function handles the case where the node to delete has two children. What is the bug?\n\n```python\ndef delete(root, key):\n    if not root:\n        return None\n    if key < root.val:\n        root.left = delete(root.left, key)\n    elif key > root.val:\n        root.right = delete(root.right, key)\n    else:\n        if not root.left:\n            return root.right\n        if not root.right:\n            return root.left\n        # Two children: replace with inorder successor\n        successor = root.right\n        while successor.left:\n            successor = successor.left\n        root.val = successor.val\n        root.right = delete(root.right, root.val)\n    return root\n```",
+      "options": [
+        "The function should replace with the inorder predecessor, not the successor",
+        "root.val = successor.val copies only the value, not the entire node \u2014 if nodes carry additional data, it would be lost",
+        "There is no bug \u2014 this is a correct standard BST deletion that replaces the node's value with its inorder successor and then deletes the successor",
+        "The recursive call delete(root.right, root.val) uses root.val after it was already overwritten, so it deletes the wrong node"
+      ],
+      "correctIndex": 2,
+      "explanation": "This is correct standard BST deletion. After `root.val = successor.val`, the value at root has been updated to the successor's value. The recursive call `delete(root.right, root.val)` correctly passes the successor's value (now stored in root.val) to remove the successor node from the right subtree. The successor has at most one child (no left child), so the recursive call hits a base case. Option D describes what actually happens, but it deletes the right node \u2014 which is exactly the goal. Option B is a valid design concern for real code, but not a bug in the algorithm's logic."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-traversal-compare",
+      "sectionId": "s-traversals",
+      "prompt": "Without looking at the lesson, state the visit order for inorder, preorder, and postorder traversals. Then explain why inorder traversal of a BST produces sorted output.",
+      "referenceAnswer": "Inorder: left, root, right. Preorder: root, left, right. Postorder: left, right, root.\n\nInorder of a BST produces sorted output because the BST property guarantees that all values in the left subtree are less than the root, and all values in the right subtree are greater. Inorder visits the left subtree first (all smaller values, recursively sorted), then the root, then the right subtree (all larger values, recursively sorted). By induction, this yields all values in ascending order."
+    },
+    {
+      "id": "ar-bst-delete",
+      "sectionId": "s-bst-ops",
+      "prompt": "Describe the three cases in BST node deletion and explain why the inorder successor replacement works for the two-children case.",
+      "referenceAnswer": "Case 1: Leaf node \u2014 simply remove it. Case 2: One child \u2014 replace the node with its child. Case 3: Two children \u2014 find the inorder successor (smallest node in the right subtree), copy its value to the target node, then delete the successor.\n\nThe inorder successor is the smallest value greater than the deleted node. Replacing the node's value with the successor's maintains the BST property: the successor is larger than everything in the left subtree (it was in the right subtree) and smaller than everything else in the right subtree (it was the minimum there). The successor has no left child (otherwise a smaller node would exist), so deleting it is Case 1 or 2."
+    }
+  ],
+  "relatedProblems": [
+    "maximum-depth-of-binary-tree",
+    "invert-binary-tree",
+    "validate-binary-search-tree",
+    "lowest-common-ancestor-of-a-binary-search-tree",
+    "kth-smallest-element-in-a-bst"
+  ],
+  "relatedLessons": [
+    "balanced-trees-and-self-balancing",
+    "stacks-and-queues"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Cormen, Leiserson, Rivest, Stein. Introduction to Algorithms, 4th ed., Chapter 12: Binary Search Trees.",
+    "Sedgewick, Wayne. Algorithms, 4th ed., \u00a73.2: Binary Search Trees.",
+    "https://en.wikipedia.org/wiki/Binary_search_tree",
+    "https://en.wikipedia.org/wiki/Tree_traversal"
+  ]
+}

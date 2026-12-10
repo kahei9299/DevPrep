@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 1,
+  "id": "strings-and-pattern-matching",
+  "title": "Strings and Pattern Matching",
+  "difficulty": "intermediate",
+  "domain": "cs-fundamentals",
+  "topic": "Arrays and Memory Layout",
+  "tags": [
+    "string",
+    "array",
+    "searching",
+    "complexity-analysis"
+  ],
+  "sections": [
+    {
+      "id": "s-intro",
+      "title": "Strings as Arrays"
+    },
+    {
+      "id": "s-immutability",
+      "title": "Immutability and Memory"
+    },
+    {
+      "id": "s-operations",
+      "title": "Common String Operations"
+    },
+    {
+      "id": "s-pattern",
+      "title": "Pattern Matching Algorithms"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Patterns"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-immutable-concat",
+      "sectionId": "s-immutability",
+      "type": "perf",
+      "stem": "Consider two approaches to building a string from n single-character strings in Python:\n\n**Approach A:**\n```python\nresult = \"\"\nfor ch in chars:\n    result += ch\n```\n\n**Approach B:**\n```python\nresult = \"\".join(chars)\n```\n\nWhich has better worst-case asymptotic time complexity?",
+      "options": [
+        "Approach B \u2014 O(n) total because join pre-allocates; Approach A is O(n\u00b2) worst case because each concatenation may copy the entire accumulated string",
+        "They are equivalent \u2014 CPython optimizes += to be O(n) total in all cases",
+        "Approach A \u2014 in-place mutation of the string buffer is always faster than a function call",
+        "Approach B \u2014 but only by a constant factor; both are O(n)"
+      ],
+      "correctIndex": 0,
+      "explanation": "Python strings are immutable. In the worst case, each += creates a new string object and copies all characters accumulated so far, giving O(1 + 2 + ... + n) = O(n\u00b2) total work. CPython has an optimization that sometimes avoids the copy when the reference count is 1, but this is an implementation detail not guaranteed by the language specification. `str.join()` computes the total length first, allocates once, and copies each character exactly once \u2014 O(n) in all cases."
+    },
+    {
+      "id": "q-output-find",
+      "sectionId": "s-operations",
+      "type": "code-output",
+      "stem": "What does this Python code print?\n\n```python\ns = \"abcabcabc\"\nprint(s.find(\"cab\"), s.rfind(\"cab\"))\n```",
+      "options": [
+        "-1 -1",
+        "3 6",
+        "2 2",
+        "2 5"
+      ],
+      "correctIndex": 3,
+      "explanation": "s.find(\"cab\") returns the index of the first occurrence of \"cab\" in \"abcabcabc\". Starting from index 0: positions 0-2 are \"abc\", positions 1-3 are \"bca\", positions 2-4 are \"cab\" \u2014 found at index 2. s.rfind(\"cab\") searches from the right: positions 5-7 are \"cab\" \u2014 found at index 5."
+    },
+    {
+      "id": "q-kmp-advantage",
+      "sectionId": "s-pattern",
+      "type": "mcq",
+      "stem": "What is the key advantage of the KMP (Knuth-Morris-Pratt) algorithm over the naive pattern matching approach?",
+      "options": [
+        "KMP uses less memory because it does not store the pattern",
+        "KMP achieves O(n + m) worst-case time by never re-examining a text character after a mismatch, using a precomputed failure function",
+        "KMP can search for multiple patterns simultaneously",
+        "KMP works on unsorted strings whereas naive matching requires sorted input"
+      ],
+      "correctIndex": 1,
+      "explanation": "The naive algorithm can re-examine text characters after a mismatch, leading to O(nm) worst case (e.g., pattern \"aab\" in text \"aaaaaab\"). KMP precomputes a failure function (also called the prefix function or partial match table) from the pattern in O(m) time. This table tells the algorithm how far to shift the pattern on a mismatch without re-scanning already-matched text characters, guaranteeing O(n + m) total comparisons."
+    },
+    {
+      "id": "q-rabin-karp-hash",
+      "sectionId": "s-pattern",
+      "type": "mcq",
+      "stem": "In the Rabin-Karp algorithm, what technique allows the hash of each length-m substring to be computed in O(1) time after the first substring's hash is known?",
+      "options": [
+        "Memoization of previously computed hash values in a lookup table",
+        "Using a cryptographic hash function that supports incremental updates",
+        "A rolling hash that removes the contribution of the outgoing character and adds the incoming character",
+        "Pre-sorting the characters in each window to enable O(1) hash comparison"
+      ],
+      "correctIndex": 2,
+      "explanation": "Rabin-Karp uses a rolling hash function. When sliding the window one position right, the hash is updated by subtracting the contribution of the leftmost character, multiplying by the base (shifting), and adding the new rightmost character. For example, with polynomial hashing: h(s[i+1..i+m]) = (h(s[i..i+m-1]) - s[i] * base^(m-1)) * base + s[i+m]. This O(1) update per position yields O(n) total hashing time (plus O(m) for each hash collision that requires character-by-character verification)."
+    },
+    {
+      "id": "q-output-replace",
+      "sectionId": "s-operations",
+      "type": "code-output",
+      "stem": "What does this Python code print?\n\n```python\ns = \"banana\"\nt = s.replace(\"an\", \"o\")\nprint(t, len(t))\n```",
+      "options": [
+        "booa 4",
+        "bonana 6",
+        "boa 3",
+        "booa 5"
+      ],
+      "correctIndex": 0,
+      "explanation": "s.replace(\"an\", \"o\") replaces all non-overlapping occurrences of \"an\" in \"banana\". First occurrence: \"b[an]ana\" \u2192 \"boana\". Second occurrence: \"bo[an]a\" \u2192 \"booa\". Result: \"booa\" with length 4."
+    },
+    {
+      "id": "q-debug-palindrome",
+      "sectionId": "s-interview",
+      "type": "debug",
+      "stem": "This function should check whether a string is a palindrome, ignoring non-alphanumeric characters and case. What is the bug?\n\n```python\ndef is_palindrome(s):\n    cleaned = [c.lower() for c in s if c.isalpha()]\n    return cleaned == cleaned[::-1]\n```",
+      "options": [
+        "There is no bug \u2014 the function correctly checks palindromes ignoring non-alpha characters",
+        "cleaned[::-1] creates a new list, so the comparison always returns True",
+        "The .lower() call should come before the isalpha() check",
+        "The function incorrectly filters out digits \u2014 isalpha() should be isalnum() to include numeric characters like in \"A1B2B1A\""
+      ],
+      "correctIndex": 3,
+      "explanation": "The problem states 'ignoring non-alphanumeric characters', meaning digits should be kept. `isalpha()` filters out digits, so \"A1B2A\" would become \"ABBA\" and incorrectly return True (the digits matter: without them the check is on the wrong string). The fix is to use `isalnum()` instead of `isalpha()`, which keeps both letters and digits."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-kmp-failure",
+      "sectionId": "s-pattern",
+      "prompt": "Without looking at the lesson, explain how the KMP failure function is constructed. For the pattern \"ABABC\", compute the failure array step by step.",
+      "referenceAnswer": "The failure function f[i] stores the length of the longest proper prefix of pattern[0..i] that is also a suffix.\n\n1. f[0] = 0 (single character has no proper prefix/suffix).\n2. f[1]: Compare pattern[1]='B' with pattern[0]='A'. Mismatch \u2192 f[1] = 0.\n3. f[2]: Compare pattern[2]='A' with pattern[0]='A'. Match \u2192 f[2] = 1.\n4. f[3]: Compare pattern[3]='B' with pattern[1]='B'. Match (extending previous) \u2192 f[3] = 2.\n5. f[4]: Compare pattern[4]='C' with pattern[2]='A'. Mismatch. Fall back to f[1]=0, compare pattern[4]='C' with pattern[0]='A'. Mismatch \u2192 f[4] = 0.\n\nResult: [0, 0, 1, 2, 0]. On a mismatch at position i, the pattern shifts so that position f[i-1] aligns with the current text position, avoiding redundant comparisons."
+    },
+    {
+      "id": "ar-rolling-hash",
+      "sectionId": "s-pattern",
+      "prompt": "Describe how Rabin-Karp's rolling hash works for the text \"abcde\" with pattern length 3 and base 26. Show the hash update when sliding from \"abc\" to \"bcd\".",
+      "referenceAnswer": "Assign a=0, b=1, c=2, d=3, e=4. Using polynomial hashing with base 26:\n\nhash(\"abc\") = 0\u00d726\u00b2 + 1\u00d726 + 2 = 28\n\nTo slide from \"abc\" to \"bcd\":\n1. Remove 'a': subtract a \u00d7 26\u00b2 = 0 \u00d7 676 = 0 \u2192 28\n2. Shift left: multiply by 26 \u2192 728\n3. Add 'd': add 3 \u2192 731\n\nVerify: hash(\"bcd\") = 1\u00d726\u00b2 + 2\u00d726 + 3 = 676 + 52 + 3 = 731. \u2713\n\nIn practice, all operations are done modulo a large prime to prevent integer overflow and keep hash values bounded."
+    }
+  ],
+  "relatedProblems": [
+    "valid-anagram",
+    "longest-substring-without-repeating-characters",
+    "longest-palindromic-substring"
+  ],
+  "relatedLessons": [
+    "arrays-and-memory-layout",
+    "hash-maps-and-sets"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Cormen, Leiserson, Rivest, Stein. Introduction to Algorithms, 4th ed., Chapter 32: String Matching.",
+    "Sedgewick, Wayne. Algorithms, 4th ed., \u00a75.3: Substring Search.",
+    "https://en.wikipedia.org/wiki/Knuth%E2%80%93Morris%E2%80%93Pratt_algorithm",
+    "https://en.wikipedia.org/wiki/Rabin%E2%80%93Karp_algorithm",
+    "https://docs.python.org/3/library/stdtypes.html#str"
+  ]
+}
