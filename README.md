@@ -1,247 +1,128 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="src-tauri/icons/Square71x71Logo-white.png">
-    <img src="src-tauri/icons/Square71x71Logo.png" alt="Cojudge" width="71">
-  </picture>
-</p>
+# DevPrep user guide
 
-<h1 align="center">Cojudge</h1>
+DevPrep is a local, offline-first workspace for learning programming concepts and practising coding problems. It combines learning paths, coding exercises, practice sessions and spaced repetition. Its coding judge is built on Cojudge.
 
-<p align="center">Solve classic algorithmic problems without the internet or having to deal with installing runtimes. No discussion forum, no LLM assistant, not even the internet. Solve the curated list with just you, the problem and the judge.</p>
+## Get started
 
-<p align="center">
-  <a href="https://github.com/cojudge/cojudge/actions/workflows/test.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/cojudge/cojudge/test.yml?branch=main&label=CI&style=flat-square"></a>
-  <a href="https://github.com/cojudge/cojudge/releases"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/cojudge/cojudge?include_prereleases&style=flat-square"></a>
-  <a href="https://opensource.org/licenses/MIT"><img alt="License: MIT" src="https://img.shields.io/github/license/cojudge/cojudge?style=flat-square"></a>
-  <a href="https://github.com/cojudge/cojudge"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/cojudge/cojudge?style=flat-square"></a>
-</p>
+### Requirements
 
-*This is not intended as a replacement for LeetCode. Use it as a preliminary secondary judge with minimal testcases to practice without internet access, then run the full submission on LeetCode once you are online and ready.*
+- Git to download the repository.
+- Node.js 20.19 or later in the 20.x line, or 22.12 or later, and npm.
+- Docker installed and running to run, submit or debug code. You can browse lessons and problems and edit solutions without Docker.
+- An internet connection for the initial dependency installation and Docker image downloads. Once the required images are available locally, you can practise offline.
 
-|![Web UI](/screenshots/problem.png) | ![CLI](/screenshots/cli.png) |
-|:---:|:---:|
-| localhost web | CLI |
-|![Web UI](/screenshots/progresstracker.png) | ![CLI](/screenshots/debugger.png) |
-| Progress Tracker | Debugger |
+### Download and install
 
-![Demo + Visualizer](./screenshots/ide.gif)
+Clone the DevPrep repository, install its dependencies and build the app:
 
-### Demo site: [https://cojudge.cloud](https://cojudge.cloud)
-
-## Highlights
-
-- Offline-first: judge solutions without an internet connection
-- Custom test cases: add your own test cases and compare the expected output with your code output, just like in LeetCode but no internet connection is required here
-- Dynamic judging: judge solutions with custom `isCorrect(output)` logic for each problem instead of just checking `str(output) == str(expected)`
-- Docker sandboxes: consistent, isolated runs across machines
-- LeetCode-style problem packs with statements and tests
-- Simple & fast web UI (SvelteKit) with in-browser editor and light/dark mode support
-- Debugger support (Java/C++/Python/Typescript/Rust/C#/Go/PHP)
-- Multiple languages support for all problems (Java/C++/Python/Typescript/Rust/C#/Go/PHP)
-- Code Playground: Run code snippets in Java, C++, Python, Typescript, Rust, C#, Go or PHP without a problem context
-- Extensible: add new problems by dropping folders in `~/cojudge/problems/` (auto-seeded from bundled `problems/` on first start)
-- Persistent Code & Progress Tracking via Local Storage
-- Optional Cojudge Cloud sync through Google sign-in; local storage remains the source of truth offline
-- Browser-like tabs to organize your local solutions
-- Extensive problems: includes all problems with sample test cases, hidden test cases and reference solutions from Blind 75, NeetCode and LeetCode
-
-## Requirements
-
-- Node.js (v18+) and npm for CLI or source installs; desktop releases bundle Node.js
-- Docker (installed and running, only required while judging)
-
-## Quickstart
-
-### 1. Installation
-
-#### Desktop app
-Desktop builds bundle Node.js; Docker is only required when running, submitting, or debugging code. After installing the app, open the homepage menu and choose **CLI** to put `cojudge` on your PATH (no separate Node.js install).
-
-- **macOS** (Homebrew):
-  ```bash
-  brew tap cojudge/tap
-  brew install --cask cojudge
-  xattr -dr com.apple.quarantine /Applications/Cojudge.app
-  ```
-  The `xattr` step is required on first install (ad-hoc signed, not yet notarized). Update with `brew upgrade --cask cojudge`. Or grab the `.dmg` directly from [GitHub Releases](https://github.com/cojudge/cojudge/releases).
-- **Windows** (winget):
-  ```powershell
-  winget install -e --id Cojudge.Cojudge
-  ```
-  Update with `winget upgrade Cojudge.Cojudge`. Or grab the `-setup.exe` from [GitHub Releases](https://github.com/cojudge/cojudge/releases).
-- **Linux**: download the `.deb`, `.rpm`, or `.AppImage` from [GitHub Releases](https://github.com/cojudge/cojudge/releases) — per-distro install commands are in the release notes.
-
-#### CLI
-If you are not using the desktop app, the easiest way to install the `cojudge` CLI without dealing with NPM permission issues is to run our install script:
-
-#### Mac / Linux
 ```bash
-git clone https://github.com/cojudge/cojudge
-cd cojudge
-./install.sh
-source ~/.zshrc # or ~/.bashrc, depending on your shell
-```
-
-#### Windows Powershell
-```powerhshell
-git clone https://github.com/cojudge/cojudge
-cd cojudge
-./install.ps1
-. $PROFILE
-```
-
-This will install dependencies, build the app, and add a `cojudge` alias to your shell configuration.
-
-### 2. Usage
-Open the installed desktop app, or run `cojudge` to start the server and open it in your browser:
-```bash
-cojudge
-```
-
-### CLI Commands
-| Command | Description |
-| --- | --- |
-| `cojudge` | Start server & open browser |
-| `cojudge <slug> <file>` | Open specific problem in browser with local file |
-| `cojudge init <slug> [--lang <lang>] [--output <filename>]` | Initialize a problem file with starter code with filename. Fall back to, for example `solution.rs`, if `filename` is not provided |
-| `cojudge run <slug> <file>` | Run sample tests for a problem from CLI (require running Docker) |
-| `cojudge submit <slug> <file>`| Submit code for a problem from CLI (require running Docker) |
-| `cojudge run <file>` | Run a playground file from CLI (require running Docker) |
-| `cojudge list` | List all available problem slugs |
-| `cojudge mark <slug>` | Mark a problem as solved |
-| `cojudge unmark <slug>` | Unmark a problem as solved |
-| `cojudge -p, --port <port>` | Start server on specific port (default 5375) |
-| `cojudge -s, --status` | Check if server is running |
-| `cojudge -u, --update` | Update to latest version (git pull, or check GitHub Releases in the desktop CLI) |
-| `cojudge update` | Same as `--update` |
-| `cojudge -l, --logs` | Stream the server logs |
-| `cojudge -k, --kill` | Stop the server |
-| `cojudge -v, --version` | Show current version & age |
-| `cojudge version` | Same as `--version` |
-| `cojudge -h, --help` | Show help message |
-
-**Note:** You can browse problems and organize solutions without Docker. Docker is only required when you actually want to `Run` or `Submit` code, either from the web UI or CLI.
-
-### Manual Global Installation (If you prefer)
-If you'd rather install it globally via NPM and have the necessary permissions:
-```bash
-npm install -g .
-```
-
-### Troubleshooting Installation (Permission Denied)
-
-If you encounter an `EACCES` error when running `npm install -g .` (especially on macOS with Homebrew), it's likely because your user doesn't have permissions to write to the global `node_modules` folder.
-
-You can fix this by either:
-1. **Using sudo** (not recommended but fast):
-   ```bash
-   sudo npm install -g .
-   ```
-2. **Fixing npm permissions** (recommended): Follow the [official npm guide](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally) to change npm's default directory.
-3. **Using the install script** (easiest): Use `./install.sh` as described in the Quickstart section.
-
-## Alternative: Manual Run
-If you don't want to install the CLI:
-```bash
-chmod +x run.sh
-./run.sh
-```
-This starts the app at: http://localhost:5375.
-
-## Running with Docker (Containerized)
-
-If you prefer to run the entire application inside a Docker container:
-```bash
-chmod +x docker.sh
-./docker.sh
-```
-This builds a local image named `cojudge` and runs it, mapping the host Docker socket so the judge can spawn sibling containers.
-
-## Desktop Apps
-
-Cojudge can also run as a native Tauri application on macOS, Windows, and Linux. The application bundles its Node.js backend, problems, and courses, so users do not need to install Node.js. Docker is still required when running or debugging code.
-
-See [`docs/DESKTOP.md`](docs/DESKTOP.md) for development, DMG, signing, and notarization instructions.
-
-## Development
-
-1) Add $USER to docker group (if using Docker)
-```bash
-sudo usermod -aG docker "$USER"
-newgrp docker
-```
-
-2) Install dependencies
-```bash
+git clone https://github.com/kahei9299/DevPrep.git
+cd DevPrep
 npm install
+npm run build
 ```
-3) Start the app (dev)
+
+If you already have this repository, open a terminal in its root directory instead of cloning again. In the existing local workspace, that directory is `devprep/cojudge`. Run the remaining commands in this guide from the repository root.
+
+### Install the macOS desktop launcher
+
+After installing the dependencies and building the app, run:
+
+```bash
+./launcher/setup.sh --install
+```
+
+This creates `DevPrep.app` and installs it into `~/Applications` without administrator privileges. To create the app in `launcher/` without installing it, run `./launcher/setup.sh` instead.
+
+Open `~/Applications` in Finder and double-click **DevPrep.app**. Drag it to the Dock for quick access. Keep the repository in place: the launcher uses that copy of the app. If you move the repository, rerun `./launcher/setup.sh --install` from its new location.
+
+### Open the desktop app
+
+Open **DevPrep** from your user Applications folder (`~/Applications/DevPrep.app`), Spotlight or the Dock. The launcher starts the local server and opens DevPrep in your browser at [http://localhost:4173](http://localhost:4173). Clicking it again reopens the running app.
+
+The launcher uses this repository and requires Node.js, npm and installed project dependencies. Start Docker when you want to run, submit or debug code. Closing the browser does not stop the server; run `./launcher/devprep-stop.sh` from the project directory to stop it. Startup logs are saved in `launcher/logs/`.
+
+The repository also supports a separate Tauri desktop package, whose packaging configuration still uses the Cojudge name. See [Desktop development and packaging](docs/DESKTOP.md) for that build option.
+
+### Run without the macOS launcher
+
+On any supported development platform, start the development server from the repository root after installing dependencies:
+
 ```bash
 npm run dev
 ```
 
-## Add a problem
+Open the local address printed in the terminal. Stop the server with `Ctrl+C`.
 
-Local content lives in `~/cojudge` (auto-seeded from the repo's bundled `problems/` + `courses/` on first start; your copy overrides bundled content — edit / add / delete files there, changes apply immediately). Unedited copies auto-update when Cojudge ships fixes; your edits are never overwritten (reset stale "Modified" items in Manage Problems or via `cojudge sync --reset <id>`). Override the location with `COJUDGE_CONTENT_DIR`.
+On macOS or Linux, you can alternatively run `./run.sh`. It installs missing dependencies, builds the app if needed, and serves it at [http://localhost:5375](http://localhost:5375) by default. Set `PORT` before running the script to use another port.
 
-See [`docs/ADD_PROBLEMS.md`](docs/ADD_PROBLEMS.md) for a comprehensive guide covering:
+## Find something to study
 
-- Required files (`statement.md`, `metadata.json`, `official-tests.json`, `Marker.java`)
-- Standard function-based problems vs class-based design problems
-- Supported parameter/output types
-- Starter code conventions for all languages
-- How to write `Marker.java` with the reference solution and `isCorrect` validator
-- Registration in `~/cojudge/courses/blind75/courseinfo.json`
-- Verification checklist (`cojudge init`/`run`/`submit`)
+The home page lists coding problems by study list and group. Select a list, browse the groups or search for a problem, then select its title to open it. The home page also links to **Learn**, **Practice**, **Reviews**, and **Cheatsheets**.
 
-Refer to `~/cojudge/problems/two-sum` (seeded from `problems/two-sum`) for a minimal example.
+### Learn
 
-#### Note on problems
+Select **Learn** to browse learning paths and open a lesson. Work through its sections and activities, then select **Complete** when you are ready. Lessons can link to related coding problems. Return to the learning paths page to see your progress and lessons due for review.
 
-Some test cases and reference marker solutions were AI‑assisted and human‑reviewed. Issues may remain—please open an issue or PR if you spot anything.
+### Solve a problem
 
-## Add a programming language
+1. Open a problem and read its statement.
+2. Choose a programming language and edit the starter code. The editor supports Java, C++, Python, TypeScript, Rust, C#, Go and PHP.
+3. Start Docker, then select **Run** to try the sample or custom test cases. Inspect the output and revise your code.
+4. Select **Submit** to judge your solution against the problem's tests. Use the debugger when you need to inspect execution.
 
-This is a more complicated process but it is definitely doable.
+The editor also offers tabs, a whiteboard and settings for the theme, font, indentation and Vim mode. The playground lets you run code without selecting a problem.
 
-1. For starter you need to create a new class that extends class `ProgramRunner.ts` (e.g. `JavascriptRunner.ts`) and implement your own `abstract compile()` and `abstract run()`. It's expected that all runtimes will be executed via [Dockerode](https://github.com/apocas/dockerode)
+The bundled tests are intended for practice and may not cover every edge case. If preparing for an online judge, test your solution there too when you are online.
 
-2. Implement all the `displayOutput({inputType})` and `to_{inputType}()` methods on your custom utilitiy class (e.g. `javascriptUtil.ts`)
+### Start a practice session
 
-3. Add your new languages on `api/image/pull` and `api/image/status`
+Select **Practice**, choose a study list and a mode:
 
-4. Add `starterCode` to the problem you like to solve in your language. Just the starter code is needed for existing problems. No need for solution in the new language. Our codebase will handle the rest.
+- **Sequential:** work through the list in order.
+- **Random:** draw problems without repeats until the matching pool is exhausted; filter by difficulty, topic or solved status.
+- **Timed:** choose a duration and solve as many problems as you can. You can pause and resume.
 
-5. Update `type ProgrammingLanguage = 'java' | 'python' | 'cpp' | 'your_new_lang'` on `util.ts`;
+Start the session using the button at the bottom of the page. Return to Practice to resume or end an active session.
 
-6. Add a new `<option>` on the UI for the new language in `#language-select`
+### Review and reference
 
-7. Create a new class that extends `PlaygroundRunner` (e.g. `PlaygroundJavascriptRunner`) in `src/lib/runners/PlaygroundRunners.ts` and add the instantiation logic in `src/routes/api/playground/run/+server.ts`.
+Select **Reviews** to see scheduled problems and lessons, including those due now. Open an item to review it and use the available rating controls to record your recall. Select **Cheatsheets** for reference material.
 
-Refer to `javaUtil.ts`, `JavaRunner.ts` and `problems/two-sum` (runtime copy: `~/cojudge/problems/two-sum`) for a detailed example.
+## Your data and backups
+
+DevPrep stores data locally. Browser data includes settings and editor content; learning and review data also uses a SQLite database, `data/devprep.sqlite` by default. Set `DEVPREP_DATA_DIR` to change the database directory.
+
+On the home page, open the menu and select **Export progress** to download a JSON backup of browser progress, or **Import progress** to restore one. Importing changes local data, so export your current progress first if you may need it later. This JSON export is separate from the SQLite database: follow the [SQLite backup and restore guide](docs/maintenance/sqlite-backup-restore.md) to back up that data too. Do not copy the live database file while the server is running; the guide explains safe options.
+
+Optional cloud sync is available through the home page menu when configured. Local use does not require signing in.
+
+## Command line
+
+The inherited Cojudge CLI can also open and judge problems. To install its shell alias on macOS or Linux, run `./install.sh` from the project directory and reload your shell configuration as instructed by the script. On Windows, use `./install.ps1` in PowerShell.
+
+```bash
+cojudge list                       # List problem slugs
+cojudge init two-sum --lang python  # Create a starter solution
+cojudge run two-sum solution.py    # Run sample tests
+cojudge submit two-sum solution.py # Run submission tests
+cojudge --help                     # See all commands
+```
+
+Docker must be running for `run` and `submit`. The CLI uses the name `cojudge`, even though the learning application is called DevPrep.
 
 ## Troubleshooting
 
-### Error Connecting to Docker on macOS with Colima
+- **Code will not run:** Make sure Docker is installed and running, and that the required language image has been downloaded. The first download needs internet access.
+- **Docker socket cannot be found:** If you use OrbStack, try `export DOCKER_HOST="unix://$HOME/.orbstack/run/docker.sock"` before starting the app. For Colima, check `colima status` for the socket path and configure your Docker environment accordingly.
+- **The address is already in use:** Stop the other server or choose another port; for example, `PORT=5376 ./run.sh`.
+- **Progress looks different in another browser:** Browser-stored data is local to that browser. Export and import progress to move it, and back up the SQLite database separately.
 
-Some Docker environments on macOS (like Colima) use a non-default Docker socket path. If the application has trouble connecting to Docker, you can specify the path manually by setting the `HOST_DOCKER_SOCKET` environment variable.
+## More documentation
 
-**Example:**
-```bash
-# Find your socket path by running `colima status`
-HOST_DOCKER_SOCKET="/Users/your-user/.colima/default/docker.sock" ./docker.sh
-```
+- [Add or edit problems](docs/ADD_PROBLEMS.md)
+- [Add a programming language](docs/ADD_LANGUAGE.md)
+- [Desktop development and packaging](docs/DESKTOP.md)
+- [SQLite backup and restore](docs/maintenance/sqlite-backup-restore.md)
 
-### Docker Not Found on macOS with Orbstack
-
-If you're using [Orbstack](https://orbstack.dev) instead of Docker Desktop, you may need to set the `DOCKER_HOST` environment variable so the app can locate the Docker socket:
-
-```bash
-export DOCKER_HOST="unix://$HOME/.orbstack/run/docker.sock"
-```
-
-Add this line to your `~/.zshrc` (or `~/.bashrc`) to make it permanent:
-
-## Contact
-
-Feel free to use the [Issue page](https://github.com/cojudge/cojudge/issues) or [Discussion page](https://github.com/cojudge/cojudge/discussions) for any issues, feedback, comments, feature requests, or anything else related to cojudge.
+Problems and courses are seeded into `~/cojudge` on first start; local content overrides the bundled copies. Set `COJUDGE_CONTENT_DIR` to use another content directory. See the problem authoring guide for details.

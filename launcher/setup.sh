@@ -17,50 +17,14 @@ echo "Creating $APP_NAME.app..."
 # Clean previous build
 rm -rf "$APP_DIR"
 
-# Create macOS .app bundle structure
-mkdir -p "$APP_DIR/Contents/MacOS"
-mkdir -p "$APP_DIR/Contents/Resources"
-
-# ── Info.plist ────────────────────────────────────────────────
-cat > "$APP_DIR/Contents/Info.plist" << 'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleExecutable</key>
-  <string>devprep</string>
-  <key>CFBundleIconFile</key>
-  <string>icon</string>
-  <key>CFBundleIdentifier</key>
-  <string>com.devprep.launcher</string>
-  <key>CFBundleName</key>
-  <string>DevPrep</string>
-  <key>CFBundleDisplayName</key>
-  <string>DevPrep</string>
-  <key>CFBundlePackageType</key>
-  <string>APPL</string>
-  <key>CFBundleVersion</key>
-  <string>1.0</string>
-  <key>CFBundleShortVersionString</key>
-  <string>1.0</string>
-  <key>LSMinimumSystemVersion</key>
-  <string>10.15</string>
-  <key>NSHighResolutionCapable</key>
-  <true/>
-  <key>LSUIElement</key>
-  <false/>
-</dict>
-</plist>
-PLIST
-
-# ── Executable (delegates to devprep.sh) ──────────────────────
-cat > "$APP_DIR/Contents/MacOS/devprep" << LAUNCHER
-#!/usr/bin/env bash
-# Resolve repo from the .app bundle's installed location
-REPO_DIR="$REPO_DIR"
-exec "\$REPO_DIR/launcher/devprep.sh"
-LAUNCHER
-chmod +x "$APP_DIR/Contents/MacOS/devprep"
+# A stay-open applet receives Dock reopen events; a shell executable cannot.
+osacompile -s -o "$APP_DIR" "$SCRIPT_DIR/devprep.applescript"
+printf '%s' "$REPO_DIR/launcher/devprep.sh" > "$APP_DIR/Contents/Resources/launcher-path.txt"
+/usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string com.devprep.launcher" "$APP_DIR/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleName DevPrep" "$APP_DIR/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleIconFile icon" "$APP_DIR/Contents/Info.plist"
+# The applet asset-catalog icon otherwise overrides our custom .icns file.
+/usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$APP_DIR/Contents/Info.plist"
 
 # ── Icon ──────────────────────────────────────────────────────
 # Generate a simple icon using sips if no .icns exists
@@ -106,6 +70,9 @@ import sys; sys.stdout.buffer.write(png_256())
     rm -rf "$ICONSET" "$SCRIPT_DIR/_icon.png"
   fi
 fi
+
+# Resource and plist edits invalidate the signature produced by osacompile.
+codesign --force --sign - "$APP_DIR"
 
 echo "Created: $APP_DIR"
 chmod +x "$SCRIPT_DIR/devprep.sh" "$SCRIPT_DIR/devprep-stop.sh"
