@@ -85,7 +85,7 @@ struct Leaf final : Derived {
 // struct Sub : Leaf {};  // error: Leaf is final
 ```
 
-**Virtual destructors** are required when deleting through a base-class pointer where the dynamic type may differ from the static type. Without a virtual destructor, `delete base_ptr` where `base_ptr` points to a derived object is **undefined behaviour** per [expr.delete]/3 — even if the derived class has no additional resources to clean up.
+**Virtual destructors** are required when deleting through a base-class pointer where the dynamic type may differ from the static type. Without a virtual destructor, `delete base_ptr` where `base_ptr` points to a derived object is **undefined behaviour** per [expr.delete]/3 — even if the derived class has no additional resources to clean up. (C++20 destroying `operator delete` can alter this analysis in rare cases, but it is not commonly used.)
 
 ```cpp
 struct Base {
@@ -251,5 +251,5 @@ Polymorphism questions appear frequently in C++ interviews, especially at quanti
 **Demonstrating depth:**
 - Mention that `override` is optional but should always be used — it catches signature mismatches at compile time.
 - Note that `final` enables the compiler to devirtualise calls to that function (since no further override is possible), recovering inlining.
-- Explain that calling a virtual function in a constructor dispatches to the current class's version, not the most-derived — because the vptr has not yet been updated.
-- For low-latency systems: explain how `std::variant` + `std::visit` or CRTP can replace virtual dispatch on the hot path, while keeping virtual dispatch for cold-path flexibility.
+- Explain that calling a virtual function in a constructor dispatches to the current class's version, not the most-derived — per [class.cdtor]/4, the dynamic type during construction is the class currently being constructed.
+- For low-latency systems: explain how `std::variant` + `std::visit` or CRTP can be alternatives to virtual dispatch on the hot path. Note that variant eliminates vtable indirection but has its own overhead (visitor dispatch, type-index check); actual performance depends on workload and implementation.

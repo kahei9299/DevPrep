@@ -139,7 +139,7 @@ NonCopyable x = make();                       // OK: mandatory elision
 
 When a named local variable or parameter is returned and NRVO is not applied, the compiler first tries to treat the expression as an rvalue for overload resolution. In C++11, this applied only to local variables whose type matched the return type. C++20 broadened this: the implicit move applies to any local variable or parameter, regardless of type, and considers conversion operators and constructors taking rvalue references.
 
-Practical implication: `return x;` will move `x` if a move constructor exists, without the developer writing `std::move`. Explicitly writing `return std::move(x);` inhibits NRVO and provides no benefit that the implicit move does not already give.
+Practical implication: `return x;` will move `x` if a move constructor exists, without the developer writing `std::move`. Explicitly writing `return std::move(x);` inhibits NRVO and provides no benefit that the implicit move does not already give. If overload resolution selects a deleted move constructor (e.g., a type with `T(T&&) = delete`), the program is ill-formed — there is no silent fallback to copy in this case.
 
 </details>
 

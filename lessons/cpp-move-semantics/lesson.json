@@ -75,7 +75,7 @@
         "It is only a style convention with no observable effect on behaviour"
       ],
       "correctIndex": 1,
-      "explanation": "When `std::vector` reallocates (e.g., during `push_back`), it must transfer existing elements to the new buffer. If the move constructor is `noexcept`, the vector moves elements \u2014 if any move threw, the original buffer would be partially moved-from with no way to recover. With a potentially-throwing move, the vector copies instead to preserve the strong guarantee: if a copy throws, the original buffer is untouched. This is checked at compile time via `std::move_if_noexcept`. Declaring move constructors `noexcept` is therefore critical for performance with standard containers."
+      "explanation": "When `std::vector` reallocates (e.g., during `push_back`), it must transfer existing elements to the new buffer. If the move constructor is `noexcept`, the vector moves elements \u2014 if any move threw, the original buffer would be partially moved-from with no way to recover. With a potentially-throwing move, the vector copies instead to preserve the strong guarantee: if a copy throws, the original buffer is untouched. This is checked at compile time via `std::move_if_noexcept`. Declaring move constructors `noexcept` is therefore critical for performance with standard containers. For non-copyable types with a potentially-throwing move constructor, the vector uses the move anyway since there is no copy fallback \u2014 the strong exception guarantee is waived in this case. The noexcept distinction specifically matters for types that are both copyable and movable."
     },
     {
       "id": "q-elision-nrvo",
@@ -125,7 +125,7 @@
       "type": "mcq",
       "stem": "The Rule of Zero states that classes should not define custom destructors, copy/move constructors, or copy/move assignment operators. When is this rule most applicable?",
       "options": [
-        "When the class uses raw pointers for non-owning observation",
+        "When the class manages a file descriptor via a raw `int` member that must be closed in the destructor",
         "When the class has no members at all",
         "Only for classes that are never copied or moved",
         "When the class only has members of types that already manage their own resources (smart pointers, containers, `std::string`)"

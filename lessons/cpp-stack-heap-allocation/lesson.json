@@ -53,7 +53,7 @@
       "id": "q-stack-overflow",
       "sectionId": "s-stack",
       "type": "code-output",
-      "stem": "What is the most likely runtime behaviour of this program on a typical system with a 1 MB default stack?\n\n```cpp\n#include <iostream>\n\nvoid recurse(int depth) {\n    char buffer[8192]; // 8 KB\n    buffer[0] = 'x';  // touch the memory\n    if (depth > 0) recurse(depth - 1);\n}\n\nint main() {\n    recurse(200);\n    std::cout << \"done\" << std::endl;\n}\n```",
+      "stem": "What is the most likely runtime behaviour of this program, compiled with `-O0` (no optimisations), on a system with a 1 MB default stack?\n\n```cpp\n#include <iostream>\n\nvoid recurse(int depth) {\n    char buffer[8192]; // 8 KB\n    buffer[0] = 'x';  // touch the memory\n    if (depth > 0) recurse(depth - 1);\n}\n\nint main() {\n    recurse(200);\n    std::cout << \"done\" << std::endl;\n}\n```",
       "options": [
         "Stack overflow (crash or segmentation fault) \u2014 200 \u00d7 8 KB = 1.6 MB exceeds the typical 1 MB stack",
         "Prints \"done\" \u2014 the compiler optimises away the unused buffer",
@@ -61,7 +61,7 @@
         "Undefined behaviour due to uninitialized array elements"
       ],
       "correctIndex": 0,
-      "explanation": "Each call to `recurse` allocates at least 8 KB on the stack (the buffer alone, plus the return address and frame overhead). With 200 recursive calls, the total stack usage is approximately 200 \u00d7 8 KB = 1.6 MB, which exceeds the typical default stack size of 1 MB (as stated in the problem; Linux main thread default is 8 MB, secondary threads typically 1-8 MB) or 1\u20138 MB on other platforms. The `buffer[0] = 'x'` write prevents the compiler from eliding the allocation. Option B would only apply if `buffer` were entirely unused. Option D is incorrect \u2014 reading uninitialized values is unspecified (not UB for `unsigned char` and `std::byte` in a buffer that has been partially written)."
+      "explanation": "Each call to `recurse` allocates at least 8 KB on the stack (the buffer alone, plus the return address and frame overhead). With 200 recursive calls, the total stack usage is approximately 200 \u00d7 8 KB = 1.6 MB, which exceeds the typical default stack size of 1 MB (as stated in the problem; Linux main thread default is 8 MB, secondary threads typically 1-8 MB) or 1\u20138 MB on other platforms. The `buffer[0] = 'x'` write prevents the compiler from eliding the allocation. Option B would only apply if `buffer` were entirely unused. Option D is incorrect \u2014 reading uninitialized values is unspecified (not UB for `unsigned char` and `std::byte` in a buffer that has been partially written). Note: at higher optimisation levels (-O2, -O3), the compiler may eliminate the unused buffer as a dead store or apply tail-call optimisation, potentially allowing the program to complete normally. This question assumes -O0 to test understanding of stack frame mechanics."
     },
     {
       "id": "q-new-vs-malloc",

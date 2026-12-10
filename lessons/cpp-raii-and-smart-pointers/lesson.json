@@ -103,7 +103,7 @@
         "No undefined behavior \u2014 the second `shared_ptr` detects that the pointer is already managed"
       ],
       "correctIndex": 0,
-      "explanation": "Each `shared_ptr` constructed directly from a raw pointer creates its own control block with an independent reference count. When `sp2` is destroyed, it deletes `raw`. When `sp1` is destroyed, it deletes the same pointer again \u2014 double-free, which is undefined behavior. `shared_ptr` has no mechanism to detect that another `shared_ptr` already manages the same pointer unless they share a control block (via copy, `shared_from_this`, or `make_shared`). The fix: use `make_shared` or copy the first `shared_ptr`."
+      "explanation": "Line 3 creates the ownership defect: constructing a second shared_ptr from the same raw pointer produces two independent control blocks, each with reference count 1. The actual undefined behaviour (double-delete) manifests later, when the second shared_ptr is destroyed at scope exit and calls delete on memory that the first shared_ptr will also try to delete. The question asks which line causes the UB \u2014 the defect originates at Line 3, though the double-free executes during destruction. The fix is to use the existing shared_ptr to create the second (via copy) or to use make_shared exclusively."
     },
     {
       "id": "q-make-shared-vs-new",

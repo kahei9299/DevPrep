@@ -69,10 +69,10 @@
       "type": "code-output",
       "stem": "What does this C++20 program print? Assume a standard-conforming compiler.\n\n```cpp\n#include <iostream>\n\nvoid f(int&)       { std::cout << \"L\"; }\nvoid f(const int&) { std::cout << \"CL\"; }\nvoid f(int&&)      { std::cout << \"R\"; }\n\nint main() {\n    int x = 1;\n    f(x);\n    f(42);\n    const int y = 2;\n    f(y);\n}\n```",
       "options": [
-        "L R L",
-        "L CL CL",
-        "CL R CL",
-        "L R CL"
+        "LRL",
+        "LCLCL",
+        "CLRCL",
+        "LRCL"
       ],
       "correctIndex": 3,
       "explanation": "`f(x)`: `x` is a non-const lvalue \u2192 binds to `int&` \u2192 prints `L`. `f(42)`: `42` is a prvalue \u2192 binds to `int&&` (preferred over `const int&`) \u2192 prints `R`. `f(y)`: `y` is a const lvalue \u2192 cannot bind to `int&` or `int&&`, binds to `const int&` \u2192 prints `CL`. Overload resolution prefers the most specific reference type: lvalue ref for lvalues, rvalue ref for rvalues, const lvalue ref as the universal fallback."
@@ -89,7 +89,7 @@
         "All three lines are well-defined; each reference extends the temporary's lifetime"
       ],
       "correctIndex": 1,
-      "explanation": "Line 1: binding `const std::string&` to a prvalue extends the temporary's lifetime to match `r1`'s scope \u2014 well-defined. Line 2: binding `std::string&&` to a prvalue also extends lifetime \u2014 well-defined. Line 3: `std::move(r2)` is an xvalue referring to the object already owned by `r2`. The object's lifetime is governed by `r2`, not by `r3`. As long as `r2` is still in scope when `r3` is used, there is no dangling. All three lines are well-defined. The critical rule: lifetime extension occurs only when a reference is directly bound to a prvalue (temporary materialisation). Binding to an xvalue (line 3) does not trigger lifetime extension \u2014 it merely creates an alias for an existing object."
+      "explanation": "Line 1: binding `const std::string&` to a prvalue extends the temporary's lifetime to match `r1`'s scope \u2014 well-defined. Line 2: binding `std::string&&` to a prvalue also extends lifetime \u2014 well-defined. Line 3: `std::move(r2)` is an xvalue referring to the object already owned by `r2`. The object's lifetime is governed by `r2`, not by `r3`. As long as `r2` is still in scope when `r3` is used, there is no dangling. All three lines are well-defined. The critical rule: lifetime extension occurs only when a reference is directly bound to a prvalue (temporary materialisation). Binding to an xvalue (line 3) does not trigger lifetime extension \u2014 it merely creates an alias for an existing object. Critically, r3 does not independently extend the temporary's lifetime \u2014 binding a const lvalue reference to an xvalue does not trigger lifetime extension per [class.temporary]/6. However, the object remains alive because r2's binding already extended it. If r2 were to go out of scope before r3, r3 would dangle."
     },
     {
       "id": "q-move-is-cast",
@@ -97,7 +97,7 @@
       "type": "mcq",
       "stem": "What does `std::move(x)` do at runtime?",
       "options": [
-        "Nothing \u2014 `std::move` is a compile-time cast to `T&&` that enables the compiler to select move overloads; it generates no machine instructions",
+        "Nothing \u2014 `std::move` is a compile-time cast to `T&&` that enables the compiler to select move overloads; the cast itself has no inherent runtime cost, though the resulting move operation does",
         "Transfers ownership of `x`'s resources to the caller and leaves `x` in a null state",
         "Calls the move constructor of `x`'s type",
         "Marks `x` as invalid so subsequent reads trigger undefined behaviour"

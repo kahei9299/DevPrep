@@ -123,7 +123,7 @@
       "id": "q-scenario-destruction",
       "sectionId": "s-interview",
       "type": "scenario",
-      "stem": "A trading system initializes resources in this order at startup:\n\n1. A `Logger` that writes to a file.\n2. A `DatabaseConnection` that logs connection events via the `Logger`.\n3. A `RiskEngine` that queries the database on shutdown to persist state.\n\nAll three are global objects defined in separate translation units. During shutdown, the `RiskEngine` destructor crashes with a segfault. What is the most likely cause?",
+      "stem": "A trading system has three global objects defined in separate translation units: a `Logger` that writes to a file, a `DatabaseConnection` that logs via `Logger` on shutdown, and a `RiskEngine` that saves state via `DatabaseConnection` on shutdown. The system runs correctly during operation, but occasionally crashes or produces corrupt log output during shutdown. What is the most likely cause?",
       "options": [
         "The `RiskEngine` destructor has a null pointer dereference unrelated to object lifetime",
         "The destructor of `RiskEngine` calls `DatabaseConnection`, which calls `Logger`, but static destruction order across translation units is the reverse of an unspecified construction order \u2014 `Logger` or `DatabaseConnection` may already be destroyed",
@@ -131,7 +131,7 @@
         "The `RiskEngine` destructor runs on a different thread than construction, causing a data race"
       ],
       "correctIndex": 1,
-      "explanation": "This is the Static Destruction Order Fiasco \u2014 the destructor counterpart of SIOF. Static objects are destroyed in reverse order of their construction completion. Because construction order across TUs is unspecified, `Logger` or `DatabaseConnection` may be constructed after `RiskEngine` and therefore destroyed before it. When `RiskEngine`'s destructor tries to use a destroyed `DatabaseConnection`, the behavior is undefined \u2014 typically a segfault from accessing a destructed object's vtable or freed memory. The fix: either avoid cross-dependency in destructors, use function-local statics (Meyers' singletons) to control construction order, or explicitly shut down resources in a defined sequence before static destruction begins."
+      "explanation": "This is the Static Destruction Order Fiasco (SDOF). Global objects in different translation units have unspecified construction order per [basic.start.dynamic]/3. Because construction order is unspecified, destruction order (reverse of construction) is also unspecified across TUs. If Logger is destroyed before DatabaseConnection, the DatabaseConnection destructor calls a destroyed Logger. If DatabaseConnection is destroyed before RiskEngine, the RiskEngine destructor calls a destroyed DatabaseConnection. The fix is to use function-local statics (Meyers singletons) which provide deterministic construction order based on first use, with reverse destruction order."
     }
   ],
   "activeRecall": [

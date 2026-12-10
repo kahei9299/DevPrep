@@ -20,7 +20,7 @@ Dynamic storage is the most error-prone: forgetting to deallocate causes leaks, 
 <details>
 <summary>Deep dive: Thread-local storage</summary>
 
-Thread-local variables (`thread_local` keyword, C++11) have one instance per thread. Each thread sees its own copy. Construction and destruction timing is implementation-defined — most implementations construct the variable on first use within the thread and destroy it when the thread exits, before joining.
+Thread-local variables (`thread_local` keyword, C++11) have one instance per thread. Each thread sees its own copy. The standard requires construction before first ODR-use within the thread and destruction when the thread exits, but the exact timing relative to other thread-local variables is unspecified. Most implementations construct on first use and destroy in reverse order on thread exit.
 
 Thread-local is useful for per-thread caches, random number generators, and errno-style error codes. It is not a synchronization mechanism — if a thread-local variable holds a pointer to shared data, the shared data still requires synchronization.
 
@@ -90,7 +90,7 @@ std::string& getConfigPath() {
 std::string logFile = getConfigPath() + ".log";  // safe: initialized on first call
 ```
 
-Function-local statics are initialized on first use, guaranteed thread-safe since C++11.
+Function-local statics with dynamic initializers are initialized on first use, guaranteed thread-safe since C++11. If the initializer is a constant expression, constant initialization may occur before the first call (the object's initial value is embedded at compile time).
 
 **Static destruction order** mirrors construction: objects are destroyed in reverse order of their construction completion. Because construction order across TUs is unspecified, destruction order across TUs is also effectively unspecified. Using a destroyed global in another global's destructor (the Static Destruction Order Fiasco) is undefined behavior.
 
@@ -151,7 +151,7 @@ struct S { const int& ref; };
 S s = { 42 };  // temporary 42 has its lifetime extended to match s
 ```
 
-Before C++20, this was implementation-defined in some compilers. The C++20 standard makes this well-defined, but the pattern remains fragile — moving or copying the struct does not extend the temporary's lifetime further.
+Before C++20, this behaviour varied across compilers (the standard did not clearly specify aggregate lifetime extension). The C++20 standard makes this well-defined, but the pattern remains fragile — moving or copying the struct does not extend the temporary's lifetime further.
 
 </details>
 

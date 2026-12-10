@@ -29,7 +29,7 @@ void process() {
 }
 ```
 
-**Stack overflow** occurs when the stack pointer exceeds the allocated stack region. The default stack size is typically 1 MB on Linux (`ulimit -s`) and 1–8 MB on other platforms. Deep recursion or large stack-allocated arrays are the common causes.
+**Stack overflow** occurs when the stack pointer exceeds the allocated stack region. The default main-thread stack size is typically 8 MB on Linux (`ulimit -s` default) and 1–8 MB on other platforms; secondary threads commonly default to 1–2 MB. Deep recursion or large stack-allocated arrays are the common causes.
 
 <details>
 <summary>Deep dive: Stack frame layout on x86-64</summary>
@@ -141,11 +141,11 @@ Heap-allocated string (long):        SSO string (short):
 └──────────────────┘                 └──────────────────┘
 ```
 
-The SSO threshold is implementation-defined: 15 bytes on GCC libstdc++ and MSVC, 22 bytes on Clang libc++. Strings at or below this length incur zero heap allocation — construction is a `memcpy` into the object's inline buffer.
+The SSO threshold varies by standard library implementation (not standardised): typically 15 bytes on GCC libstdc++ and MSVC, 22 bytes on Clang libc++. Strings at or below this length incur zero heap allocation — construction is a `memcpy` into the object's inline buffer.
 
 ### Small Buffer Optimization (SBO)
 
-The same technique generalizes to other types. `std::function` stores small callable objects (up to ~16–32 bytes, implementation-defined) inline to avoid heap allocation. `std::any`, `std::variant`, and `boost::small_vector` use similar strategies.
+The same technique generalizes to other types. `std::function` stores small callable objects (up to ~16–32 bytes, varies by implementation) inline to avoid heap allocation. `std::any`, `std::variant`, and `boost::small_vector` use similar strategies.
 
 ### Placement New
 
@@ -195,7 +195,7 @@ Allocation strategy questions appear frequently in systems and C++ interviews, p
 - "What is the difference between stack and heap allocation?" — Cover the trade-off table: cost, lifetime, size limits, fragmentation.
 - "When would you allocate on the heap?" — Lifetime beyond scope, runtime-determined size, objects too large for the stack.
 - "How would you eliminate allocation overhead in a hot path?" — Stack allocation, `std::array`, SSO/SBO, arena allocation, object pooling, pre-allocated buffers.
-- "What is Small String Optimization?" — Inline storage for short strings, implementation-defined threshold, zero heap allocation for strings under the threshold.
+- "What is Small String Optimization?" — Inline storage for short strings, threshold varies by standard library (typically 15–22 bytes), zero heap allocation for strings under the threshold.
 
 **Low-latency interview emphasis:**
 - Heap allocation has non-deterministic latency: thread cache hits are fast (~20 ns), but refills and OS page faults can take microseconds.
@@ -204,6 +204,6 @@ Allocation strategy questions appear frequently in systems and C++ interviews, p
 - Memory pools recycle fixed-size objects without returning them to the general allocator, eliminating both allocation cost and fragmentation.
 
 **Communicating during interviews:**
-- State the allocation model explicitly: "This object has automatic storage duration — it's stack-allocated and freed when the function returns."
+- State the allocation model explicitly: "This object has automatic storage duration — typically stack-allocated and reclaimed when the function returns." (Storage duration is a standard concept; stack/heap are implementation details, though nearly universal.)
 - Justify heap allocation: "I'm using `make_unique` here because the object must be returned to the caller and outlive this scope."
 - When asked about optimization: "On the critical path, I'd replace this `vector` with a `static_vector` or `std::array` with a bounded maximum size to eliminate heap allocation entirely."

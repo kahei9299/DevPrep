@@ -122,7 +122,7 @@ if (auto locked = observer.lock()) {
 
 **`make_shared` allocation:**
 
-`make_shared<T>(args...)` allocates the `T` object and the control block in a single allocation, reducing allocator calls from 2 to 1 and improving cache locality. The trade-off: the entire allocation (object + control block) persists until both the strong count and weak count reach zero. With separate allocation (`shared_ptr<T>(new T(...))`), the object memory is freed when the strong count reaches zero, even if weak references remain.
+`make_shared<T>(args...)` typically allocates the `T` object and the control block in a single allocation (this is a quality-of-implementation optimisation, not mandated by the standard, but all major implementations do it), reducing allocator calls from 2 to 1 and improving cache locality. The trade-off: the entire allocation (object + control block) persists until both the strong count and weak count reach zero. With separate allocation (`shared_ptr<T>(new T(...))`), the object memory is freed when the strong count reaches zero, even if weak references remain.
 
 <details>
 <summary>Deep dive: Thread safety of shared_ptr</summary>
