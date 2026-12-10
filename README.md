@@ -56,6 +56,21 @@ Open the local address printed in the terminal. Stop the server with `Ctrl+C`.
 
 On macOS or Linux, you can alternatively run `./run.sh`. It installs missing dependencies, builds the app if needed, and serves it at [http://localhost:5375](http://localhost:5375) by default. Set `PORT` before running the script to use another port.
 
+### Prepare runtimes for offline use
+
+Download the required Docker images while you are online. You do not need to solve or submit a problem to download them:
+
+1. Start Docker and open DevPrep while connected to the internet.
+2. Open any coding problem and select a language you want to use offline.
+3. In the execution panel, click the download icon with the **Download runtime** tooltip.
+4. Wait until the indicator shows **Local runtime ready**. If it already shows this, the image is available locally.
+5. Repeat for each language you want to use.
+6. Also select **Java** and download its runtime. DevPrep uses Java to check problem answers, even when your solution is written in another language.
+
+Images are shared across all problems: you download each required image once, not once per problem. You will need another download if an image is deleted or DevPrep changes the required image version. Docker must still be running when you execute code offline.
+
+Without these images, you can read lessons, browse problems and edit code offline, but cannot run or submit solutions that need a missing image. Some debuggers require extra dependencies beyond the language image, so test the debugger while online if you plan to use it offline.
+
 ## Find something to study
 
 The home page lists coding problems by study list and group. Select a list, browse the groups or search for a problem, then select its title to open it. The home page also links to **Learn**, **Practice**, **Reviews**, and **Cheatsheets**.
