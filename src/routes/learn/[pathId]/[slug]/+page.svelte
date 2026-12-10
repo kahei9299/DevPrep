@@ -40,17 +40,22 @@
     showAbandonConfirm = false
   }
 
-  // Also sync session from server data on invalidateAll (same route)
-  $: if (data.slug === routeSlug && data.activeSession !== undefined) {
-    // Only update from server if we don't have a locally-managed session
-    if (!session && data.activeSession) {
-      session = data.activeSession
+  // Sync from server data on invalidateAll (same route) — match by session identity
+  $: if (data.slug === routeSlug) {
+    // Restored completed session takes precedence when explicitly requested
+    if (data.restoredCompletedSession) {
+      if (!session || session.sessionId !== data.restoredCompletedSession.sessionId) {
+        session = data.restoredCompletedSession
+      }
     }
-  }
-
-  // Show restored completed session
-  $: if (data.restoredCompletedSession && !session) {
-    session = data.restoredCompletedSession
+    // Active session from server (mode switch via query param, or no local session)
+    else if (data.activeSession) {
+      if (!session || session.sessionId !== data.activeSession.sessionId) {
+        session = data.activeSession
+        showCompletion = false
+        completionResult = null
+      }
+    }
   }
 
   $: sections = session?.sections ?? []
@@ -93,26 +98,30 @@
   onMount(enhanceCodeBlocks)
 
   // ── Stale response guard ───────────────────────────────────────
-  // Capture route identity before async operations; discard responses if it changed
-  function isStale(capturedSlug: string, capturedSessionId?: string): boolean {
-    if (capturedSlug !== data.slug) return true
-    if (capturedSessionId && session?.sessionId !== capturedSessionId) return true
+  // Each async operation captures a request ID; stale responses are discarded
+  let requestSeq = 0
+  function captureRequest(slug: string, sessionId?: string) {
+    return { seq: ++requestSeq, slug, sessionId }
+  }
+  function isStale(captured: { seq: number; slug: string; sessionId?: string }): boolean {
+    if (captured.slug !== data.slug) return true
+    if (captured.sessionId && session?.sessionId !== captured.sessionId) return true
     return false
   }
 
   // ── Session Lifecycle ──────────────────────────────────────────
   async function startSession(mode: string) {
     if (loading) return
-    const capturedSlug = data.slug
+    const req = captureRequest(data.slug)
     loading = true
     errorMsg = ''
     try {
       const res = await fetch('/api/learn/sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ slug: capturedSlug, mode }),
+        body: JSON.stringify({ slug: req.slug, mode }),
       })
-      if (isStale(capturedSlug)) return
+      if (isStale(req)) return
       const result = await res.json()
       if (!res.ok) {
         errorMsg = result.error ?? 'Failed to start session'
@@ -123,9 +132,9 @@
       showCompletion = false
       completionResult = null
     } catch {
-      if (!isStale(capturedSlug)) errorMsg = 'Network error — please try again'
+      if (!isStale(req)) errorMsg = 'Network error — please try again'
     } finally {
-      loading = false
+      if (!isStale(req)) loading = false
     }
   }
 
@@ -133,46 +142,41 @@
     if (pendingNav || !session || index === currentSectionIndex) return
     const targetSection = sections[index]
     if (!targetSection) return
-    const capturedSlug = data.slug
-    const capturedSessionId = session.sessionId
+    const req = captureRequest(data.slug, session.sessionId)
     pendingNav = true
     try {
-      const res = await fetch(`/api/learn/sessions/${capturedSessionId}/navigate`, {
+      const res = await fetch(`/api/learn/sessions/${req.sessionId}/navigate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sectionId: targetSection.id }),
       })
-      if (isStale(capturedSlug, capturedSessionId)) return
+      if (isStale(req)) return
       if (res.ok) {
         currentSectionIndex = index
-        // Update session.currentSection for consistency
-        if (session) {
-          session = { ...session, currentSection: targetSection.id }
-        }
+        if (session) session = { ...session, currentSection: targetSection.id }
       } else {
         const result = await res.json()
         errorMsg = result.error ?? 'Navigation failed'
       }
     } catch {
-      if (!isStale(capturedSlug, capturedSessionId)) errorMsg = 'Network error'
+      if (!isStale(req)) errorMsg = 'Network error'
     } finally {
-      pendingNav = false
+      if (!isStale(req)) pendingNav = false
     }
   }
 
   async function submitAnswer(questionId: string, selected: number) {
     if (pendingAnswer || !session) return
-    const capturedSlug = data.slug
-    const capturedSessionId = session.sessionId
+    const req = captureRequest(data.slug, session.sessionId)
     pendingAnswer = true
     errorMsg = ''
     try {
-      const res = await fetch(`/api/learn/sessions/${capturedSessionId}/answer`, {
+      const res = await fetch(`/api/learn/sessions/${req.sessionId}/answer`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ questionId, selected }),
       })
-      if (isStale(capturedSlug, capturedSessionId)) return
+      if (isStale(req)) return
       const result = await res.json()
       if (result.status === 'recorded' || result.status === 'idempotent') {
         session = {
@@ -190,33 +194,34 @@
             : [...session.answeredQuestionIds, questionId],
         }
       } else if (result.status === 'conflict') {
-        await refetchSession(capturedSlug, capturedSessionId)
-        if (!isStale(capturedSlug, capturedSessionId)) {
-          errorMsg = 'A different answer was already recorded. Session refreshed.'
+        const reconciled = await refetchSession(req)
+        if (!isStale(req)) {
+          errorMsg = reconciled
+            ? 'A different answer was already recorded. Session refreshed.'
+            : 'Answer conflict — could not refresh session. Please reload.'
         }
       } else {
         errorMsg = result.error ?? `Answer failed: ${result.status}`
       }
     } catch {
-      if (!isStale(capturedSlug, capturedSessionId)) errorMsg = 'Network error — answer not saved'
+      if (!isStale(req)) errorMsg = 'Network error — answer not saved'
     } finally {
-      pendingAnswer = false
+      if (!isStale(req)) pendingAnswer = false
     }
   }
 
   async function completeSession(confidence: number) {
     if (pendingComplete || !session) return
-    const capturedSlug = data.slug
-    const capturedSessionId = session.sessionId
+    const req = captureRequest(data.slug, session.sessionId)
     pendingComplete = true
     errorMsg = ''
     try {
-      const res = await fetch(`/api/learn/sessions/${capturedSessionId}/complete`, {
+      const res = await fetch(`/api/learn/sessions/${req.sessionId}/complete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ confidence }),
       })
-      if (isStale(capturedSlug, capturedSessionId)) return
+      if (isStale(req)) return
       const result = await res.json()
       if (result.status === 'completed' || result.status === 'already_completed') {
         completionResult = {
@@ -224,6 +229,13 @@
           confidence: result.confidence,
         }
         showCompletion = true
+        // Update URL with session ID so refresh restores this completed result
+        if (browser) {
+          const newUrl = new URL(window.location.href)
+          newUrl.searchParams.set('session', req.sessionId!)
+          newUrl.searchParams.delete('mode')
+          goto(newUrl.pathname + newUrl.search, { replaceState: true })
+        }
         await invalidateAll()
       } else if (result.status === 'incomplete') {
         errorMsg = 'Some questions remain unanswered'
@@ -231,23 +243,22 @@
         errorMsg = result.error ?? `Completion failed: ${result.status}`
       }
     } catch {
-      if (!isStale(capturedSlug, capturedSessionId)) errorMsg = 'Network error — please retry'
+      if (!isStale(req)) errorMsg = 'Network error — please retry'
     } finally {
-      pendingComplete = false
+      if (!isStale(req)) pendingComplete = false
     }
   }
 
   async function abandonSession() {
     if (!session || session.completed || pendingAbandon) return
-    const capturedSlug = data.slug
-    const capturedSessionId = session.sessionId
+    const req = captureRequest(data.slug, session.sessionId)
     pendingAbandon = true
     errorMsg = ''
     try {
-      const res = await fetch(`/api/learn/sessions/${capturedSessionId}`, {
+      const res = await fetch(`/api/learn/sessions/${req.sessionId}`, {
         method: 'DELETE',
       })
-      if (isStale(capturedSlug, capturedSessionId)) return
+      if (isStale(req)) return
       if (res.ok) {
         session = null
         showCompletion = false
@@ -259,20 +270,24 @@
         errorMsg = result.error ?? 'Failed to abandon session'
       }
     } catch {
-      if (!isStale(capturedSlug, capturedSessionId)) errorMsg = 'Network error'
+      if (!isStale(req)) errorMsg = 'Network error'
     } finally {
-      pendingAbandon = false
+      if (!isStale(req)) pendingAbandon = false
     }
   }
 
-  async function refetchSession(capturedSlug: string, capturedSessionId: string) {
+  async function refetchSession(req: { seq: number; slug: string; sessionId?: string }): Promise<boolean> {
     try {
-      const res = await fetch(`/api/learn/sessions/${capturedSessionId}`)
-      if (isStale(capturedSlug, capturedSessionId)) return
+      const res = await fetch(`/api/learn/sessions/${req.sessionId}`)
+      if (isStale(req)) return false
       if (res.ok) {
         session = await res.json()
+        return true
       }
-    } catch { /* keep existing state */ }
+      return false
+    } catch {
+      return false
+    }
   }
 
   function switchMode(mode: string) {

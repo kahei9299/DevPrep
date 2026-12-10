@@ -43,18 +43,19 @@ export const load: PageServerLoad = async ({ params, url }) => {
   const pathValid = !('error' in pathDef)
   const slugInPath = pathValid && Object.values(pathDef.lessonsOfTopic).some(slugs => slugs.includes(slug))
 
-  // If no active session and no valid content, reject
+  // Load lesson content (may fail if deleted — session snapshots still work)
+  const lesson = loadLessonSync(slug)
+  const lessonAvailable = !('error' in lesson)
+
+  // If no active session, require valid content in the requested path
   const hasAnySession = activeSessions.length > 0 || restoredCompletedSession != null
   if (!hasAnySession) {
     if (!pathValid) throw error(404, 'Learning path not found')
     if (!slugInPath) throw error(404, 'Lesson not found in this path')
-    const validation = validateLesson(slug)
-    if (validation.errors.length > 0) throw error(404, 'Lesson content is unavailable')
+    if (!lessonAvailable) throw error(404, 'Lesson not found')
+    const earlyValidation = validateLesson(slug)
+    if (earlyValidation.errors.length > 0) throw error(404, 'Lesson content is unavailable')
   }
-
-  // Load lesson metadata (may fail if content deleted — use fallback from session)
-  const lesson = loadLessonSync(slug)
-  const lessonAvailable = !('error' in lesson)
 
   // Determine which active session to show (default: priority order, or selected mode)
   const selectedMode = url.searchParams.get('mode') as SessionMode | null
@@ -94,10 +95,12 @@ export const load: PageServerLoad = async ({ params, url }) => {
       }),
   })) : []
 
-  // Session modes available for starting
-  const canStartInitial = lessonAvailable && (!progress || progress.completed !== 1)
-  const canStartReview = lessonAvailable && progress?.completed === 1 && reviewDue
-  const canStartVoluntary = lessonAvailable && progress?.completed === 1
+  // Content must be loadable, valid, AND in the requested path to start new sessions
+  const validation = lessonAvailable ? validateLesson(slug) : null
+  const contentEligible = lessonAvailable && slugInPath && validation != null && validation.errors.length === 0
+  const canStartInitial = contentEligible && (!progress || progress.completed !== 1)
+  const canStartReview = contentEligible && progress?.completed === 1 && reviewDue
+  const canStartVoluntary = contentEligible && progress?.completed === 1
 
   // Build lesson metadata from source or fall back to session snapshot
   const fallbackSession = primarySession ?? restoredCompletedSession
