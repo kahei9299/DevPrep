@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "id": "stacks-and-queues",
+  "title": "Stacks and Queues",
+  "difficulty": "beginner",
+  "domain": "cs-fundamentals",
+  "topic": "Stacks and Queues",
+  "tags": [
+    "stack",
+    "queue",
+    "array",
+    "linked-list",
+    "complexity-analysis"
+  ],
+  "sections": [
+    {
+      "id": "s-stacks",
+      "title": "Stacks: Last In, First Out"
+    },
+    {
+      "id": "s-queues",
+      "title": "Queues: First In, First Out"
+    },
+    {
+      "id": "s-implementations",
+      "title": "Implementation Strategies"
+    },
+    {
+      "id": "s-monotonic",
+      "title": "Monotonic Stacks and Deques"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Patterns"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-stack-order",
+      "sectionId": "s-stacks",
+      "type": "code-output",
+      "stem": "What does this Python code print?\n\n```python\nstack = []\nfor x in [3, 1, 4, 1, 5]:\n    stack.append(x)\nresult = []\nwhile stack:\n    result.append(stack.pop())\nprint(result)\n```",
+      "options": [
+        "[3, 1, 4, 1, 5]",
+        "[5, 1, 4, 1, 3]",
+        "[5, 4, 3, 1, 1]",
+        "[1, 1, 3, 4, 5]"
+      ],
+      "correctIndex": 1,
+      "explanation": "A stack is LIFO. Elements are pushed in order 3, 1, 4, 1, 5. Popping retrieves them in reverse: 5, 1, 4, 1, 3."
+    },
+    {
+      "id": "q-queue-fifo",
+      "sectionId": "s-queues",
+      "type": "mcq",
+      "stem": "Which of the following correctly describes the fundamental difference between a stack and a queue?",
+      "options": [
+        "A stack supports random access; a queue supports only sequential access",
+        "A stack removes the most recently added element first (LIFO); a queue removes the oldest element first (FIFO)",
+        "A stack has O(n) push; a queue has O(1) enqueue",
+        "A stack can only hold integers; a queue can hold any type"
+      ],
+      "correctIndex": 1,
+      "explanation": "The defining property is the removal order. A stack is Last-In-First-Out (LIFO): pop returns the most recently pushed element. A queue is First-In-First-Out (FIFO): dequeue returns the element that has been waiting the longest. Both support O(1) push/enqueue and pop/dequeue with standard implementations, and both can hold any type."
+    },
+    {
+      "id": "q-array-vs-ll",
+      "sectionId": "s-implementations",
+      "type": "perf",
+      "stem": "Consider two stack implementations, each supporting push and pop:\n\n**Implementation A:** A dynamic array (Python list), where push appends to the end and pop removes from the end.\n**Implementation B:** A singly linked list, where push prepends a new node and pop removes the head.\n\nWhich has better cache performance during a sequence of push/pop operations, and why?",
+      "options": [
+        "Implementation A \u2014 the array's contiguous memory layout gives better spatial locality, so the CPU cache line fetched on one operation is likely to contain data needed by the next",
+        "Implementation B \u2014 linked list nodes are smaller and fit more per cache line",
+        "They are equivalent \u2014 both are O(1) per operation, so cache effects are irrelevant",
+        "Implementation B \u2014 pointer chasing is optimised by modern branch predictors"
+      ],
+      "correctIndex": 0,
+      "explanation": "Both implementations are O(1) amortised per operation, but array-backed stacks benefit from spatial locality: stack elements are contiguous in memory, so accessing the top of the stack brings nearby elements into cache. Linked list nodes are typically scattered across the heap, causing a cache miss on each pointer dereference. For small stacks that fit in L1/L2 cache, the difference may be negligible, but for larger workloads the array wins convincingly."
+    },
+    {
+      "id": "q-debug-queue",
+      "sectionId": "s-implementations",
+      "type": "debug",
+      "stem": "This class implements a queue using a Python list. What is the performance bug?\n\n```python\nclass Queue:\n    def __init__(self):\n        self.data = []\n\n    def enqueue(self, val):\n        self.data.append(val)\n\n    def dequeue(self):\n        if not self.data:\n            raise IndexError(\"empty queue\")\n        return self.data.pop(0)\n```",
+      "options": [
+        "append() is O(n) for a Python list, making enqueue slow",
+        "The class does not track the queue size, causing a memory leak",
+        "pop(0) is O(n) because it shifts all remaining elements left \u2014 use collections.deque for O(1) operations at both ends",
+        "There is no bug \u2014 this is a correct and efficient queue implementation"
+      ],
+      "correctIndex": 2,
+      "explanation": "Python's list.pop(0) removes the first element and shifts every subsequent element one position left \u2014 an O(n) operation. For a queue that processes m operations, this makes total dequeue cost O(m \u00d7 n) instead of O(m). The fix: use `collections.deque`, which is implemented as a doubly-linked list of fixed-size blocks and supports O(1) append and popleft. Alternatively, use a two-stack approach or a circular buffer."
+    },
+    {
+      "id": "q-monotonic-output",
+      "sectionId": "s-monotonic",
+      "type": "code-output",
+      "stem": "What does this Python code print?\n\n```python\ndef next_greater(nums):\n    result = [-1] * len(nums)\n    stack = []\n    for i, num in enumerate(nums):\n        while stack and nums[stack[-1]] < num:\n            result[stack.pop()] = num\n        stack.append(i)\n    return result\n\nprint(next_greater([2, 1, 2, 4, 3]))\n```",
+      "options": [
+        "[4, 2, 4, -1, -1]",
+        "[-1, 2, 4, -1, -1]",
+        "[4, 4, 4, -1, -1]",
+        "[2, 2, 4, -1, 3]"
+      ],
+      "correctIndex": 0,
+      "explanation": "The monotonic stack processes each element: i=0 (2): stack=[0]. i=1 (1): 1<2, stack=[0,1]. i=2 (2): 2>1, so result[1]=2; 2==2 not <, stop. stack=[0,2]. i=3 (4): 4>2, result[2]=4; 4>2, result[0]=4. stack=[3]. i=4 (3): 3<4, stack=[3,4]. Remaining indices 3,4 keep -1. Result: [4, 2, 4, -1, -1]."
+    },
+    {
+      "id": "q-balanced-parens",
+      "sectionId": "s-interview",
+      "type": "scenario",
+      "stem": "You are building a code editor that must validate bracket matching in real time as the user types. The editor supports four bracket types: `()`, `[]`, `{}`, and `<>` (for generics). The document can be up to 100,000 characters.\n\nYou need to report whether the brackets are balanced after each keystroke. Which approach is most efficient?",
+      "options": [
+        "Re-scan the entire document from scratch after each keystroke using a stack \u2014 O(n) per keystroke",
+        "Pre-compute a balanced-brackets lookup table for all possible documents",
+        "Use a counter for each bracket type (4 counters) \u2014 if all counters are zero, brackets are balanced",
+        "Maintain a persistent stack that is updated incrementally: on character insertion, push if opening or pop-and-check if closing; on deletion, reverse the last stack operation"
+      ],
+      "correctIndex": 3,
+      "explanation": "An incremental stack approach gives O(1) per keystroke for appending at the end. The counter approach (option C) is wrong: `([)]` has all counters at zero but is not balanced \u2014 counters cannot detect incorrect nesting order. Re-scanning the full document is correct but wasteful at O(n) per keystroke. In practice, editors use incremental parsing (sometimes with a tree structure for mid-document edits), but the core insight is that a stack captures nesting state that counters cannot."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-two-stack-queue",
+      "sectionId": "s-implementations",
+      "prompt": "Explain how to implement a queue using two stacks such that each enqueue and dequeue operation is O(1) amortised. Walk through an example with enqueue(1), enqueue(2), dequeue(), enqueue(3), dequeue().",
+      "referenceAnswer": "Use an 'in-stack' and an 'out-stack'. Enqueue pushes onto in-stack. Dequeue pops from out-stack; if out-stack is empty, transfer all elements from in-stack to out-stack (reversing the order) first.\n\nExample: enqueue(1) \u2192 in=[1], out=[]. enqueue(2) \u2192 in=[1,2], out=[]. dequeue() \u2192 out is empty, transfer: in=[], out=[2,1]. Pop out \u2192 returns 1, out=[2]. enqueue(3) \u2192 in=[3], out=[2]. dequeue() \u2192 out not empty, pop \u2192 returns 2, out=[].\n\nEach element is moved at most twice (once into in-stack, once into out-stack), so the amortised cost per operation is O(1)."
+    },
+    {
+      "id": "ar-monotonic-stack",
+      "sectionId": "s-monotonic",
+      "prompt": "Describe what a monotonic stack is and explain why the 'next greater element' algorithm runs in O(n) time despite having a nested while loop inside a for loop.",
+      "referenceAnswer": "A monotonic stack maintains elements in increasing (or decreasing) order from bottom to top. When a new element violates the order, elements are popped until the invariant is restored.\n\nThe next-greater-element algorithm appears to have nested loops, but each of the n elements is pushed onto the stack exactly once and popped at most once. The total number of push + pop operations across all iterations is at most 2n, giving O(n) total time. This is an amortised argument: individual iterations of the while loop may pop multiple elements, but those elements were pushed in earlier iterations and will never be pushed or popped again."
+    }
+  ],
+  "relatedProblems": [
+    "valid-parentheses",
+    "min-stack",
+    "implement-queue-using-stacks",
+    "daily-temperatures",
+    "sliding-window-maximum"
+  ],
+  "relatedLessons": [
+    "arrays-and-memory-layout",
+    "linked-lists-fundamentals"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Cormen, Leiserson, Rivest, Stein. Introduction to Algorithms, 4th ed., Chapter 10: Elementary Data Structures.",
+    "Sedgewick, Wayne. Algorithms, 4th ed., \u00a71.3: Bags, Queues, and Stacks.",
+    "https://en.wikipedia.org/wiki/Stack_(abstract_data_type)",
+    "https://en.wikipedia.org/wiki/Queue_(abstract_data_type)",
+    "https://docs.python.org/3/library/collections.html#collections.deque"
+  ]
+}

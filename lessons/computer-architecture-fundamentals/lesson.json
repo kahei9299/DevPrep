@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "id": "computer-architecture-fundamentals",
+  "title": "Computer Architecture Fundamentals",
+  "difficulty": "intermediate",
+  "domain": "cs-fundamentals",
+  "topic": "Computer Architecture",
+  "tags": ["computer-architecture", "cache-hierarchy", "branch-prediction", "memory-hierarchy", "cache-efficiency"],
+  "sections": [
+    { "id": "s-cpu", "title": "CPU Basics" },
+    { "id": "s-memory", "title": "The Memory Hierarchy" },
+    { "id": "s-cache", "title": "Cache Lines and Locality" },
+    { "id": "s-branch", "title": "Branch Prediction" },
+    { "id": "s-patterns", "title": "Cache-Friendly Code Patterns" },
+    { "id": "s-impact", "title": "Impact on Algorithm Performance" }
+  ],
+  "questions": [
+    {
+      "id": "q-mem-hierarchy",
+      "sectionId": "s-memory",
+      "type": "mcq",
+      "stem": "Which correctly orders storage levels from fastest (lowest latency) to slowest?",
+      "options": [
+        "L1 cache → Registers → L2 cache → RAM → Disk",
+        "Registers → L1 cache → L2 cache → L3 cache → RAM → SSD → HDD",
+        "RAM → L3 cache → L2 cache → L1 cache → Registers",
+        "L1 cache → L2 cache → Registers → RAM → Disk"
+      ],
+      "correctIndex": 1,
+      "explanation": "The memory hierarchy is ordered by latency: registers (~0.3 ns, within the CPU core) → L1 cache (~1 ns, per-core) → L2 cache (~4 ns, per-core or shared) → L3 cache (~10 ns, shared across cores) → RAM (~60–100 ns) → SSD (~10–100 μs) → HDD (~5–10 ms). Each level is larger but slower than the one above it, trading latency for capacity."
+    },
+    {
+      "id": "q-cache-line",
+      "sectionId": "s-cache",
+      "type": "code-output",
+      "stem": "What does this Python code print?\n\n```python\ncache_line_bytes = 64\nint_size = 4\nints_per_line = cache_line_bytes // int_size\ntotal_ints = 1000000\nmisses = total_ints // ints_per_line\nprint(ints_per_line, misses)\n```",
+      "options": [
+        "16 62500",
+        "8 125000",
+        "32 31250",
+        "16 1000000"
+      ],
+      "correctIndex": 0,
+      "explanation": "A 64-byte cache line holds 64/4 = 16 four-byte integers. Sequential traversal of 1,000,000 integers causes one cache miss per 16 elements: 1,000,000/16 = 62,500 misses. The other 937,500 accesses are cache hits — the data was already loaded by the previous miss on the same cache line."
+    },
+    {
+      "id": "q-branch-pred",
+      "sectionId": "s-branch",
+      "type": "perf",
+      "stem": "Consider processing an array of 10,000 integers. Which loop runs faster on a modern CPU with branch prediction?\n\n**Loop A:**\n```python\n# Array is sorted: [1, 2, 3, ..., 10000]\ncount = 0\nfor x in sorted_arr:\n    if x > 5000:\n        count += 1\n```\n\n**Loop B:**\n```python\n# Array is randomly shuffled\ncount = 0\nfor x in shuffled_arr:\n    if x > 5000:\n        count += 1\n```\n\nBoth arrays contain the same elements.",
+      "options": [
+        "Loop B — random access patterns trigger prefetching optimizations",
+        "They are equivalent — the branch predictor does not affect simple comparisons",
+        "Loop A — the sorted order creates a predictable branch pattern (all false then all true), so the branch predictor achieves near-100% accuracy after the transition; the shuffled array causes ~50% misprediction",
+        "Loop A — but only because sorted arrays have better cache locality"
+      ],
+      "correctIndex": 2,
+      "explanation": "With a sorted array, the condition `x > 5000` is false for the first ~5,000 elements and true for the rest. The branch predictor quickly learns the pattern, achieving near-perfect prediction. With a shuffled array, the condition is essentially random (~50% true), causing ~50% branch mispredictions. Each misprediction costs 10–20 cycles (pipeline flush). Both arrays are contiguous so cache locality is identical. This is a well-known benchmark result first popularized on Stack Overflow."
+    },
+    {
+      "id": "q-stride-output",
+      "sectionId": "s-patterns",
+      "type": "code-output",
+      "stem": "What does this Python code print?\n\n```python\ncache_line = 64\nelement_size = 8\nelements_per_line = cache_line // element_size\nstride = 4\nutilization = 1 / min(stride, elements_per_line)\nprint(f\"{elements_per_line} {utilization:.0%}\")\n```",
+      "options": [
+        "8 25%",
+        "8 12%",
+        "16 25%",
+        "8 100%"
+      ],
+      "correctIndex": 0,
+      "explanation": "With 8-byte elements and 64-byte cache lines: 64/8 = 8 elements per line. With stride 4, only 1 out of every 4 elements per cache line is used: utilization = 1/min(4, 8) = 1/4 = 25%. Each cache line fetch services only one useful access instead of eight."
+    },
+    {
+      "id": "q-row-vs-col",
+      "sectionId": "s-patterns",
+      "type": "perf",
+      "stem": "A 2D array of 1000×1000 integers is stored in row-major order (C/C++ convention). Consider:\n\n**Traversal A:** Row-by-row (outer loop over rows, inner loop over columns)\n**Traversal B:** Column-by-column (outer loop over columns, inner loop over rows)\n\nWhich traversal is faster and why?",
+      "options": [
+        "Traversal B — column-major access triggers hardware prefetching more aggressively",
+        "They are equivalent — both access the same number of elements",
+        "Traversal A — row-major storage means consecutive row elements are adjacent in memory (stride 1), giving excellent spatial locality; column traversal has stride 1000, causing a cache miss on nearly every access",
+        "It depends entirely on L3 cache size — if the array fits in cache, both are identical"
+      ],
+      "correctIndex": 2,
+      "explanation": "In row-major order, elements in the same row are contiguous. Row-by-row traversal (stride 1) loads a cache line and uses all elements before moving on. Column-by-column traversal (stride = row length = 1000) skips 1000 × 4 = 4000 bytes between accesses, using only one element from each cache line. For a 1000×1000 int array (4 MB), this cannot all fit in L1 cache (typically 32–64 KB), so the cache behavior dominates performance. The difference is typically 5–10× for large arrays."
+    },
+    {
+      "id": "q-scenario-optimization",
+      "sectionId": "s-impact",
+      "type": "scenario",
+      "stem": "A data processing pipeline sums each element in a 100-million-element array of 64-bit doubles. The array is 800 MB — much larger than the 32 MB L3 cache. Profiling shows the bottleneck is memory bandwidth, not computation.\n\nWhich optimization is most likely to help?",
+      "options": [
+        "Replace the loop with a hand-written assembly summation routine",
+        "Use multiple threads to partition the array and sum in parallel, increasing total memory bandwidth by using multiple cores' cache controllers",
+        "Sort the array first to improve branch prediction during summation",
+        "Use a linked list instead of an array to avoid cache line waste"
+      ],
+      "correctIndex": 1,
+      "explanation": "When a single core is memory-bandwidth-bound, it cannot issue enough cache line requests to saturate the memory bus. Modern CPUs have multiple memory channels and each core has its own L1/L2 cache and prefetcher. Using multiple threads partitions the array across cores, each issuing independent memory requests in parallel, effectively multiplying usable memory bandwidth. Hand-written assembly cannot exceed the memory bandwidth of one core. Sorting is irrelevant — summation has no branches. A linked list would destroy spatial locality and make performance far worse."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-hierarchy-latency",
+      "sectionId": "s-memory",
+      "prompt": "Draw the memory hierarchy from registers to disk. For each level, state the approximate latency and typical capacity on a modern x86 desktop CPU. Explain why each level exists — what trade-off does it address?",
+      "referenceAnswer": "Registers: ~0.3 ns, ~1 KB (a few hundred bytes across general-purpose, vector, and special registers). Fastest because they are inside the CPU core itself.\nL1 cache: ~1 ns, 32–64 KB per core. Split into instruction cache (L1i) and data cache (L1d). Small enough to match core clock speed.\nL2 cache: ~4 ns, 256 KB–1 MB per core. Larger but slower due to physical size and routing.\nL3 cache: ~10 ns, 4–32 MB shared across cores. Acts as a victim cache and inter-core communication buffer.\nRAM (DRAM): ~60–100 ns, 8–128 GB. High capacity, but hundreds of CPU cycles per access.\nSSD: ~10–100 μs, 256 GB–4 TB. Non-volatile, 100–1000× slower than RAM.\nHDD: ~5–10 ms, 1–20 TB. Mechanical, millions of times slower than RAM.\n\nEach level exists because no single technology is both fast and large. The hierarchy exploits temporal and spatial locality: most programs access a small working set repeatedly, so caching recent data in fast, small memory captures most accesses."
+    },
+    {
+      "id": "ar-cache-friendly",
+      "sectionId": "s-patterns",
+      "prompt": "List three concrete techniques for writing cache-friendly code. For each, explain which type of locality it exploits and give a code-level example.",
+      "referenceAnswer": "1. Sequential access (spatial locality): Traverse arrays linearly (stride 1) instead of randomly. Example: iterate a 2D array row-by-row in row-major languages (C, C++, Python NumPy) rather than column-by-column.\n2. Blocking / tiling (temporal locality): Process data in cache-sized chunks so the same data is reused before eviction. Example: matrix multiplication with block size B — process B×B submatrices that fit in L1 cache, reducing cache misses from O(n³) to O(n³/B).\n3. Structure of Arrays (spatial locality): Instead of an array of structs where each struct has many fields, use separate arrays for each field. If only one field is processed, the entire cache line contains useful data. Example: replace `struct Particle { float x, y, z, mass, charge; }` with separate `float x[], y[], z[]` arrays when iterating only over positions."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": ["arrays-and-memory-layout"],
+  "exerciseSlugs": [],
+  "references": [
+    "Patterson, Hennessy. Computer Organization and Design: The Hardware/Software Interface, 6th ed., Chapters 5–6.",
+    "Bryant, O'Hallaron. Computer Systems: A Programmer's Perspective, 3rd ed., Chapter 6: The Memory Hierarchy.",
+    "Hennessy, Patterson. Computer Architecture: A Quantitative Approach, 6th ed., Chapter 2: Memory Hierarchy Design.",
+    "https://en.wikipedia.org/wiki/CPU_cache",
+    "https://en.wikipedia.org/wiki/Branch_predictor"
+  ]
+}
