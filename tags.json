@@ -23,5 +23,14 @@
   "api-gateway", "asymptotic-analysis", "cache-efficiency", "cache-invalidation",
   "cdn", "concurrency", "context-switching", "deadlock",
   "memory-layout", "proxy", "reverse-proxy", "sharding",
-  "sockets", "synchronization"
+  "sockets", "synchronization",
+  "pointer", "reference", "const-correctness", "array-decay",
+  "value-category", "lvalue", "rvalue", "xvalue",
+  "move-semantics", "copy-elision", "special-member-functions",
+  "raii", "smart-pointer", "unique-ptr", "shared-ptr",
+  "object-lifetime", "storage-duration", "destruction-order",
+  "stack-allocation", "heap-allocation", "memory-fragmentation",
+  "virtual-function", "vtable", "object-slicing", "crtp",
+  "template", "template-specialization", "template-deduction",
+  "undefined-behavior"
 ]

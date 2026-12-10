@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "id": "cpp-stack-heap-allocation",
+  "title": "Stack vs Heap Allocation",
+  "difficulty": "beginner",
+  "domain": "cpp-quant",
+  "topic": "Memory Model and Object Lifetime",
+  "tags": [
+    "stack-allocation",
+    "heap-allocation",
+    "memory-fragmentation",
+    "memory-layout",
+    "raii"
+  ],
+  "sections": [
+    {
+      "id": "s-stack",
+      "title": "Stack Allocation"
+    },
+    {
+      "id": "s-heap",
+      "title": "Heap Allocation"
+    },
+    {
+      "id": "s-comparison",
+      "title": "Stack vs Heap Trade-offs"
+    },
+    {
+      "id": "s-optimizations",
+      "title": "Allocation Optimizations"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Patterns"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-stack-frame",
+      "sectionId": "s-stack",
+      "type": "mcq",
+      "stem": "What happens to local variables in a function when the function returns?",
+      "options": [
+        "They are freed by the garbage collector at the next collection cycle",
+        "They remain in memory until the program exits",
+        "The compiler inserts a `free()` call for each local variable",
+        "The stack pointer moves back, and the memory is implicitly reclaimed \u2014 no per-object deallocation is needed"
+      ],
+      "correctIndex": 3,
+      "explanation": "Stack allocation uses a simple pointer-bump model. When a function is called, the stack pointer advances to make room for local variables. When the function returns, the stack pointer retreats to its previous position, reclaiming all the function's locals in a single operation. No per-object deallocation or garbage collection is involved. Destructors for stack-allocated C++ objects are called as part of stack unwinding, but the memory itself is reclaimed by the pointer adjustment."
+    },
+    {
+      "id": "q-stack-overflow",
+      "sectionId": "s-stack",
+      "type": "code-output",
+      "stem": "What is the most likely runtime behaviour of this program, compiled with `-O0` (no optimisations), on a system with a 1 MB default stack?\n\n```cpp\n#include <iostream>\n\nvoid recurse(int depth) {\n    char buffer[8192]; // 8 KB\n    buffer[0] = 'x';  // touch the memory\n    if (depth > 0) recurse(depth - 1);\n}\n\nint main() {\n    recurse(200);\n    std::cout << \"done\" << std::endl;\n}\n```",
+      "options": [
+        "Stack overflow (crash or segmentation fault) \u2014 200 \u00d7 8 KB = 1.6 MB exceeds the typical 1 MB stack",
+        "Prints \"done\" \u2014 the compiler optimises away the unused buffer",
+        "Prints \"done\" \u2014 200 recursive calls is well within normal stack limits",
+        "Undefined behaviour due to uninitialized array elements"
+      ],
+      "correctIndex": 0,
+      "explanation": "Each call to `recurse` allocates at least 8 KB on the stack (the buffer alone, plus the return address and frame overhead). With 200 recursive calls, the total stack usage is approximately 200 \u00d7 8 KB = 1.6 MB, which exceeds the typical default stack size of 1 MB (as stated in the problem; Linux main thread default is 8 MB, secondary threads typically 1-8 MB) or 1\u20138 MB on other platforms. The `buffer[0] = 'x'` write prevents the compiler from eliding the allocation. Option B would only apply if `buffer` were entirely unused. Option D is incorrect \u2014 reading uninitialized values is unspecified (not UB for `unsigned char` and `std::byte` in a buffer that has been partially written). Note: at higher optimisation levels (-O2, -O3), the compiler may eliminate the unused buffer as a dead store or apply tail-call optimisation, potentially allowing the program to complete normally. This question assumes -O0 to test understanding of stack frame mechanics."
+    },
+    {
+      "id": "q-new-vs-malloc",
+      "sectionId": "s-heap",
+      "type": "mcq",
+      "stem": "Which statement correctly describes the relationship between `new` and `malloc` in C++?",
+      "options": [
+        "`malloc` is faster because it bypasses the constructor",
+        "`new` and `malloc` are identical \u2014 `new` is simply syntactic sugar for `malloc`",
+        "`new` calls `operator new` (which typically calls `malloc`), then calls the constructor; `malloc` only allocates raw memory without calling constructors",
+        "`new` allocates on the stack while `malloc` allocates on the heap"
+      ],
+      "correctIndex": 2,
+      "explanation": "`new T` performs two operations: (1) calls `operator new(sizeof(T))` to allocate raw memory (the default `operator new` typically delegates to `malloc` or the platform allocator), then (2) calls the constructor of `T` on that memory. `malloc` only performs step 1 \u2014 it returns a `void*` to raw, uninitialized memory with no constructor call. This distinction matters: using `malloc` for a C++ class with non-trivial construction leaves the object in an invalid state. `delete` correspondingly calls the destructor then `operator delete` (which typically calls `free`)."
+    },
+    {
+      "id": "q-fragmentation",
+      "sectionId": "s-heap",
+      "type": "perf",
+      "stem": "A server application allocates and frees many small objects of varying sizes over hours of operation. Performance degrades over time even though total memory usage is stable. Which issue most likely explains this?\n\n**Scenario A:** The allocator's free list becomes fragmented \u2014 many small free blocks exist but none large enough to satisfy a medium-sized allocation, causing the allocator to request more memory from the OS.\n\n**Scenario B:** The stack grows monotonically and never shrinks, consuming all available memory.",
+      "options": [
+        "Scenario B \u2014 stack growth is the primary cause of long-running server memory degradation",
+        "Scenario A \u2014 heap fragmentation is the most likely cause; it increases allocator search time and OS memory requests despite stable logical usage",
+        "Neither \u2014 modern allocators eliminate fragmentation entirely",
+        "Both equally \u2014 stack and heap fragmentation contribute equally to degradation"
+      ],
+      "correctIndex": 1,
+      "explanation": "Heap fragmentation is a well-known issue in long-running C++ applications. When objects of varying sizes are allocated and freed repeatedly, the free list develops gaps too small to satisfy new allocations. The allocator must search longer for suitable blocks or request fresh pages from the OS via `sbrk`/`mmap`, increasing both latency and resident memory. The stack does not grow monotonically in a server \u2014 it grows and shrinks with function calls. Modern allocators (jemalloc, tcmalloc, mimalloc) mitigate fragmentation with size-class buckets and thread-local caches but do not eliminate it entirely, especially for irregular allocation patterns."
+    },
+    {
+      "id": "q-placement-new",
+      "sectionId": "s-optimizations",
+      "type": "code-output",
+      "stem": "What does this C++ program print?\n\n```cpp\n#include <iostream>\n#include <new>\n\nstruct Widget {\n    int value;\n    Widget(int v) : value(v) { std::cout << \"C\" << v << \" \"; }\n    ~Widget() { std::cout << \"D\" << value << \" \"; }\n};\n\nint main() {\n    alignas(Widget) char buf[sizeof(Widget)];\n    Widget* w = new (buf) Widget(42);\n    std::cout << w->value << \" \";\n    w->~Widget();\n    std::cout << \"end\";\n}\n```",
+      "options": [
+        "42 D42 end",
+        "C42 42 end",
+        "C42 42 D42 end",
+        "C42 D42 42 end"
+      ],
+      "correctIndex": 2,
+      "explanation": "Placement `new` constructs a `Widget` in the pre-allocated buffer `buf`. The constructor prints `C42 `. Then `w->value` prints `42 `. The explicit destructor call `w->~Widget()` prints `D42 `. Finally `end` is printed. Placement new does not allocate memory \u2014 it constructs an object at a specified address. The explicit destructor call is required because `delete` must not be used on memory not obtained from `operator new`. The `alignas(Widget)` ensures the buffer satisfies Widget's alignment requirements."
+    },
+    {
+      "id": "q-sso",
+      "sectionId": "s-optimizations",
+      "type": "perf",
+      "stem": "Consider two approaches to storing a person's first name (typically 3\u201315 characters) in a hot loop processing millions of records:\n\n**Approach A:** `std::string name;` \u2014 relies on small string optimization (SSO) to store short strings inline.\n\n**Approach B:** `char* name = new char[strlen(src) + 1]; strcpy(name, src);` \u2014 explicit heap allocation for every name.\n\nWhich approach typically performs better for short names, and why?",
+      "options": [
+        "Approach B \u2014 raw `char*` avoids `std::string` overhead",
+        "They are equivalent \u2014 `std::string` always allocates on the heap",
+        "Approach A \u2014 SSO stores short strings (typically \u2264 15\u201322 bytes depending on implementation) inside the `std::string` object itself, avoiding heap allocation entirely",
+        "Approach B \u2014 `strcpy` is faster than `std::string`'s constructor"
+      ],
+      "correctIndex": 2,
+      "explanation": "Small String Optimization (SSO) stores short strings directly in the `std::string` object's internal buffer (typically 15 bytes on GCC libstdc++ and 22 bytes on Clang libc++) without any heap allocation. For names under the SSO threshold, construction is a `memcpy` into the object \u2014 no `malloc` call, no pointer indirection, better cache locality. Approach B always calls `new`/`malloc` regardless of string length, paying allocator overhead for every record. In a hot loop processing millions of short strings, the eliminated allocations make SSO significantly faster. The SSO threshold is implementation-defined and not specified by the C++ standard."
+    },
+    {
+      "id": "q-when-heap",
+      "sectionId": "s-comparison",
+      "type": "mcq",
+      "stem": "In which scenario is heap allocation (via `new` or `std::make_unique`) most appropriate compared to stack allocation?",
+      "options": [
+        "A 16-byte struct used as a temporary inside a function",
+        "An object whose lifetime must extend beyond the scope that creates it",
+        "An integer counter incremented in a tight loop",
+        "A function parameter passed by value"
+      ],
+      "correctIndex": 1,
+      "explanation": "Heap allocation is necessary when an object must outlive the scope that creates it \u2014 for example, returning an object from a factory function, storing it in a container that persists, or transferring ownership to another thread. Stack allocation is superior for short-lived temporaries, loop counters, and pass-by-value parameters because it has zero allocator overhead. The 16-byte struct, the loop counter, and the by-value parameter all have lifetimes bounded by their enclosing scope, making stack allocation the natural choice."
+    },
+    {
+      "id": "q-scenario-latency",
+      "sectionId": "s-interview",
+      "type": "scenario",
+      "stem": "A trading firm's order execution path must complete in under 1 \u00b5s. The current implementation allocates a `std::vector<Fill>` on each order to collect fill reports, then returns it to the caller. Profiling shows that `malloc` calls inside `vector::push_back` consume 300 ns per order.\n\nWhich approach most effectively eliminates the allocation overhead on the critical path?",
+      "options": [
+        "Replace `std::vector<Fill>` with `std::array<Fill, 8>` \u2014 if the maximum fill count is bounded and small, stack-allocated fixed-size storage eliminates all heap allocation",
+        "Use `std::vector<Fill>` with `.reserve(8)` before the loop to avoid reallocations",
+        "Switch from `std::vector` to `std::list` to avoid contiguous allocation",
+        "Allocate the vector once globally and reuse it across all orders"
+      ],
+      "correctIndex": 0,
+      "explanation": "`std::array<Fill, 8>` is allocated on the stack with zero heap interaction \u2014 no `malloc`, no `free`, no allocator lock contention. For a bounded fill count (most orders have 1\u20134 fills), this eliminates the 300 ns allocation cost entirely. Option B (`reserve`) reduces reallocations but still performs one heap allocation per call. Option C (`std::list`) is worse \u2014 each node is a separate allocation. Option D (global reuse) eliminates allocation but introduces thread-safety concerns on the critical path and couples order processing to shared mutable state. In latency-critical systems, stack allocation with bounded-size containers is the standard first choice."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-stack-vs-heap",
+      "sectionId": "s-comparison",
+      "prompt": "Without looking at the lesson, list the key differences between stack and heap allocation in C++. For each, state: how memory is allocated and freed, the typical performance cost, the lifetime model, and the typical size limit. Then explain when you would choose each.",
+      "referenceAnswer": "**Stack:** Allocated by advancing the stack pointer (one instruction); freed by retreating the pointer on function return. Effectively zero cost per allocation. Lifetime is automatic \u2014 tied to the enclosing scope. Size limit is typically 1\u20138 MB per thread (OS-configured). Choose for short-lived temporaries, function-local data, and performance-critical paths.\n\n**Heap:** Allocated by calling `operator new` / `malloc` (searches free list or requests OS pages). Freed by `operator delete` / `free`. Cost varies: typically 50\u2013300 ns per allocation depending on allocator and contention. Lifetime is manual \u2014 the object lives until explicitly freed (or until a smart pointer's destructor runs). No practical per-allocation size limit (bounded by available virtual memory). Choose when the object must outlive its creating scope, when the size is unknown at compile time, or when the object is too large for the stack."
+    },
+    {
+      "id": "ar-explain-sso",
+      "sectionId": "s-optimizations",
+      "prompt": "Explain Small String Optimization (SSO) as if you were answering an interview question. Cover: what problem it solves, how it works, the typical threshold, and how you would verify whether a particular string is using SSO in your implementation.",
+      "referenceAnswer": "**Problem:** `std::string` normally heap-allocates its character buffer. For short strings (the majority in most applications), the `malloc`/`free` overhead dominates the actual copy cost.\n\n**How it works:** The `std::string` object reserves internal buffer space (where it would otherwise store a pointer, size, and capacity). If the string is short enough, the characters are stored directly in this buffer \u2014 no heap allocation occurs. The object uses a flag (often the capacity field or a size bit) to distinguish between SSO and heap-allocated modes.\n\n**Threshold:** Implementation-defined. GCC libstdc++: 15 bytes. Clang libc++: 22 bytes. MSVC STL: 15 bytes. These thresholds are not specified by the C++ standard.\n\n**Verification:** Compare the address of `str[0]` with the address of the `std::string` object itself. If `&str[0]` falls within `[&str, &str + sizeof(str))`, the string is using SSO. Alternatively, check `str.capacity()` \u2014 SSO strings typically report a capacity equal to the SSO buffer size minus one."
+    },
+    {
+      "id": "ar-arena-allocation",
+      "sectionId": "s-optimizations",
+      "prompt": "Describe arena (bump) allocation. How does it work? What are its advantages over general-purpose heap allocation? What is its main limitation? Give an example use case where arena allocation is ideal.",
+      "referenceAnswer": "**How it works:** An arena pre-allocates a large block of memory. Allocations advance a pointer within that block (bump allocation). Deallocation frees the entire arena at once \u2014 individual objects cannot be freed independently.\n\n**Advantages:** Allocation is a single pointer increment \u2014 faster than `malloc` by an order of magnitude. No fragmentation within the arena. No per-object free overhead. Excellent cache locality for objects allocated sequentially.\n\n**Main limitation:** Individual objects cannot be freed; the arena can only be reset or destroyed as a whole. This makes arenas unsuitable for long-lived objects with independent lifetimes.\n\n**Ideal use case:** Processing a network request where many small objects (parsed fields, intermediate results) are created, used, and all discarded together when the response is sent. Each request gets its own arena, allocated at request start and freed at request end. This is used in database query engines (per-query arenas), web servers, and trading systems (per-order arenas)."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "cpp-raii-and-smart-pointers",
+    "cpp-object-lifetime"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Stroustrup, Bjarne. The C++ Programming Language, 4th ed. Addison-Wesley, 2013. \u00a711.2: Free Store (Heap), \u00a717.2: Resource Management.",
+    "Meyers, Scott. Effective Modern C++. O'Reilly, 2014. Item 21: Prefer std::make_unique and std::make_shared to direct use of new.",
+    "https://en.cppreference.com/w/cpp/language/new",
+    "Lakos, John. Large-Scale C++ Software Design. Addison-Wesley, 1996. Chapter 10: Memory Management."
+  ]
+}

@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "id": "cpp-move-semantics",
+  "title": "Move Semantics and Copy Elision",
+  "difficulty": "intermediate",
+  "domain": "cpp-quant",
+  "topic": "Value Categories and Move Semantics",
+  "tags": [
+    "move-semantics",
+    "copy-elision",
+    "special-member-functions",
+    "rvalue",
+    "value-category"
+  ],
+  "sections": [
+    {
+      "id": "s-copy",
+      "title": "Copy Semantics and Special Members"
+    },
+    {
+      "id": "s-move-ctor",
+      "title": "Move Constructor and Move Assignment"
+    },
+    {
+      "id": "s-elision",
+      "title": "Copy Elision and RVO"
+    },
+    {
+      "id": "s-moved-from",
+      "title": "The Moved-From State"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Patterns"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-rule-of-five",
+      "sectionId": "s-copy",
+      "type": "mcq",
+      "stem": "A class manages a dynamically allocated array via a raw pointer member. It defines a custom destructor that calls `delete[]`. Which of the following is true according to the C++ standard?",
+      "options": [
+        "The compiler-generated copy constructor performs a shallow copy of the pointer, leading to double-free on destruction of either copy",
+        "The compiler refuses to generate a copy constructor because a custom destructor is defined",
+        "The compiler-generated copy constructor performs a deep copy of the array",
+        "Defining a destructor automatically deletes the copy constructor and copy assignment operator"
+      ],
+      "correctIndex": 0,
+      "explanation": "The compiler-generated copy constructor copies each member, including the raw pointer \u2014 producing two objects pointing to the same allocation. When both are destroyed, the destructor calls `delete[]` twice on the same address: undefined behaviour. This is the motivation for the Rule of Three: if you define any of {destructor, copy constructor, copy assignment}, you should define all three. Note: defining a destructor does NOT delete the copy operations (option D) \u2014 it merely makes their implicit generation deprecated in C++11 and later, but they are still generated."
+    },
+    {
+      "id": "q-move-ctor-output",
+      "sectionId": "s-move-ctor",
+      "type": "code-output",
+      "stem": "What does this C++20 program print? Assume no compiler optimizations that elide moves.\n\n```cpp\n#include <iostream>\n#include <utility>\n\nstruct S {\n    S()            { std::cout << \"D\"; }\n    S(const S&)    { std::cout << \"C\"; }\n    S(S&&) noexcept { std::cout << \"M\"; }\n    ~S()           { std::cout << \"X\"; }\n};\n\nint main() {\n    S a;\n    S b = std::move(a);\n    S c = b;\n}\n```",
+      "options": [
+        "DMMXXX",
+        "DCCXXX",
+        "DMCXXX",
+        "DMCXX"
+      ],
+      "correctIndex": 2,
+      "explanation": "Line by line: `S a;` prints D (default constructor). `S b = std::move(a);` \u2014 `std::move(a)` casts `a` to an xvalue; the move constructor is selected, printing M. `S c = b;` \u2014 `b` is an lvalue (it has a name), so the copy constructor is selected, printing C. Construction output: DMC. Three objects (a, b, c) are destroyed in reverse order at end of scope, printing XXX. Total: DMCXXX."
+    },
+    {
+      "id": "q-noexcept-move",
+      "sectionId": "s-move-ctor",
+      "type": "mcq",
+      "stem": "Why should move constructors be declared `noexcept` when possible?",
+      "options": [
+        "Move constructors that are not `noexcept` cause a compile error in C++20",
+        "Without `noexcept`, `std::vector` reallocation falls back to copying elements instead of moving them, to maintain the strong exception guarantee",
+        "The `noexcept` specifier makes the move constructor run faster by disabling stack unwinding",
+        "It is only a style convention with no observable effect on behaviour"
+      ],
+      "correctIndex": 1,
+      "explanation": "When `std::vector` reallocates (e.g., during `push_back`), it must transfer existing elements to the new buffer. If the move constructor is `noexcept`, the vector moves elements \u2014 if any move threw, the original buffer would be partially moved-from with no way to recover. With a potentially-throwing move, the vector copies instead to preserve the strong guarantee: if a copy throws, the original buffer is untouched. This is checked at compile time via `std::move_if_noexcept`. Declaring move constructors `noexcept` is therefore critical for performance with standard containers. For non-copyable types with a potentially-throwing move constructor, the vector uses the move anyway since there is no copy fallback \u2014 the strong exception guarantee is waived in this case. The noexcept distinction specifically matters for types that are both copyable and movable."
+    },
+    {
+      "id": "q-elision-nrvo",
+      "sectionId": "s-elision",
+      "type": "code-output",
+      "stem": "What is the guaranteed output of this C++17 program?\n\n```cpp\n#include <iostream>\n\nstruct Widget {\n    Widget()          { std::cout << \"D\"; }\n    Widget(const Widget&) { std::cout << \"C\"; }\n    Widget(Widget&&)  { std::cout << \"M\"; }\n    ~Widget()         { std::cout << \"X\"; }\n};\n\nWidget make() {\n    return Widget();\n}\n\nint main() {\n    Widget w = make();\n}\n```",
+      "options": [
+        "DCXX",
+        "DMXX",
+        "DMX",
+        "DX"
+      ],
+      "correctIndex": 3,
+      "explanation": "In C++17, when a prvalue initialises an object of the same type, the standard mandates that no copy or move occurs \u2014 the prvalue directly initialises the target. `Widget()` inside `make()` is a prvalue, and `return Widget();` returns a prvalue. `Widget w = make();` initialises `w` directly from that prvalue. This is mandatory copy elision (guaranteed RVO), not an optimisation the compiler may choose. Exactly one Widget is constructed (D) and destroyed (X). Before C++17, compilers could elide the copy/move but were not required to \u2014 the copy or move constructor had to be accessible even if not called."
+    },
+    {
+      "id": "q-nrvo-inhibit",
+      "sectionId": "s-elision",
+      "type": "debug",
+      "stem": "A developer writes a function that returns a large `std::vector<int>`. They add `std::move` to the return statement, believing it will make the return faster:\n\n```cpp\nstd::vector<int> build() {\n    std::vector<int> result;\n    result.reserve(1000000);\n    for (int i = 0; i < 1000000; ++i)\n        result.push_back(i);\n    return std::move(result);  // intended optimization\n}\n```\n\nWhat is the problem?",
+      "options": [
+        "`std::move` causes the vector to be destructed before the return value is constructed",
+        "There is no problem \u2014 `std::move` is always beneficial on return statements",
+        "`std::move(result)` converts the return expression from an lvalue to an xvalue, which inhibits NRVO \u2014 the compiler can no longer construct `result` directly in the caller's return slot",
+        "The `reserve` call is incompatible with move semantics"
+      ],
+      "correctIndex": 2,
+      "explanation": "NRVO (Named Return Value Optimisation) allows the compiler to construct `result` directly in the memory the caller allocated for the return value, eliding all copies and moves. When `return result;` is written, the compiler can apply NRVO because it sees a named local variable being returned. `return std::move(result);` returns an xvalue, not the local variable itself \u2014 this defeats NRVO. The result is a move constructor call instead of zero copies. For types like `std::vector` the move is cheap (three pointer copies), but for types with expensive moves or types that benefit from true elision, the explicit `std::move` on a return is a pessimisation. The fix: write `return result;` and let the compiler apply NRVO."
+    },
+    {
+      "id": "q-moved-from-ub",
+      "sectionId": "s-moved-from",
+      "type": "ub",
+      "stem": "Which line, if any, causes undefined behaviour?\n\n```cpp\n#include <string>\n#include <iostream>\n\nint main() {\n    std::string s = \"hello\";\n    std::string t = std::move(s);       // line 1\n    std::cout << s.size() << std::endl;  // line 2\n    s = \"world\";                         // line 3\n    std::cout << s << std::endl;         // line 4\n}\n```",
+      "options": [
+        "Line 2 \u2014 accessing a moved-from object is undefined behaviour",
+        "Line 1 \u2014 moving a string that was initialized from a string literal is undefined behaviour",
+        "Line 3 \u2014 assigning to a moved-from object is undefined behaviour",
+        "No undefined behaviour \u2014 moved-from standard library types are in a valid but unspecified state; `size()`, assignment, and output are all well-defined operations"
+      ],
+      "correctIndex": 3,
+      "explanation": "The C++ standard requires that after a move, standard library types are in a \"valid but unspecified\" state ([lib.types.movedfrom]). This means: (1) the object satisfies its class invariants, (2) any operation without preconditions (destructor, assignment, `size()`, `empty()`) is well-defined, (3) the specific value is unspecified \u2014 `s.size()` will return some non-negative value, but which value is not guaranteed. Line 2 is well-defined: `size()` has no preconditions. Line 3 is well-defined: assignment has no preconditions. Line 4 is well-defined: `s` holds \"world\". This guarantee applies only to standard library types. User-defined types moved-from with a defaulted or hand-written move constructor have whatever guarantees the author provides \u2014 which may be none."
+    },
+    {
+      "id": "q-rule-of-zero",
+      "sectionId": "s-interview",
+      "type": "mcq",
+      "stem": "The Rule of Zero states that classes should not define custom destructors, copy/move constructors, or copy/move assignment operators. When is this rule most applicable?",
+      "options": [
+        "When the class manages a file descriptor via a raw `int` member that must be closed in the destructor",
+        "When the class has no members at all",
+        "Only for classes that are never copied or moved",
+        "When the class only has members of types that already manage their own resources (smart pointers, containers, `std::string`)"
+      ],
+      "correctIndex": 3,
+      "explanation": "The Rule of Zero applies when every resource-managing member already handles its own lifetime correctly \u2014 `unique_ptr` calls `delete`, `vector` manages its buffer, `string` manages its characters. The containing class then needs no special member functions: the compiler-generated defaults compose the member operations correctly. This is the preferred modern C++ style. Note: a class with a raw pointer used for non-owning observation (option D) can follow the Rule of Zero if the pointer doesn't need cleanup, but the rule is specifically about resource-owning classes delegating management to member types."
+    },
+    {
+      "id": "q-implicit-move",
+      "sectionId": "s-interview",
+      "type": "mcq",
+      "stem": "In C++20, when a local variable is returned from a function and the return type is the same as the variable's type, the compiler first attempts to treat the return expression as an rvalue for overload resolution. What is the practical implication?",
+      "options": [
+        "Local variables are always moved (never copied) when returned, even without `std::move`",
+        "The compiler selects the move constructor if one exists, without requiring the developer to write `std::move`; otherwise it falls back to the copy constructor",
+        "The return value is always elided in C++20, making the distinction irrelevant",
+        "This only applies if the variable was declared with `auto`"
+      ],
+      "correctIndex": 1,
+      "explanation": "Since C++11 (refined in C++20), when a local variable or function parameter is returned, the compiler first performs overload resolution as if the expression were an rvalue. If a move constructor is found, it is used. If not (e.g., the type is move-disabled), the compiler retries treating the expression as an lvalue and may select the copy constructor. This implicit move on return means explicit `std::move` in return statements is rarely needed \u2014 and as shown in the NRVO question, it can actually pessimise by inhibiting copy elision. In practice: write `return x;` and the compiler does the right thing."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-rule-of-five",
+      "sectionId": "s-copy",
+      "prompt": "Without looking at the lesson, list all five special member functions in the Rule of Five. For each, explain when the compiler generates it implicitly and when it is deleted or deprecated.",
+      "referenceAnswer": "The five special members: (1) Destructor, (2) Copy constructor, (3) Copy assignment operator, (4) Move constructor, (5) Move assignment operator.\n\nImplicit generation rules:\n- If you declare NONE of the five, the compiler generates all five.\n- Declaring a destructor: copy operations are still generated (deprecated in C++11) but move operations are NOT generated.\n- Declaring either copy operation: the other copy operation is still generated (deprecated), move operations are NOT generated.\n- Declaring either move operation: copy operations are DELETED, the other move operation is NOT generated.\n- Declaring any of the five triggers review of all five. The safe rule: if you declare any, declare all five (Rule of Five) \u2014 or declare none and use RAII members (Rule of Zero)."
+    },
+    {
+      "id": "ar-move-vs-copy",
+      "sectionId": "s-move-ctor",
+      "prompt": "Explain to an interviewer: what exactly does `std::move` do at the language level? Why doesn't it actually move anything?",
+      "referenceAnswer": "`std::move` is a cast, not an operation. It converts its argument to an xvalue (an rvalue reference) via `static_cast<T&&>`. This signals to the compiler that the caller permits the value to be \"moved from\" \u2014 but the actual move happens in the move constructor or move assignment operator that receives the rvalue reference. If no move constructor exists, the copy constructor is selected instead \u2014 `std::move` changes overload resolution priority, nothing more. The name `std::move` is widely considered misleading; a name like `rvalue_cast` would have been more accurate."
+    },
+    {
+      "id": "ar-elision-explain",
+      "sectionId": "s-elision",
+      "prompt": "Draw the memory layout when a function returns an object by value with NRVO applied. Where is the object constructed? How does this differ from mandatory copy elision in C++17?",
+      "referenceAnswer": "With NRVO: the caller allocates space for the return value (typically on its stack frame) and passes a hidden pointer to the callee. The callee constructs the named local variable directly at that address. No copy or move ever occurs \u2014 there is only one object, constructed in the caller's memory.\n\nMandatory copy elision (C++17): applies when a prvalue initialises an object of the same type. The standard says the prvalue \"is used to directly initialise\" the target \u2014 the copy/move constructor need not even be accessible. This is a language guarantee, not a compiler optimisation.\n\nKey difference: NRVO is an optimisation the compiler may apply (and may omit under complex control flow). Mandatory copy elision is required by the standard \u2014 a compiler must do it, and the type need not be copyable or movable. NRVO handles named local variables; mandatory elision handles prvalue expressions like `return T();` or `T x = T(args);`."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "cpp-value-categories",
+    "cpp-raii-and-smart-pointers"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Stroustrup, Bjarne. The C++ Programming Language, 4th ed., Chapter 17: Construction, Cleanup, Copy, and Move.",
+    "Meyers, Scott. Effective Modern C++, Items 23\u201329 (move semantics, forwarding, reference collapsing).",
+    "ISO/IEC 14882:2020, [class.copy.elision] \u00a711.10.5 \u2014 Copy/move elision.",
+    "ISO/IEC 14882:2020, [lib.types.movedfrom] \u00a716.4.6.15 \u2014 Moved-from state of library types.",
+    "https://en.cppreference.com/w/cpp/language/move_constructor"
+  ]
+}

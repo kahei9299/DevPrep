@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "id": "cpp-static-dynamic-polymorphism",
+  "title": "Static and Dynamic Polymorphism",
+  "difficulty": "intermediate",
+  "domain": "cpp-quant",
+  "topic": "Pointers, References, and Polymorphism",
+  "tags": ["virtual-function", "vtable", "object-slicing", "crtp", "template"],
+  "sections": [
+    { "id": "s-virtual", "title": "Virtual Functions and Dynamic Dispatch" },
+    { "id": "s-override", "title": "Override, Final, and Virtual Destructors" },
+    { "id": "s-slicing", "title": "Object Slicing" },
+    { "id": "s-static-poly", "title": "Static Polymorphism: Templates and CRTP" },
+    { "id": "s-interview", "title": "Interview Patterns" }
+  ],
+  "questions": [
+    {
+      "id": "q-vtable-mechanism",
+      "sectionId": "s-virtual",
+      "type": "mcq",
+      "stem": "In a typical C++ implementation, how does the compiler implement a call to a virtual function through a base-class pointer?",
+      "options": [
+        "The compiler generates a switch statement on the object's type at the call site",
+        "The compiler embeds the function address directly at the call site based on the declared type",
+        "The object contains a hidden pointer (vptr) to a table of function pointers (vtable); the call loads the target address from the vtable at a fixed offset and calls through it",
+        "The compiler uses RTTI to look up the function name in a string-based dispatch table at runtime"
+      ],
+      "correctIndex": 2,
+      "explanation": "The standard does not mandate vtables, but every major implementation (GCC, Clang, MSVC) uses the same scheme: each polymorphic object contains a hidden vptr pointing to a per-class vtable. A virtual call compiles to an indirect function call through the vtable at a known offset. This is typically two memory loads (vptr, then function pointer) plus an indirect branch. No RTTI, string lookup, or switch statement is involved."
+    },
+    {
+      "id": "q-pure-virtual",
+      "sectionId": "s-virtual",
+      "type": "code-output",
+      "stem": "What happens when this C++20 program is compiled?\n\n```cpp\n#include <iostream>\n\nstruct Shape {\n    virtual double area() const = 0;\n    virtual ~Shape() = default;\n};\n\nstruct Circle : Shape {\n    double radius;\n    Circle(double r) : radius(r) {}\n    double area() const override { return 3.14159 * radius * radius; }\n};\n\nint main() {\n    Shape s;              // line A\n    Circle c(5.0);\n    std::cout << c.area();\n}\n```",
+      "options": [
+        "Compilation succeeds; prints 78.5398",
+        "Compilation fails: `Circle` does not implement all pure virtual functions",
+        "Compilation succeeds but crashes at runtime with a pure virtual function call",
+        "Compilation fails: cannot instantiate abstract class `Shape` on line A"
+      ],
+      "correctIndex": 3,
+      "explanation": "Shape has a pure virtual function (`area() = 0`), making it an abstract class. The declaration `Shape s;` on line A attempts to create an object of an abstract class, which is ill-formed. The compiler rejects it. If line A were removed, the program would compile and print 78.5398 (π × 25 ≈ 78.5398)."
+    },
+    {
+      "id": "q-no-virtual-dtor",
+      "sectionId": "s-override",
+      "type": "ub",
+      "stem": "Which line, if any, causes undefined behaviour in this program?\n\n```cpp\n#include <memory>\n#include <iostream>\n\nstruct Base {\n    ~Base() { std::cout << \"~Base \"; }                    // line 1: non-virtual\n};\n\nstruct Derived : Base {\n    int* data;\n    Derived() : data(new int(42)) {}                       // line 2\n    ~Derived() { delete data; std::cout << \"~Derived \"; }  // line 3\n};\n\nint main() {\n    Base* p = new Derived();                               // line 4\n    delete p;                                              // line 5\n}\n```",
+      "options": [
+        "No undefined behaviour — the compiler inserts a call to `~Derived` automatically through the base pointer",
+        "Line 2 — `new int(42)` without matching `delete` in `Base` leaks memory",
+        "Line 4 — implicit conversion from `Derived*` to `Base*` is not allowed without a virtual function",
+        "Line 5 — deleting through a base-class pointer when the destructor is not virtual is undefined behaviour per [expr.delete]/3"
+      ],
+      "correctIndex": 3,
+      "explanation": "Per [expr.delete]/3 in the C++ standard: if the static type of the object to be deleted differs from its dynamic type, the static type shall have a virtual destructor; otherwise the behaviour is undefined. Here the static type is `Base` (non-virtual destructor) and the dynamic type is `Derived`, so `delete p` on line 5 is UB. In practice, most implementations call only `~Base`, leaking `data` — but the standard permits any outcome. The fix is to declare `virtual ~Base() = default;` in `Base`."
+    },
+    {
+      "id": "q-override-keyword",
+      "sectionId": "s-override",
+      "type": "debug",
+      "stem": "The developer intended to override `Base::process` in `Derived`. The code compiles without errors or warnings (assume no `-Wall`). What is the bug?\n\n```cpp\nstruct Base {\n    virtual void process(int value) const;\n};\n\nstruct Derived : Base {\n    void process(int value);  // intended override\n};\n```",
+      "options": [
+        "Derived::process is missing `const` — it declares a new function that hides Base::process instead of overriding it",
+        "Derived::process needs the `virtual` keyword to participate in dynamic dispatch",
+        "The parameter name must match between base and derived",
+        "There is no bug — Derived::process correctly overrides Base::process"
+      ],
+      "correctIndex": 0,
+      "explanation": "For a function to override a virtual function in C++, the signature must match exactly, including cv-qualifiers. `Base::process(int) const` and `Derived::process(int)` (non-const) are different functions. `Derived::process` hides the base version rather than overriding it. Calls through a `Base*` will invoke `Base::process`, not `Derived::process`. Adding `override` to the declaration would turn this silent bug into a compiler error: `void process(int value) override;` would fail because there is no matching virtual function to override without `const`."
+    },
+    {
+      "id": "q-slicing-output",
+      "sectionId": "s-slicing",
+      "type": "code-output",
+      "stem": "What does this program print?\n\n```cpp\n#include <iostream>\n\nstruct Base {\n    virtual std::string name() const { return \"Base\"; }\n};\n\nstruct Derived : Base {\n    std::string name() const override { return \"Derived\"; }\n};\n\nvoid print_name(Base b) {\n    std::cout << b.name() << \" \";\n}\n\nint main() {\n    Derived d;\n    Base& ref = d;\n    print_name(d);\n    print_name(ref);\n    std::cout << ref.name();\n}\n```",
+      "options": [
+        "Derived Derived Derived",
+        "Base Base Derived",
+        "Base Derived Derived",
+        "Derived Base Derived"
+      ],
+      "correctIndex": 1,
+      "explanation": "`print_name` takes `Base` by value. When `d` (a `Derived`) is passed, it is sliced: only the `Base` subobject is copied into the parameter `b`. The vptr of `b` points to `Base`'s vtable, so `b.name()` returns \"Base\". The same slicing happens when `ref` is passed — `ref` is a `Derived` at runtime, but passing by value copies only the `Base` part. The third call `ref.name()` uses the reference directly (no copy, no slicing), so dynamic dispatch reaches `Derived::name()`. Output: \"Base Base Derived\"."
+    },
+    {
+      "id": "q-crtp-vs-virtual",
+      "sectionId": "s-static-poly",
+      "type": "perf",
+      "stem": "Consider two implementations of the same interface:\n\n**Approach A (virtual):**\n```cpp\nstruct Pricer { virtual double price(double spot) const = 0; };\nstruct BSPricer : Pricer { double price(double spot) const override { /* ... */ } };\n```\n\n**Approach B (CRTP):**\n```cpp\ntemplate<typename Derived>\nstruct Pricer { double price(double spot) const {\n    return static_cast<const Derived*>(this)->price_impl(spot);\n}};\nstruct BSPricer : Pricer<BSPricer> { double price_impl(double spot) const { /* ... */ } };\n```\n\nA hot loop calls `price()` millions of times on a single concrete type. Which approach is likely faster and why?",
+      "options": [
+        "They are identical in performance because the compiler optimises virtual calls to direct calls when the concrete type is known",
+        "Approach B (CRTP) — the call is resolved at compile time, enabling inlining; Approach A requires an indirect branch through the vtable on each call, which may prevent inlining and cause branch-predictor pressure under high throughput",
+        "Approach A (virtual) — vtable dispatch is a single pointer load, faster than the template instantiation overhead at runtime",
+        "Approach B (CRTP) — but only if compiled with link-time optimisation; without LTO the template version is slower"
+      ],
+      "correctIndex": 1,
+      "explanation": "CRTP dispatch is a compile-time static_cast followed by a direct function call. The compiler knows the exact target, so it can inline the function body. Virtual dispatch involves loading the vptr, indexing the vtable, and issuing an indirect call — which inhibits inlining (the compiler cannot see through the vtable at compile time without devirtualisation). In a tight loop this matters: the indirect branch may cause branch-misprediction stalls, and the inability to inline prevents further optimisations (constant folding, loop vectorisation). Note: modern compilers can devirtualise in simple cases (e.g., local object of known type), but through a pointer/reference to a base class, devirtualisation is not guaranteed. The virtual approach is still the right default when runtime flexibility is needed — the CRTP approach sacrifices runtime polymorphism entirely."
+    },
+    {
+      "id": "q-scenario-dispatch",
+      "sectionId": "s-interview",
+      "type": "scenario",
+      "stem": "A trading firm is building a market-data handler that processes 10 million messages per second. Each message is routed to one of 5 handler types based on message content. The set of handler types is fixed at compile time and will not change without a code release.\n\nThe current implementation uses a `std::vector<std::unique_ptr<Handler>>` with virtual dispatch. Profiling shows that the indirect calls account for 8% of CPU time due to instruction-cache misses and branch mispredictions.\n\nWhich redesign is most appropriate?",
+      "options": [
+        "Replace virtual dispatch with `std::variant<HandlerA, HandlerB, ..., HandlerE>` and `std::visit` — the compiler generates a jump table or if-chain over the closed type set, enabling inlining and eliminating vptr loads",
+        "Add `__attribute__((always_inline))` to the virtual functions to force the compiler to inline through the vtable",
+        "Replace the vector with a `std::map<std::string, Handler*>` for faster lookup",
+        "Keep virtual dispatch but add a branch-prediction hint using `[[likely]]` on the virtual call"
+      ],
+      "correctIndex": 0,
+      "explanation": "`std::variant` with `std::visit` is the standard C++ approach for closed-set polymorphism. The compiler knows all possible types at compile time, so it can generate a direct jump table (or even an if-chain that is inlineable) instead of an indirect call through a vtable. This eliminates the vptr load, enables inlining of each handler's logic, and improves instruction-cache behaviour because the hot code paths are contiguous. `always_inline` does not work on virtual functions — the compiler cannot inline a call when the target is determined at runtime through a pointer. `std::map<string, ...>` would be far slower. `[[likely]]` is not applicable to virtual call sites. Alternative approaches include CRTP and manual type tags with a switch statement, but `std::variant` integrates best with the standard library and type system."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-vtable-layout",
+      "sectionId": "s-virtual",
+      "prompt": "Draw the memory layout of an object of type `Derived` where `Derived` inherits from `Base`, both have virtual functions. Show the vptr, vtable, and which function pointers each vtable entry points to. Then explain what happens (at the machine level) when `base_ptr->virtual_func()` is called.",
+      "referenceAnswer": "Memory layout of a Derived object: [vptr | Base data members | Derived data members]. The vptr points to Derived's vtable (not Base's). Derived's vtable contains: slot 0 → Derived::func (if overridden) or Base::func (if not), slot 1 → next virtual function, etc. Each class with virtual functions has its own vtable; the constructor sets the vptr.\n\nCall `base_ptr->virtual_func()`: (1) load vptr from the object (first hidden field), (2) add the fixed offset for virtual_func's slot, (3) load the function pointer from the vtable, (4) issue an indirect call to that address. Total: two memory loads + one indirect branch. If the vtable or the target function is not in cache, each load pays a cache-miss penalty."
+    },
+    {
+      "id": "ar-explain-slicing",
+      "sectionId": "s-slicing",
+      "prompt": "Explain to an interviewer: what is object slicing, when does it happen, and how do you prevent it? Give a concrete example of a bug caused by slicing.",
+      "referenceAnswer": "Object slicing occurs when a derived-class object is copied into a base-class variable by value. Only the base-class subobject is copied; the derived-class data members and vtable pointer are lost. The copied object behaves as a plain Base, not as the original Derived.\n\nExample bug: a function takes `Shape` by value and calls `shape.area()`. Even if a `Circle` is passed, the copy is sliced to `Shape`, and `area()` dispatches to `Shape::area()` (or is a pure virtual call if `Shape` is abstract, which won't compile — but with a non-abstract base the wrong function runs silently).\n\nPrevention: (1) pass polymorphic objects by reference or pointer, never by value; (2) delete the copy constructor of the base class if copying is never intended (`Shape(const Shape&) = delete`); (3) make the base class abstract so that instantiation is impossible."
+    },
+    {
+      "id": "ar-when-virtual",
+      "sectionId": "s-interview",
+      "prompt": "In an interview, the interviewer asks: 'When should you use virtual functions vs templates for polymorphism in C++?' Walk through your answer, including trade-offs for a latency-sensitive system.",
+      "referenceAnswer": "Virtual (dynamic) polymorphism: use when the set of types is open (plugins, user extensions), when types are determined at runtime (factory patterns, configuration-driven dispatch), or when compilation firewalls are needed (pimpl, ABI stability). Cost: indirect call, no inlining, possible cache misses.\n\nTemplate (static) polymorphism: use when the set of types is known at compile time, when maximum performance is needed (the compiler can inline and optimise), or when you want zero-overhead abstractions. Cost: code bloat (each instantiation generates new code), longer compile times, harder error messages (pre-concepts).\n\nFor latency-sensitive systems (HFT, real-time): prefer templates/CRTP for the hot path — the indirect branch from virtual dispatch is unpredictable and prevents inlining. Use `std::variant` + `std::visit` for closed type sets. Reserve virtual dispatch for cold paths (configuration, logging, initialisation) where the flexibility matters more than nanoseconds.\n\nCompromise: the Non-Virtual Interface (NVI) pattern — public non-virtual functions call private virtual functions, giving you a stable interface while keeping virtual dispatch internal and replaceable."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": ["cpp-pointers-references-const", "cpp-templates-basics"],
+  "exerciseSlugs": [],
+  "references": [
+    "Stroustrup, Bjarne. The C++ Programming Language, 4th ed. Addison-Wesley, 2013. Chapters 20–21.",
+    "Meyers, Scott. Effective C++, 3rd ed. Addison-Wesley, 2005. Items 7, 32–40.",
+    "Vandevoorde, Josuttis, Gregor. C++ Templates: The Complete Guide, 2nd ed. Addison-Wesley, 2017. Chapters 18, 21.",
+    "https://en.cppreference.com/w/cpp/language/virtual",
+    "ISO/IEC 14882:2020 (C++20 Standard), [class.virtual], [expr.delete]/3, [class.abstract]."
+  ]
+}

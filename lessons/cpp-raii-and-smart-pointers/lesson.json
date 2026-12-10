@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "id": "cpp-raii-and-smart-pointers",
+  "title": "RAII and Smart Pointers",
+  "difficulty": "beginner",
+  "domain": "cpp-quant",
+  "topic": "Memory Model and Object Lifetime",
+  "tags": [
+    "raii",
+    "smart-pointer",
+    "unique-ptr",
+    "shared-ptr",
+    "move-semantics"
+  ],
+  "sections": [
+    {
+      "id": "s-raii",
+      "title": "RAII: Resource Acquisition Is Initialization"
+    },
+    {
+      "id": "s-unique",
+      "title": "unique_ptr: Exclusive Ownership"
+    },
+    {
+      "id": "s-shared",
+      "title": "shared_ptr and weak_ptr: Shared Ownership"
+    },
+    {
+      "id": "s-patterns",
+      "title": "Ownership Patterns"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Patterns"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-raii-principle",
+      "sectionId": "s-raii",
+      "type": "mcq",
+      "stem": "Which statement best describes the RAII idiom in C++?",
+      "options": [
+        "Resources must be acquired and released in matching pairs using explicit acquire/release function calls",
+        "Resources are acquired lazily on first access and released by a garbage collector",
+        "Resources are managed by a global resource pool that tracks reference counts at runtime",
+        "Resources are allocated in constructors and freed in destructors, tying resource lifetime to object lifetime so that stack unwinding guarantees cleanup"
+      ],
+      "correctIndex": 3,
+      "explanation": "RAII binds resource lifetime to object lifetime. The constructor acquires the resource; the destructor releases it. Because C++ guarantees that destructors run during stack unwinding (even when exceptions propagate), RAII provides exception-safe resource management without explicit cleanup code. This is the foundational idiom behind smart pointers, lock guards, and file handles in C++."
+    },
+    {
+      "id": "q-unique-move",
+      "sectionId": "s-unique",
+      "type": "code-output",
+      "stem": "What does this C++20 program print?\n\n```cpp\n#include <memory>\n#include <iostream>\n\nint main() {\n    auto a = std::make_unique<int>(42);\n    auto b = std::move(a);\n    std::cout << (a == nullptr) << \" \" << *b << std::endl;\n}\n```",
+      "options": [
+        "0 42",
+        "Undefined behavior because a is used after move",
+        "1 42",
+        "Compilation error: unique_ptr cannot be moved"
+      ],
+      "correctIndex": 2,
+      "explanation": "After `std::move(a)`, the move constructor of `unique_ptr` transfers ownership of the managed `int` from `a` to `b`. The standard guarantees that a moved-from `unique_ptr` is null ([unique.ptr.single.ctor] \u00a720.11.1.3). Comparing a null `unique_ptr` to `nullptr` yields `true`, which prints as `1`. Dereferencing `b` gives `42`. This is well-defined \u2014 unlike most moved-from states, `unique_ptr` is explicitly guaranteed to be null after move."
+    },
+    {
+      "id": "q-shared-count",
+      "sectionId": "s-shared",
+      "type": "code-output",
+      "stem": "What does this program print?\n\n```cpp\n#include <memory>\n#include <iostream>\n\nint main() {\n    auto sp1 = std::make_shared<int>(10);\n    auto sp2 = sp1;\n    auto wp = std::weak_ptr<int>(sp1);\n    std::cout << sp1.use_count() << \" \" << wp.expired() << std::endl;\n    sp1.reset();\n    sp2.reset();\n    std::cout << wp.expired() << std::endl;\n}\n```",
+      "options": [
+        "2 0 followed by 1",
+        "3 0 followed by 1",
+        "2 0 followed by 0",
+        "2 1 followed by 1"
+      ],
+      "correctIndex": 0,
+      "explanation": "After creating `sp1` and copying to `sp2`, the reference count is 2. Creating a `weak_ptr` does not increment the strong count \u2014 `use_count()` remains 2. `wp.expired()` is `false` (printed as `0`) because the managed object still has strong references. After resetting both `sp1` and `sp2`, the strong count drops to 0 and the managed object is destroyed. `wp.expired()` now returns `true` (printed as `1`). The weak count keeps the control block alive but does not prevent object destruction."
+    },
+    {
+      "id": "q-debug-double-delete",
+      "sectionId": "s-unique",
+      "type": "debug",
+      "stem": "This code has a bug that causes undefined behavior. What is it?\n\n```cpp\n#include <memory>\n\nvoid process(int* raw) { /* ... */ }\n\nint main() {\n    int* raw = new int(5);\n    std::unique_ptr<int> up(raw);\n    process(raw);\n    delete raw;\n}\n```",
+      "options": [
+        "Memory leak: `process` might throw and `raw` would not be freed",
+        "Double delete: `unique_ptr` will delete `raw` in its destructor, but `delete raw` also deletes it \u2014 the same memory is freed twice",
+        "The raw pointer becomes dangling after `unique_ptr` takes ownership, so `process(raw)` is undefined behavior",
+        "There is no bug \u2014 `unique_ptr` releases ownership when a raw pointer to the same object exists"
+      ],
+      "correctIndex": 1,
+      "explanation": "The `unique_ptr` takes ownership of the memory pointed to by `raw`. When `main` returns, the `unique_ptr` destructor calls `delete` on the managed pointer. But `delete raw` on line 8 already freed that memory. This is a double-free \u2014 undefined behavior per [basic.stc.dynamic.deallocation]. The fix: remove the explicit `delete raw`. Once a smart pointer owns a resource, manual deletion must not occur. Passing `raw` to `process` is fine \u2014 the raw pointer is a non-owning observer \u2014 but the caller must not delete what a `unique_ptr` owns."
+    },
+    {
+      "id": "q-ub-shared-from-raw",
+      "sectionId": "s-shared",
+      "type": "ub",
+      "stem": "Which line, if any, causes undefined behavior?\n\n```cpp\n#include <memory>\n\nint main() {\n    int* raw = new int(7);           // line 1\n    std::shared_ptr<int> sp1(raw);   // line 2\n    std::shared_ptr<int> sp2(raw);   // line 3\n    return 0;                        // line 4\n}\n```",
+      "options": [
+        "Line 3 \u2014 constructing two independent `shared_ptr` instances from the same raw pointer creates two separate control blocks, each of which will `delete raw`, causing a double-free at line 4",
+        "Line 2 \u2014 `shared_ptr` cannot be constructed from a raw pointer",
+        "Line 4 \u2014 returning a non-zero value from `main` is undefined behavior when smart pointers are in scope",
+        "No undefined behavior \u2014 the second `shared_ptr` detects that the pointer is already managed"
+      ],
+      "correctIndex": 0,
+      "explanation": "Line 3 creates the ownership defect: constructing a second shared_ptr from the same raw pointer produces two independent control blocks, each with reference count 1. The actual undefined behaviour (double-delete) manifests later, when the second shared_ptr is destroyed at scope exit and calls delete on memory that the first shared_ptr will also try to delete. The question asks which line causes the UB \u2014 the defect originates at Line 3, though the double-free executes during destruction. The fix is to use the existing shared_ptr to create the second (via copy) or to use make_shared exclusively."
+    },
+    {
+      "id": "q-make-shared-vs-new",
+      "sectionId": "s-patterns",
+      "type": "perf",
+      "stem": "Compare these two ways to create a `shared_ptr<Widget>`:\n\n**A:** `auto sp = std::make_shared<Widget>(args...);`\n**B:** `auto sp = std::shared_ptr<Widget>(new Widget(args...));`\n\nWhich is more efficient and why?",
+      "options": [
+        "B is more efficient \u2014 the two-step allocation allows the Widget to be freed independently of the control block",
+        "A is more efficient \u2014 it performs a single memory allocation for both the Widget and the control block, improving cache locality and reducing allocator overhead",
+        "They are equivalent \u2014 the compiler optimizes both to the same allocation pattern",
+        "B is more efficient \u2014 `make_shared` has additional overhead from type erasure"
+      ],
+      "correctIndex": 1,
+      "explanation": "`make_shared` allocates the object and the control block (reference counts, deleter) in a single allocation. This halves the number of `operator new` calls compared to `shared_ptr(new Widget(...))`, which allocates the Widget first, then allocates a separate control block. The single allocation also places the object and control block adjacent in memory, improving spatial locality. The trade-off: with `make_shared`, the memory for the Widget cannot be freed until all `weak_ptr` references are also gone, because the object and control block share the same allocation. With separate allocations (option B), the Widget memory is freed when the last `shared_ptr` is destroyed, even if `weak_ptr` instances remain."
+    },
+    {
+      "id": "q-scenario-ownership",
+      "sectionId": "s-interview",
+      "type": "scenario",
+      "stem": "You are designing a resource management system for a trading application. The system has:\n\n- A `ConnectionPool` that creates database connections.\n- Multiple `QueryExecutor` objects that use connections temporarily.\n- A `MonitoringService` that observes connections for metrics but does not own them.\n\nWhich ownership model is most appropriate?",
+      "options": [
+        "`QueryExecutor` owns connections as `unique_ptr` and transfers ownership back to the pool when finished",
+        "`ConnectionPool` stores `shared_ptr`, `QueryExecutor` holds `shared_ptr`, `MonitoringService` holds `shared_ptr` \u2014 everyone shares ownership equally",
+        "`ConnectionPool` stores raw pointers managed by manual `new`/`delete`, with reference counting implemented manually",
+        "`ConnectionPool` owns connections as `unique_ptr`, passes raw pointers to `QueryExecutor` and `MonitoringService` as non-owning observers \u2014 lifetime is clear because the pool outlives all executors"
+      ],
+      "correctIndex": 3,
+      "explanation": "When one component clearly owns the resource and outlives all users, `unique_ptr` with non-owning raw pointer observers is the simplest correct model. The pool creates and destroys connections; executors and monitors borrow them temporarily. This avoids the overhead and complexity of shared ownership. If the pool might be destroyed while executors still hold references, `shared_ptr` in the pool with `weak_ptr` in observers would be appropriate \u2014 but the scenario states the pool outlives executors, so exclusive ownership suffices. Shared ownership (option B) is correct but unnecessarily complex. Manual management (option C) is error-prone. Executor ownership (option A) inverts the natural lifetime relationship."
+    },
+    {
+      "id": "q-weak-ptr-cycle",
+      "sectionId": "s-shared",
+      "type": "debug",
+      "stem": "This code has a memory leak. What causes it and how would you fix it?\n\n```cpp\n#include <memory>\n\nstruct Node {\n    std::shared_ptr<Node> next;\n    std::shared_ptr<Node> prev;\n    int value;\n};\n\nint main() {\n    auto a = std::make_shared<Node>();\n    auto b = std::make_shared<Node>();\n    a->next = b;\n    b->prev = a;\n    // a and b go out of scope here\n}\n```",
+      "options": [
+        "The leak is caused by not explicitly calling `reset()` on `a` and `b` \u2014 fix by adding `a.reset(); b.reset();`",
+        "The Nodes are allocated with `make_shared` which prevents deallocation \u2014 fix by using `new` with separate `shared_ptr` construction",
+        "Circular reference: `a->next` holds a `shared_ptr` to `b` and `b->prev` holds a `shared_ptr` to `a`, so neither reference count reaches zero \u2014 fix by making `prev` a `weak_ptr<Node>`",
+        "There is no leak \u2014 `shared_ptr` correctly handles circular references via its cycle detection algorithm"
+      ],
+      "correctIndex": 2,
+      "explanation": "When `a` goes out of scope, its reference count drops from 2 to 1 (because `b->prev` still holds a reference). Similarly, `b`'s count drops from 2 to 1 (because `a->next` still holds a reference). Neither reaches zero, so neither destructor runs and the memory leaks. `shared_ptr` has no cycle detection \u2014 it uses simple reference counting. The fix: make one direction (typically `prev`) a `weak_ptr<Node>`. A `weak_ptr` does not contribute to the strong reference count, breaking the cycle. When `a` goes out of scope, `b->prev` (now a `weak_ptr`) does not prevent `a`'s count from reaching zero."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-smart-pointer-choice",
+      "sectionId": "s-patterns",
+      "prompt": "Without looking at the lesson, explain when you would choose `unique_ptr`, `shared_ptr`, `weak_ptr`, and a raw pointer. For each, give a one-sentence rule and one concrete example from a real system.",
+      "referenceAnswer": "`unique_ptr`: single owner, the default choice. Example: a factory function returning a newly created object \u2014 the caller owns it exclusively.\n\n`shared_ptr`: multiple owners whose lifetimes are independent. Example: a cache entry that might be referenced by multiple in-flight requests; the entry lives until the last request finishes.\n\n`weak_ptr`: observer that needs to check whether the object is still alive. Example: a GUI component holding a reference to a data model that might be destroyed on another thread \u2014 `weak_ptr::lock()` returns `nullptr` if the model is gone.\n\nRaw pointer (non-owning): a function parameter or local variable that borrows but does not own. Example: a sort function taking a raw pointer to an array \u2014 the caller owns the array and guarantees it outlives the call."
+    },
+    {
+      "id": "ar-raii-class",
+      "sectionId": "s-raii",
+      "prompt": "Design a simple RAII wrapper class for a POSIX file descriptor. Show the constructor, destructor, deleted copy operations, and move operations. Explain what happens if an exception is thrown between opening and closing the file.",
+      "referenceAnswer": "```cpp\nclass FileHandle {\n    int fd_;\npublic:\n    explicit FileHandle(const char* path)\n        : fd_(open(path, O_RDONLY)) {\n        if (fd_ == -1) throw std::runtime_error(\"open failed\");\n    }\n    ~FileHandle() { if (fd_ != -1) close(fd_); }\n\n    FileHandle(const FileHandle&) = delete;\n    FileHandle& operator=(const FileHandle&) = delete;\n\n    FileHandle(FileHandle&& other) noexcept : fd_(other.fd_) {\n        other.fd_ = -1;\n    }\n    FileHandle& operator=(FileHandle&& other) noexcept {\n        if (this != &other) { if (fd_ != -1) close(fd_); fd_ = other.fd_; other.fd_ = -1; }\n        return *this;\n    }\n\n    int get() const { return fd_; }\n};\n```\nIf an exception is thrown after the `FileHandle` is constructed, stack unwinding calls the destructor, which closes the file descriptor. No explicit cleanup is needed. This is the core value of RAII: resources are automatically released regardless of how the scope is exited."
+    },
+    {
+      "id": "ar-explain-control-block",
+      "sectionId": "s-shared",
+      "prompt": "Draw or describe the memory layout of a `shared_ptr` created via `make_shared`. What fields does the control block contain? What happens to the control block when the last `shared_ptr` is destroyed but a `weak_ptr` still exists?",
+      "referenceAnswer": "A `make_shared<T>` allocates a single block containing:\n1. The control block: strong reference count, weak reference count, deleter (or default delete), allocator.\n2. The managed `T` object (placed immediately after the control block in the same allocation).\n\nThe `shared_ptr` itself is two pointers: one to the managed object, one to the control block.\n\nWhen the last `shared_ptr` is destroyed (strong count \u2192 0), the managed object's destructor is called, but the memory is NOT freed because the control block and object share the same allocation. The control block (and the object's memory) is freed only when the weak count also reaches 0. This is the trade-off of `make_shared`: single allocation improves performance but delays memory reclamation when `weak_ptr` instances outlive all `shared_ptr` instances."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "cpp-value-categories",
+    "cpp-object-lifetime",
+    "cpp-move-semantics"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Stroustrup, Bjarne. The C++ Programming Language, 4th ed. Addison-Wesley, 2013. \u00a75.2: Resource Management, \u00a734.3: Smart Pointers.",
+    "Meyers, Scott. Effective Modern C++. O'Reilly, 2014. Items 18\u201322: Smart Pointers.",
+    "ISO/IEC 14882:2020 (C++20 Standard). \u00a720.11: Smart Pointers.",
+    "https://en.cppreference.com/w/cpp/memory/unique_ptr",
+    "https://en.cppreference.com/w/cpp/memory/shared_ptr"
+  ]
+}

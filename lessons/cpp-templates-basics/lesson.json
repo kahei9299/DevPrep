@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "id": "cpp-templates-basics",
+  "title": "Function and Class Templates",
+  "difficulty": "intermediate",
+  "domain": "cpp-quant",
+  "topic": "Templates and Type Traits",
+  "tags": [
+    "template",
+    "template-specialization",
+    "template-deduction"
+  ],
+  "sections": [
+    {
+      "id": "s-function",
+      "title": "Function Templates"
+    },
+    {
+      "id": "s-class",
+      "title": "Class Templates"
+    },
+    {
+      "id": "s-specialization",
+      "title": "Template Specialization"
+    },
+    {
+      "id": "s-deduction",
+      "title": "Template Argument Deduction"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Patterns"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-instantiation",
+      "sectionId": "s-function",
+      "type": "mcq",
+      "stem": "When is a function template instantiated by the compiler?",
+      "options": [
+        "When the template is defined, once per translation unit",
+        "At link time, when the linker resolves all template references across translation units",
+        "When the template is called with a specific set of template arguments, generating a concrete function for those arguments",
+        "Only when explicitly instantiated with the `template` keyword"
+      ],
+      "correctIndex": 2,
+      "explanation": "A function template is a blueprint. The compiler generates (instantiates) a concrete function when the template is called with specific arguments or explicitly instantiated. Each unique set of template arguments produces a separate instantiation. This happens at compile time, not link time \u2014 which is why the template definition must be visible in the translation unit that uses it."
+    },
+    {
+      "id": "q-output-max",
+      "sectionId": "s-function",
+      "type": "code-output",
+      "stem": "What does this C++20 program output?\n\n```cpp\n#include <iostream>\n\ntemplate <typename T>\nT myMax(T a, T b) { return (a > b) ? a : b; }\n\nint main() {\n    std::cout << myMax(3, 7) << ' ';\n    std::cout << myMax(3.14, 2.71) << ' ';\n    std::cout << myMax<int>(3.9, 2.1) << '\\n';\n}\n```",
+      "options": [
+        "Compilation error: ambiguous call",
+        "7 3.14 3.9",
+        "7 3.14 4",
+        "7 3.14 3"
+      ],
+      "correctIndex": 3,
+      "explanation": "The first call deduces T=int, returning 7. The second deduces T=double, returning 3.14. The third explicitly specifies T=int, so both arguments are converted to int (3.9\u21923, 2.1\u21922 by truncation), and myMax returns 3. No rounding occurs \u2014 floating-to-integer conversion truncates toward zero."
+    },
+    {
+      "id": "q-dependent-name",
+      "sectionId": "s-class",
+      "type": "debug",
+      "stem": "This class template fails to compile. What is the fix?\n\n```cpp\ntemplate <typename T>\nstruct Container {\n    using value_type = T;\n};\n\ntemplate <typename T>\nvoid print_type() {\n    Container<T>::value_type val{};\n    // use val...\n}\n```",
+      "options": [
+        "Add `typename` before `Container<T>::value_type` \u2014 the compiler cannot know it names a type until T is substituted",
+        "Replace `value_type` with `T` directly since the type alias is redundant",
+        "Add `template` before `Container<T>` to indicate it is a template",
+        "Move the `using` declaration outside the struct to file scope"
+      ],
+      "correctIndex": 0,
+      "explanation": "In a template context, `Container<T>::value_type` is a dependent name \u2014 its meaning depends on T. The compiler assumes dependent names are values by default, not types. The `typename` keyword tells the compiler to treat it as a type: `typename Container<T>::value_type val{};`. This is one of the most common template compilation errors. C++20 relaxes this requirement in some contexts but the explicit `typename` remains necessary in many cases and is always correct."
+    },
+    {
+      "id": "q-partial-spec",
+      "sectionId": "s-specialization",
+      "type": "mcq",
+      "stem": "Which statement about C++ template specialization is correct?",
+      "options": [
+        "Function templates support partial specialization, but class templates do not",
+        "Neither function nor class templates support partial specialization; only full specialization is allowed",
+        "Both function and class templates support partial specialization",
+        "Class templates support partial specialization; function templates do not \u2014 use overloading instead"
+      ],
+      "correctIndex": 3,
+      "explanation": "Only class templates (and variable templates, since C++14) support partial specialization. Function templates cannot be partially specialized \u2014 the standard does not define the syntax. The idiomatic alternative is function overloading, which achieves the same effect. Full (explicit) specialization is available for both class and function templates, but function template specialization interacts poorly with overload resolution and is generally discouraged in favor of overloads."
+    },
+    {
+      "id": "q-output-spec",
+      "sectionId": "s-specialization",
+      "type": "code-output",
+      "stem": "What does this program output?\n\n```cpp\n#include <iostream>\n\ntemplate <typename T>\nstruct Traits { static const char* name() { return \"general\"; } };\n\ntemplate <>\nstruct Traits<int> { static const char* name() { return \"int\"; } };\n\ntemplate <typename T>\nstruct Traits<T*> { static const char* name() { return \"pointer\"; } };\n\nint main() {\n    std::cout << Traits<double>::name() << ' ';\n    std::cout << Traits<int>::name() << ' ';\n    std::cout << Traits<int*>::name() << '\\n';\n}\n```",
+      "options": [
+        "general int general",
+        "general int pointer",
+        "general general pointer",
+        "Compilation error: ambiguous specialization for int*"
+      ],
+      "correctIndex": 1,
+      "explanation": "Traits<double> matches the primary (general) template. Traits<int> matches the full specialization (\"int\"). Traits<int*> matches the partial specialization for T* (with T=int), which is more specialized than the primary template. There is no ambiguity because the full specialization for int does not apply to int*, and the partial specialization for T* is a better match than the primary template. The compiler selects the most specialized match."
+    },
+    {
+      "id": "q-ctad",
+      "sectionId": "s-deduction",
+      "type": "mcq",
+      "stem": "Class Template Argument Deduction (CTAD), introduced in C++17, allows writing `std::pair p{1, 2.0};` instead of `std::pair<int, double> p{1, 2.0};`. Which statement about CTAD is correct?",
+      "options": [
+        "CTAD deduces template arguments at link time by inspecting all uses across translation units",
+        "CTAD uses constructor arguments to deduce class template parameters; user-defined deduction guides can customize the deduction when constructors alone are insufficient",
+        "CTAD only works for standard library types; user-defined class templates require explicit arguments",
+        "CTAD makes all class template parameters optional \u2014 the compiler always deduces them from context"
+      ],
+      "correctIndex": 1,
+      "explanation": "CTAD deduces class template parameters from constructor arguments at the point of declaration. The compiler generates implicit deduction guides from constructors, and programmers can write explicit deduction guides for cases where implicit deduction does not produce the desired result \u2014 for example, deducing `std::vector<const char*>` from a string literal argument instead of the default. CTAD only applies when no template arguments are provided; partial specification still requires explicit arguments."
+    },
+    {
+      "id": "q-debug-sep",
+      "sectionId": "s-interview",
+      "type": "debug",
+      "stem": "A developer separates a template into a header and source file:\n\n```cpp\n// math.h\ntemplate <typename T>\nT square(T x);\n\n// math.cpp\n#include \"math.h\"\ntemplate <typename T>\nT square(T x) { return x * x; }\n\n// main.cpp\n#include \"math.h\"\nint main() { return square(5); }\n```\n\nThe program compiles each file successfully but fails at link time. What is the cause?",
+      "options": [
+        "The function should be declared `inline` to allow multiple definitions across TUs",
+        "The `#include` guard is missing from math.h, causing a duplicate definition",
+        "The template definition in math.cpp is not visible when main.cpp is compiled, so the compiler cannot instantiate `square<int>` \u2014 template definitions must be in headers or explicitly instantiated",
+        "Template functions cannot return by value \u2014 they must return by reference"
+      ],
+      "correctIndex": 2,
+      "explanation": "When compiling main.cpp, the compiler sees only the declaration of `square` (from math.h) but not the definition (in math.cpp). Without the definition, it cannot instantiate `square<int>`. When compiling math.cpp, the compiler sees the definition but no call with T=int, so it does not instantiate it. The linker then cannot find `square<int>`. Solutions: (1) put the definition in the header, (2) add `template int square<int>(int);` as an explicit instantiation in math.cpp, or (3) in C++20, use modules with `export template`."
+    },
+    {
+      "id": "q-overload-vs-spec",
+      "sectionId": "s-interview",
+      "type": "code-output",
+      "stem": "What does this program output?\n\n```cpp\n#include <iostream>\n\ntemplate <typename T>\nvoid f(T)    { std::cout << \"A\"; }\n\ntemplate <>\nvoid f(int*) { std::cout << \"B\"; }\n\ntemplate <typename T>\nvoid f(T*)   { std::cout << \"C\"; }\n\nint main() {\n    int x = 0;\n    f(&x);\n}\n```",
+      "options": [
+        "C \u2014 the overload f(T*) is selected; the specialization of f(T) for int* is not considered because overload resolution picks base templates first",
+        "B \u2014 the explicit specialization f(int*) is an exact match",
+        "A \u2014 the primary template f(T) with T=int* is the best match",
+        "Compilation error: ambiguous between the specialization and the overload"
+      ],
+      "correctIndex": 0,
+      "explanation": "This is a classic C++ interview question (Herb Sutter's \"Why Not Specialize Function Templates?\"). Overload resolution considers only primary function templates and non-template functions \u2014 it does not see specializations. Step 1: overload resolution picks between f(T) [with T=int*] and f(T*) [with T=int]. f(T*) is more specialized, so it wins. Step 2: the compiler checks if the chosen base template (f(T*)) has any specializations for T=int \u2014 it does not. The specialization `f<>(int*)` belongs to f(T), not f(T*). Result: f(T*) is called, printing \"C\". This is why function template overloading is preferred over specialization."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-explain-instantiation",
+      "sectionId": "s-function",
+      "prompt": "Explain the C++ template compilation model as if in an interview. Cover: when instantiation happens, why definitions must be in headers, what explicit instantiation is, and how this differs from Java/C# generics.",
+      "referenceAnswer": "C++ templates are compiled in two phases. Phase 1 (definition): the compiler parses the template for syntax errors and checks non-dependent names. Phase 2 (instantiation): when the template is used with concrete arguments, the compiler substitutes the arguments and compiles the resulting code \u2014 generating a separate function/class for each unique set of arguments. This requires the full definition to be visible at the point of use, which is why template definitions typically go in headers. Explicit instantiation (`template int square<int>(int);`) forces the compiler to generate a specific instantiation in one TU, allowing the definition to stay in a .cpp file. Java generics use type erasure \u2014 one implementation serves all types, with casts inserted by the compiler. C# reified generics generate specialized code at JIT time. C++ templates generate specialized code at compile time, which enables optimizations (inlining, constant propagation) but increases compile time and binary size."
+    },
+    {
+      "id": "ar-write-container",
+      "sectionId": "s-class",
+      "prompt": "Without looking at the lesson, write a minimal class template `Stack<T>` with push, pop, top, and empty methods, using an `std::vector<T>` internally. Then write a full specialization `Stack<bool>` that uses a `std::vector<uint8_t>` to pack booleans, 8 per byte.",
+      "referenceAnswer": "Primary template:\n```cpp\ntemplate <typename T>\nclass Stack {\n    std::vector<T> data;\npublic:\n    void push(const T& val) { data.push_back(val); }\n    void pop() { data.pop_back(); }\n    const T& top() const { return data.back(); }\n    bool empty() const { return data.empty(); }\n};\n```\nFull specialization for bool:\n```cpp\ntemplate <>\nclass Stack<bool> {\n    std::vector<uint8_t> data;\n    size_t count = 0;\npublic:\n    void push(bool val) {\n        if (count % 8 == 0) data.push_back(0);\n        if (val) data[count / 8] |= (1u << (count % 8));\n        ++count;\n    }\n    void pop() { --count; if (count % 8 == 0) data.pop_back(); }\n    bool top() const { return (data[count / 8 - (count % 8 == 0)] >> ((count - 1) % 8)) & 1; }\n    bool empty() const { return count == 0; }\n};\n```\nThis mirrors the motivation behind `std::vector<bool>` specialization (which is widely regarded as a design mistake because it breaks reference semantics)."
+    },
+    {
+      "id": "ar-overload-vs-spec",
+      "sectionId": "s-specialization",
+      "prompt": "Explain why Herb Sutter recommends function template overloading over specialization. Give a concrete example where specialization produces a surprising result.",
+      "referenceAnswer": "Overload resolution in C++ considers only base (primary) function templates and non-template functions \u2014 it never directly considers function template specializations. After selecting the best base template, the compiler checks whether that base template has a matching specialization. This two-step process means a specialization of template A can be silently bypassed if template B (a different overload) is a better match. Example: `template<class T> void f(T)` with specialization `template<> void f<int*>(int*)`, plus overload `template<class T> void f(T*)`. Calling f with an `int*` selects the f(T*) overload (more specialized base template), ignoring the f(T) specialization for int*. The fix: use a plain overload `void f(int*)` or `template<class T> void f(T*)` with its own specialization, rather than specializing the less-specific base template."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "cpp-static-dynamic-polymorphism"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Stroustrup, Bjarne. The C++ Programming Language, 4th ed. Addison-Wesley, 2013. Chapters 23\u201326.",
+    "Vandevoorde, Josuttis, Gregor. C++ Templates: The Complete Guide, 2nd ed. Addison-Wesley, 2017.",
+    "Sutter, Herb. Why Not Specialize Function Templates? C/C++ Users Journal, 2001.",
+    "https://en.cppreference.com/w/cpp/language/templates",
+    "https://en.cppreference.com/w/cpp/language/class_template_argument_deduction"
+  ]
+}

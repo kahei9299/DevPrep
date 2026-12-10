@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "id": "cpp-value-categories",
+  "title": "Value Categories: lvalue, rvalue, and xvalue",
+  "difficulty": "beginner",
+  "domain": "cpp-quant",
+  "topic": "Value Categories and Move Semantics",
+  "tags": [
+    "value-category",
+    "lvalue",
+    "rvalue",
+    "xvalue",
+    "reference"
+  ],
+  "sections": [
+    {
+      "id": "s-taxonomy",
+      "title": "The Value Category Taxonomy"
+    },
+    {
+      "id": "s-binding",
+      "title": "Reference Binding Rules"
+    },
+    {
+      "id": "s-move-cast",
+      "title": "std::move Is Just a Cast"
+    },
+    {
+      "id": "s-decltype",
+      "title": "decltype and Value Categories"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Patterns"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-named-rvalue-ref",
+      "sectionId": "s-taxonomy",
+      "type": "mcq",
+      "stem": "Given `void f(std::string&& s)`, what is the value category of the expression `s` inside the body of `f`?",
+      "options": [
+        "rvalue, because the parameter type is an rvalue reference",
+        "lvalue, because `s` is a named variable regardless of its declared type",
+        "xvalue, because rvalue references always produce xvalues",
+        "prvalue, because the argument was a temporary"
+      ],
+      "correctIndex": 1,
+      "explanation": "A named variable is always an lvalue, even when its type is an rvalue reference. The parameter `s` has a name and an address \u2014 it satisfies the definition of an lvalue. This is one of the most common misconceptions in C++: the type of a variable (rvalue reference) is distinct from the value category of the expression that names it (lvalue). To treat `s` as an rvalue for the purpose of moving, an explicit cast via `std::move(s)` is required."
+    },
+    {
+      "id": "q-category-classify",
+      "sectionId": "s-taxonomy",
+      "type": "mcq",
+      "stem": "Classify the expression `std::string(\"hello\")` (a constructor call producing a temporary).",
+      "options": [
+        "lvalue \u2014 it creates an object",
+        "xvalue \u2014 it is the result of a cast",
+        "prvalue \u2014 it is a temporary with no identity, eligible for materialisation",
+        "glvalue \u2014 it has identity because the constructor runs"
+      ],
+      "correctIndex": 2,
+      "explanation": "A constructor call that produces a temporary (not bound to a name) is a prvalue. It has no identity \u2014 there is no way to take its address. Under C++17 mandatory copy elision, a prvalue is not an object until it is materialised (e.g., bound to a reference or used to initialise a named variable). The key distinction: prvalues initialise, xvalues denote objects whose resources may be reclaimed."
+    },
+    {
+      "id": "q-binding-rules",
+      "sectionId": "s-binding",
+      "type": "code-output",
+      "stem": "What does this C++20 program print? Assume a standard-conforming compiler.\n\n```cpp\n#include <iostream>\n\nvoid f(int&)       { std::cout << \"L\"; }\nvoid f(const int&) { std::cout << \"CL\"; }\nvoid f(int&&)      { std::cout << \"R\"; }\n\nint main() {\n    int x = 1;\n    f(x);\n    f(42);\n    const int y = 2;\n    f(y);\n}\n```",
+      "options": [
+        "LRL",
+        "LCLCL",
+        "CLRCL",
+        "LRCL"
+      ],
+      "correctIndex": 3,
+      "explanation": "`f(x)`: `x` is a non-const lvalue \u2192 binds to `int&` \u2192 prints `L`. `f(42)`: `42` is a prvalue \u2192 binds to `int&&` (preferred over `const int&`) \u2192 prints `R`. `f(y)`: `y` is a const lvalue \u2192 cannot bind to `int&` or `int&&`, binds to `const int&` \u2192 prints `CL`. Overload resolution prefers the most specific reference type: lvalue ref for lvalues, rvalue ref for rvalues, const lvalue ref as the universal fallback."
+    },
+    {
+      "id": "q-lifetime-extension",
+      "sectionId": "s-binding",
+      "type": "ub",
+      "stem": "Which line, if any, produces undefined behaviour in this C++20 code?\n\n```cpp\n#include <string>\n\nconst std::string& r1 = std::string(\"a\");   // line 1\nstd::string&& r2 = std::string(\"b\");        // line 2\nconst std::string& r3 = std::move(r2);      // line 3\n// ... use r1, r2, r3 later in the same scope\n```",
+      "options": [
+        "Line 3 \u2014 binding a const lvalue reference to an xvalue does not extend lifetime; `r3` dangles because the temporary is already bound to `r2`",
+        "Line 1 \u2014 binding a const reference to a temporary extends its lifetime; no UB on any line",
+        "Line 2 \u2014 binding an rvalue reference to a prvalue is ill-formed",
+        "All three lines are well-defined; each reference extends the temporary's lifetime"
+      ],
+      "correctIndex": 1,
+      "explanation": "Line 1: binding `const std::string&` to a prvalue extends the temporary's lifetime to match `r1`'s scope \u2014 well-defined. Line 2: binding `std::string&&` to a prvalue also extends lifetime \u2014 well-defined. Line 3: `std::move(r2)` is an xvalue referring to the object already owned by `r2`. The object's lifetime is governed by `r2`, not by `r3`. As long as `r2` is still in scope when `r3` is used, there is no dangling. All three lines are well-defined. The critical rule: lifetime extension occurs only when a reference is directly bound to a prvalue (temporary materialisation). Binding to an xvalue (line 3) does not trigger lifetime extension \u2014 it merely creates an alias for an existing object. Critically, r3 does not independently extend the temporary's lifetime \u2014 binding a const lvalue reference to an xvalue does not trigger lifetime extension per [class.temporary]/6. However, the object remains alive because r2's binding already extended it. If r2 were to go out of scope before r3, r3 would dangle."
+    },
+    {
+      "id": "q-move-is-cast",
+      "sectionId": "s-move-cast",
+      "type": "mcq",
+      "stem": "What does `std::move(x)` do at runtime?",
+      "options": [
+        "Nothing \u2014 `std::move` is a compile-time cast to `T&&` that enables the compiler to select move overloads; the cast itself has no inherent runtime cost, though the resulting move operation does",
+        "Transfers ownership of `x`'s resources to the caller and leaves `x` in a null state",
+        "Calls the move constructor of `x`'s type",
+        "Marks `x` as invalid so subsequent reads trigger undefined behaviour"
+      ],
+      "correctIndex": 0,
+      "explanation": "`std::move` is equivalent to `static_cast<std::remove_reference_t<T>&&>(x)`. It produces an xvalue expression referencing the same object. No resources are transferred, no constructors are called, and no machine code is generated beyond what the surrounding context requires. The actual move happens when the xvalue is consumed \u2014 for example, as an argument to a move constructor or move assignment operator. After such consumption, the moved-from object is in a valid but unspecified state (for standard library types). `std::move` itself changes nothing about the object."
+    },
+    {
+      "id": "q-decltype-paren",
+      "sectionId": "s-decltype",
+      "type": "code-output",
+      "stem": "What are the types of `a` and `b` in this C++20 code?\n\n```cpp\nint x = 0;\ndecltype(x)   a = x;   // type of a?\ndecltype((x)) b = x;   // type of b?\n```",
+      "options": [
+        "`a` is `int`, `b` is `int&`",
+        "`a` is `int&`, `b` is `int`",
+        "Both are `int`",
+        "Both are `int&`"
+      ],
+      "correctIndex": 0,
+      "explanation": "`decltype(x)` where `x` is an unparenthesised id-expression yields the declared type of `x`, which is `int`. `decltype((x))` where `(x)` is a parenthesised expression yields a type reflecting the value category of the expression: `(x)` is an lvalue of type `int`, so `decltype((x))` is `int&`. This is a deliberately designed distinction in the standard \u2014 parentheses change `decltype` from \"declared type\" mode to \"expression category\" mode. This is a frequent interview and exam question."
+    },
+    {
+      "id": "q-xvalue-identification",
+      "sectionId": "s-move-cast",
+      "type": "mcq",
+      "stem": "Which of these expressions is an xvalue?\n\n```cpp\nstd::string s = \"hello\";\n```\n\n(A) `s`\n(B) `std::string(\"world\")`\n(C) `std::move(s)`\n(D) `\"hello\"`",
+      "options": [
+        "`s` \u2014 it names a variable",
+        "`std::string(\"world\")` \u2014 it creates a temporary",
+        "`std::move(s)` \u2014 it casts `s` to an rvalue reference, producing an expression with identity that is expiring",
+        "`\"hello\"` \u2014 string literals are special"
+      ],
+      "correctIndex": 2,
+      "explanation": "`s` is an lvalue (named variable). `std::string(\"world\")` is a prvalue (temporary without identity). `std::move(s)` produces an xvalue: it has identity (it refers to the object `s`) and is treated as expiring (eligible for resource theft). `\"hello\"` is an lvalue (string literals have static storage duration and an address). An xvalue is the result of a cast to rvalue reference, a call returning `T&&`, or member access on an rvalue \u2014 expressions that identify an object whose resources can be reclaimed."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-taxonomy-diagram",
+      "sectionId": "s-taxonomy",
+      "prompt": "Draw the C++ value category taxonomy from memory. For each category (lvalue, prvalue, xvalue, glvalue, rvalue), state its two properties (has identity? can be moved from?) and give one concrete expression example.",
+      "referenceAnswer": "```\n         expression\n        /         \\\n     glvalue     rvalue\n    /      \\    /     \\\n lvalue   xvalue   prvalue\n```\n\n- **lvalue** \u2014 has identity, cannot be implicitly moved. Example: a named variable `int x`; the expression `x`.\n- **prvalue** \u2014 no identity, can be moved (initialises). Example: `42`, `std::string(\"hi\")`, `x + 1`.\n- **xvalue** \u2014 has identity, can be moved (eXpiring). Example: `std::move(x)`, `static_cast<std::string&&>(s)`.\n- **glvalue** \u2014 union of lvalue and xvalue. \"Has identity.\"\n- **rvalue** \u2014 union of xvalue and prvalue. \"Can be moved from.\"\n\nThe two orthogonal properties: identity (can you take its address / does it denote a specific object?) and movability (is it safe to steal its resources?)."
+    },
+    {
+      "id": "ar-explain-binding",
+      "sectionId": "s-binding",
+      "prompt": "Explain to an interviewer why `const T&` can bind to rvalues but `T&` cannot. What problem would it cause if non-const lvalue references could bind to temporaries?",
+      "referenceAnswer": "A non-const lvalue reference implies the caller intends to modify the object through the reference. If `T&` could bind to a temporary, any modification would be silently discarded when the temporary is destroyed at the end of the full expression \u2014 a silent bug. The C++ standard prevents this by requiring that non-const lvalue references bind only to lvalues. `const T&` does not have this problem because no modification is possible through a const reference. Additionally, `const T&` lifetime-extends the temporary to match the reference's scope, making it safe to read. This is why pre-C++11 code uses `const std::string&` as the universal \"accept anything\" parameter type \u2014 it binds to lvalues, const lvalues, and rvalues (temporaries)."
+    },
+    {
+      "id": "ar-move-quiz",
+      "sectionId": "s-move-cast",
+      "prompt": "A colleague writes: `std::vector<int> v2 = std::move(v1); // v1 is now empty`. Is this guaranteed by the standard? Explain what `std::move` does and what guarantees the standard provides about moved-from standard library objects.",
+      "referenceAnswer": "`std::move(v1)` casts `v1` to an rvalue reference (`std::vector<int>&&`). This enables the move constructor of `std::vector` to be selected. The move constructor transfers ownership of `v1`'s heap allocation to `v2`. After the move, `v1` is in a \"valid but unspecified\" state \u2014 this is the guarantee the standard provides for all standard library types ([lib.types.movedfrom]). For `std::vector` specifically, the standard guarantees the moved-from vector is empty (Table 90, move constructor postcondition). But this is specific to `vector` \u2014 for user-defined types, the moved-from state depends entirely on the author's implementation. The standard only requires that destructors and assignment operators work correctly on moved-from objects."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "cpp-pointers-references-const",
+    "cpp-move-semantics"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Stroustrup, Bjarne. The C++ Programming Language, 4th ed. Addison-Wesley, 2013. \u00a76.4: Value Categories.",
+    "Meyers, Scott. Effective Modern C++. O'Reilly, 2014. Item 1 (template type deduction) and Item 23 (std::move and std::forward).",
+    "ISO/IEC 14882:2020 (C++20 Standard), \u00a77.2.1: Value category.",
+    "https://en.cppreference.com/w/cpp/language/value_category"
+  ]
+}
