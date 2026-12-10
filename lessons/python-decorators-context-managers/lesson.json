@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "id": "python-decorators-context-managers",
+  "title": "Decorators and Context Managers",
+  "difficulty": "intermediate",
+  "domain": "python-quant",
+  "topic": "Core Language Patterns",
+  "tags": [
+    "python",
+    "decorator",
+    "context-manager",
+    "functools"
+  ],
+  "sections": [
+    {
+      "id": "s-first-class",
+      "title": "Functions as First-Class Objects"
+    },
+    {
+      "id": "s-decorators",
+      "title": "Decorator Patterns"
+    },
+    {
+      "id": "s-functools",
+      "title": "functools Essentials"
+    },
+    {
+      "id": "s-context-protocol",
+      "title": "The Context Manager Protocol"
+    },
+    {
+      "id": "s-contextlib",
+      "title": "contextlib Utilities"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Patterns"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-closure-binding",
+      "sectionId": "s-first-class",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\ndef make_adders():\n    adders = []\n    for i in range(3):\n        adders.append(lambda x: x + i)\n    return adders\n\nfns = make_adders()\nprint(fns[0](10), fns[1](10), fns[2](10))\n```",
+      "options": [
+        "10 11 12",
+        "12 12 12",
+        "12 11 10",
+        "0 1 2"
+      ],
+      "correctIndex": 1,
+      "explanation": "The lambda captures the variable `i` by reference (late binding), not its value at creation time. After the loop, `i` is 2 for all three lambdas. Each returns `10 + 2 = 12`. The fix is `lambda x, i=i: x + i` to capture by value via a default argument."
+    },
+    {
+      "id": "q-stacked-decorators",
+      "sectionId": "s-decorators",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\ndef deco_a(func):\n    def wrapper(*args, **kwargs):\n        print('A', end=' ')\n        return func(*args, **kwargs)\n    return wrapper\n\ndef deco_b(func):\n    def wrapper(*args, **kwargs):\n        print('B', end=' ')\n        return func(*args, **kwargs)\n    return wrapper\n\n@deco_a\n@deco_b\ndef greet():\n    print('hello')\n\ngreet()\n```",
+      "options": [
+        "B A hello",
+        "A hello B",
+        "A B hello",
+        "hello A B"
+      ],
+      "correctIndex": 2,
+      "explanation": "Stacked decorators apply bottom-up: `greet = deco_a(deco_b(greet))`. When called, `deco_a`'s wrapper runs first (prints 'A'), then calls `deco_b`'s wrapper (prints 'B'), which calls the original `greet` (prints 'hello'). The outermost decorator runs first at call time."
+    },
+    {
+      "id": "q-wraps-effect",
+      "sectionId": "s-functools",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\nimport functools\n\ndef my_deco(func):\n    @functools.wraps(func)\n    def wrapper(*args, **kwargs):\n        return func(*args, **kwargs)\n    return wrapper\n\n@my_deco\ndef add(a, b):\n    \"\"\"Add two numbers.\"\"\"\n    return a + b\n\nprint(add.__name__, add.__doc__)\n```",
+      "options": [
+        "wrapper None",
+        "add Add two numbers.",
+        "add None",
+        "wrapper Add two numbers."
+      ],
+      "correctIndex": 1,
+      "explanation": "`functools.wraps(func)` copies `__name__`, `__doc__`, `__module__`, `__qualname__`, `__dict__`, and `__wrapped__` from the original function to the wrapper. Without it, the wrapper's own `__name__` ('wrapper') and `__doc__` (None) would be returned."
+    },
+    {
+      "id": "q-lru-cache-mutable",
+      "sectionId": "s-functools",
+      "type": "debug",
+      "stem": "A developer writes a cached function. What is the bug?\n\n```python\nimport functools\n\n@functools.lru_cache(maxsize=128)\ndef get_items(filters):\n    # filters is a dict like {'category': 'books', 'in_stock': True}\n    return expensive_db_query(filters)\n```",
+      "options": [
+        "lru_cache requires arguments to be hashable; dict is not hashable, so this raises TypeError at call time",
+        "maxsize=128 is too small and will cause cache thrashing",
+        "lru_cache does not work with keyword arguments",
+        "The return value from expensive_db_query might be mutable, invalidating the cache"
+      ],
+      "correctIndex": 0,
+      "explanation": "`functools.lru_cache` stores arguments as dictionary keys internally, which requires all arguments to be hashable. Python dicts are unhashable (`TypeError: unhashable type: 'dict'`). The fix is to convert the dict to a frozenset of items: `get_items(frozenset(filters.items()))`, or use a hashable namedtuple."
+    },
+    {
+      "id": "q-context-exit",
+      "sectionId": "s-context-protocol",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\nclass MyCM:\n    def __enter__(self):\n        print('enter', end=' ')\n        return self\n    def __exit__(self, exc_type, exc_val, exc_tb):\n        print('exit', end=' ')\n        return True\n\ntry:\n    with MyCM():\n        print('body', end=' ')\n        raise ValueError('oops')\n    print('after-with', end=' ')\nexcept ValueError:\n    print('caught', end=' ')\nprint('done')\n```",
+      "options": [
+        "enter body exit caught done",
+        "enter body caught done",
+        "enter body exit done",
+        "enter body exit after-with done"
+      ],
+      "correctIndex": 3,
+      "explanation": "`__exit__` returns `True`, which suppresses the exception. Execution continues after the `with` block normally, printing 'after-with'. The `except` clause is never reached because the exception was suppressed inside the `with` block. If `__exit__` returned `False` (or `None`), the exception would propagate to the `except` clause."
+    },
+    {
+      "id": "q-contextlib-gen",
+      "sectionId": "s-contextlib",
+      "type": "mcq",
+      "stem": "When using `@contextlib.contextmanager`, what happens if the decorated generator function does not have a `try/finally` around its `yield` and the body of the `with` block raises an exception?",
+      "options": [
+        "The exception propagates normally; cleanup code after `yield` does not run",
+        "contextlib automatically catches all exceptions, so cleanup always runs",
+        "The generator receives a GeneratorExit and cleanup runs via the generator's own finalization",
+        "A RuntimeError is raised because contextmanager requires exactly one yield in a try/finally"
+      ],
+      "correctIndex": 0,
+      "explanation": "With `@contextlib.contextmanager`, an exception in the `with` body is thrown into the generator at the `yield` point. If the generator does not catch it (no `try/finally` or `try/except`), the exception propagates and any cleanup code after `yield` is skipped. This is why the documentation recommends wrapping `yield` in `try/finally` for reliable cleanup."
+    },
+    {
+      "id": "q-decorator-no-wraps",
+      "sectionId": "s-interview",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\ndef trace(func):\n    def wrapper(*args, **kwargs):\n        return func(*args, **kwargs)\n    return wrapper\n\n@trace\ndef compute(x):\n    \"\"\"Double x.\"\"\"\n    return x * 2\n\nprint(compute.__name__)\nprint(hasattr(compute, '__wrapped__'))\n```",
+      "options": [
+        "compute\nTrue",
+        "compute\nFalse",
+        "wrapper\nFalse",
+        "wrapper\nTrue"
+      ],
+      "correctIndex": 2,
+      "explanation": "Without `functools.wraps`, the decorator replaces the function with `wrapper`. `compute.__name__` is `'wrapper'`, not `'compute'`. The `__wrapped__` attribute is only set by `functools.wraps`. This breaks introspection, help(), and debugging tools that rely on `__name__`."
+    },
+    {
+      "id": "q-scenario-resource",
+      "sectionId": "s-interview",
+      "type": "scenario",
+      "stem": "A trading system acquires a lock on a shared order book, processes an order, then releases the lock. The current code uses a manual try/finally pattern:\n\n```python\nlock = acquire_order_book_lock(symbol)\ntry:\n    process_order(order)\nfinally:\n    release_order_book_lock(lock)\n```\n\nThis pattern is repeated in 15 places across the codebase. A junior developer proposes wrapping it in a function that takes a callback. A senior developer suggests a context manager instead. Which approach is better and why?",
+      "options": [
+        "Context manager: the with statement guarantees cleanup even on exceptions, makes the lock scope visually clear, and avoids callback indentation",
+        "Callback wrapper: simpler implementation, no need to understand the context manager protocol, and equally safe",
+        "Neither: the existing try/finally is already the clearest pattern for resource management",
+        "Context manager: but only because Python's garbage collector cannot reliably finalize lock objects"
+      ],
+      "correctIndex": 0,
+      "explanation": "A context manager is the idiomatic Python solution. The `with` statement guarantees `__exit__` runs on any exit path (normal return, exception, even if `process_order` calls `sys.exit`). It makes the lock scope visually obvious (indentation = locked region), eliminates the risk of forgetting the `finally` clause, and avoids the callback indentation problem. Both callback and context manager provide cleanup safety, but the context manager is the standard Python pattern that every developer recognizes."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-write-decorator",
+      "sectionId": "s-decorators",
+      "prompt": "Without looking at the lesson, write a decorator `@retry(max_attempts=3)` that retries a function up to `max_attempts` times if it raises an exception, with exponential backoff. Include `functools.wraps`.",
+      "referenceAnswer": "```python\nimport functools, time\n\ndef retry(max_attempts=3):\n    def decorator(func):\n        @functools.wraps(func)\n        def wrapper(*args, **kwargs):\n            for attempt in range(max_attempts):\n                try:\n                    return func(*args, **kwargs)\n                except Exception:\n                    if attempt == max_attempts - 1:\n                        raise\n                    time.sleep(2 ** attempt)\n        return wrapper\n    return decorator\n```\nKey points: three nested functions (decorator factory, decorator, wrapper), `functools.wraps` preserves metadata, re-raise on final attempt, exponential backoff with `2 ** attempt`."
+    },
+    {
+      "id": "ar-context-manager",
+      "sectionId": "s-context-protocol",
+      "prompt": "Explain the context manager protocol. What are the two required methods, what arguments does `__exit__` receive, and what does its return value control?",
+      "referenceAnswer": "The context manager protocol requires `__enter__` and `__exit__`. `__enter__` is called when entering the `with` block; its return value is bound to the `as` variable. `__exit__(self, exc_type, exc_val, exc_tb)` is called when leaving the block. The three arguments are `None, None, None` on normal exit, or the exception info on an exception. If `__exit__` returns a truthy value, the exception is suppressed; otherwise it propagates."
+    },
+    {
+      "id": "ar-closure-fix",
+      "sectionId": "s-first-class",
+      "prompt": "Explain the late-binding closure problem in Python loops and two ways to fix it.",
+      "referenceAnswer": "When a closure captures a loop variable, it captures the variable by reference, not its value. After the loop, all closures see the final value. Fix 1: default argument `lambda x, i=i: x + i` — evaluates `i` at definition time. Fix 2: `functools.partial(func, i)` — binds the current value. The root cause is that Python closures close over variables (names), not values."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "python-iterators-generators"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "https://docs.python.org/3/reference/datamodel.html#context-managers",
+    "https://docs.python.org/3/library/functools.html",
+    "https://docs.python.org/3/library/contextlib.html",
+    "https://peps.python.org/pep-0318/ — Decorators for Functions and Methods",
+    "Ramalho, Luciano. Fluent Python, 2nd ed., Chapters 9 (Decorators and Closures) and 18 (Context Managers)."
+  ]
+}

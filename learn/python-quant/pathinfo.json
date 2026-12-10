@@ -1,0 +1,19 @@
+{
+  "id": "python-quant",
+  "title": "Python for Quantitative Development",
+  "description": "Python language internals, performance characteristics, and core libraries for quantitative developer interview preparation. Covers CPython internals, data structures, design patterns, NumPy, and pandas.",
+  "topic-order": [
+    "Performance Fundamentals",
+    "Core Language Patterns",
+    "Built-in Data Structures",
+    "NumPy Core",
+    "pandas Core"
+  ],
+  "lessons-of-topic": {
+    "Performance Fundamentals": ["python-performance-fundamentals", "python-object-semantics"],
+    "Core Language Patterns": ["python-iterators-generators", "python-decorators-context-managers"],
+    "Built-in Data Structures": ["python-data-structures-internals"],
+    "NumPy Core": ["python-numpy-arrays"],
+    "pandas Core": ["python-pandas-fundamentals"]
+  }
+}

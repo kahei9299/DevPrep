@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "id": "python-iterators-generators",
+  "title": "Iterators and Generators",
+  "difficulty": "intermediate",
+  "domain": "python-quant",
+  "topic": "Core Language Patterns",
+  "tags": [
+    "python",
+    "iterator",
+    "generator",
+    "yield",
+    "itertools"
+  ],
+  "sections": [
+    {
+      "id": "s-protocol",
+      "title": "The Iterator Protocol"
+    },
+    {
+      "id": "s-generators",
+      "title": "Generator Functions"
+    },
+    {
+      "id": "s-expressions",
+      "title": "Generator Expressions"
+    },
+    {
+      "id": "s-yield-from",
+      "title": "Delegation with yield from"
+    },
+    {
+      "id": "s-itertools",
+      "title": "The itertools Module"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Patterns"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-protocol-method",
+      "sectionId": "s-protocol",
+      "type": "mcq",
+      "stem": "Which two methods must an object implement to satisfy the iterator protocol in Python?",
+      "options": [
+        "__iter__() returning the iterator itself, and __next__() returning the next value or raising StopIteration",
+        "__iter__() returning the iterator itself, and __len__() returning the number of remaining items",
+        "__getitem__() accepting an integer index, and __len__() returning the total number of items",
+        "__iter__() returning a new iterator, and __contains__() for membership testing"
+      ],
+      "correctIndex": 0,
+      "explanation": "The iterator protocol requires __iter__() (which returns the iterator object itself) and __next__() (which returns the next value or raises StopIteration when exhausted). __getitem__ enables the legacy iteration protocol but is not the iterator protocol. __len__ and __contains__ are unrelated to iteration."
+    },
+    {
+      "id": "q-exhausted-generator",
+      "sectionId": "s-generators",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\ndef countdown(n):\n    while n > 0:\n        yield n\n        n -= 1\n\ng = countdown(3)\nprint(list(g))\nprint(list(g))\n```",
+      "options": [
+        "[3, 2, 1]\n[3, 2, 1]",
+        "[3, 2, 1]\n[]",
+        "[3, 2, 1]\nStopIteration exception",
+        "[1, 2, 3]\n[]"
+      ],
+      "correctIndex": 1,
+      "explanation": "The first list(g) consumes the entire generator, producing [3, 2, 1]. Generators are single-use iterators: once exhausted, calling next() raises StopIteration immediately. The second list(g) finds the generator already exhausted and returns an empty list. This is a common pitfall — unlike containers, generators cannot be iterated multiple times."
+    },
+    {
+      "id": "q-genexpr-vs-listcomp",
+      "sectionId": "s-expressions",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\nnums = [1, 2, 3, 4, 5]\ngen = (x ** 2 for x in nums)\nnums.append(6)\nprint(sum(gen))\n```",
+      "options": [
+        "55",
+        "91",
+        "86",
+        "TypeError: generator is not subscriptable"
+      ],
+      "correctIndex": 1,
+      "explanation": "Generator expressions are lazy — they do not evaluate until iterated. The expression (x ** 2 for x in nums) captures a reference to the list nums, not a snapshot. When sum(gen) forces evaluation, nums is [1, 2, 3, 4, 5, 6], so the result is 1 + 4 + 9 + 16 + 25 + 36 = 91. A list comprehension would have evaluated immediately and produced 55."
+    },
+    {
+      "id": "q-yield-from-output",
+      "sectionId": "s-yield-from",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\ndef inner():\n    yield 'a'\n    yield 'b'\n    return 'done'\n\ndef outer():\n    result = yield from inner()\n    yield result\n\nprint(list(outer()))\n```",
+      "options": [
+        "['a', 'b', None]",
+        "['a', 'b']",
+        "['a', 'b', 'done']",
+        "['a', 'b', 'done', None]"
+      ],
+      "correctIndex": 2,
+      "explanation": "yield from delegates iteration to inner(). It yields 'a' and 'b' from inner. When inner returns 'done', that return value becomes the value of the yield from expression — assigned to result. Then outer yields result ('done'). The final list is ['a', 'b', 'done']. The return value of a generator is not yielded by yield from; it is captured as the expression's value."
+    },
+    {
+      "id": "q-debug-iterator",
+      "sectionId": "s-protocol",
+      "type": "debug",
+      "stem": "This class is intended to iterate over even numbers from 0 up to (but not including) a limit. What is the bug?\n\n```python\nclass Evens:\n    def __init__(self, limit):\n        self.limit = limit\n        self.current = 0\n\n    def __iter__(self):\n        return self\n\n    def __next__(self):\n        if self.current >= self.limit:\n            raise StopIteration\n        value = self.current\n        self.current += 2\n        return value\n\ne = Evens(6)\nprint(list(e))  # [0, 2, 4] — correct\nprint(list(e))  # Expected [0, 2, 4] again\n```",
+      "options": [
+        "StopIteration should not be raised manually — return None instead",
+        "__next__ should use > instead of >= for the limit check",
+        "The class should inherit from collections.abc.Iterator",
+        "__iter__ returns self without resetting current to 0, so the second iteration sees an exhausted iterator and returns []"
+      ],
+      "correctIndex": 3,
+      "explanation": "When __iter__ returns self, the object is both iterable and iterator. After the first iteration, self.current is 6 (past the limit). The second list() call invokes __iter__() which returns the same object with current still at 6, so __next__ immediately raises StopIteration. The fix is to have __iter__ return a new iterator object (or reset self.current = 0 in __iter__), separating the iterable from the iterator. This is the classic iterator vs iterable distinction."
+    },
+    {
+      "id": "q-perf-genexpr",
+      "sectionId": "s-interview",
+      "type": "perf",
+      "stem": "Consider processing a 10-million-line log file to find the first line containing 'ERROR':\n\n**Approach A:**\n```python\nlines = [line for line in open('log.txt')]\nresult = next((l for l in lines if 'ERROR' in l), None)\n```\n\n**Approach B:**\n```python\nresult = next((line for line in open('log.txt') if 'ERROR' in line), None)\n```\n\nWhich approach is more memory-efficient, and why?",
+      "options": [
+        "Approach B — it uses a generator that reads and filters lines lazily, stopping at the first match without loading the entire file into memory",
+        "Approach A — the list comprehension enables random access, allowing binary search for the error line",
+        "They are equivalent — Python optimizes both to the same bytecode",
+        "Approach A — pre-loading the file into a list allows the OS to use memory-mapped I/O"
+      ],
+      "correctIndex": 0,
+      "explanation": "Approach A materializes all 10 million lines into a list before searching, consuming O(n) memory. Approach B uses a generator expression that reads lines lazily from the file. If 'ERROR' appears on line 5, Approach B reads only 5 lines and stops. Even if 'ERROR' is on the last line, Approach B holds only one line in memory at a time (O(1) memory vs O(n)). For large files this difference is critical — Approach A could exhaust available memory."
+    },
+    {
+      "id": "q-itertools-chain",
+      "sectionId": "s-itertools",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\nfrom itertools import chain, islice\n\ndef fib():\n    a, b = 0, 1\n    while True:\n        yield a\n        a, b = b, a + b\n\nresult = list(islice(chain([10, 20], fib()), 5))\nprint(result)\n```",
+      "options": [
+        "[10, 20, 0, 1, 2]",
+        "[0, 1, 1, 2, 3]",
+        "[10, 20, 0, 1, 1]",
+        "[10, 20, 1, 1, 2]"
+      ],
+      "correctIndex": 2,
+      "explanation": "chain([10, 20], fib()) first yields all elements from [10, 20], then continues with fib(). islice(..., 5) takes the first 5 elements: 10, 20 from the list, then 0, 1, 1 from the Fibonacci generator. The key insight is that chain consumes its iterables sequentially, and islice stops the infinite fib() generator after taking enough elements."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-iterator-vs-iterable",
+      "sectionId": "s-protocol",
+      "prompt": "Explain the difference between an iterable and an iterator in Python. Why does a list support multiple iterations but a generator does not? What would you change in a custom iterator class to support re-iteration?",
+      "referenceAnswer": "An iterable implements __iter__() and returns an iterator. An iterator implements both __iter__() (returning self) and __next__(). A list is an iterable: each call to iter(list) returns a fresh list_iterator with its own position, so multiple for-loops work independently. A generator is an iterator: __iter__() returns self, so once exhausted it stays exhausted. To support re-iteration in a custom class, have __iter__ return a new iterator object each time rather than self — separate the iterable (which stores data) from the iterator (which tracks position)."
+    },
+    {
+      "id": "ar-generator-pipeline",
+      "sectionId": "s-interview",
+      "prompt": "Design a lazy data pipeline using generators: read lines from a file, filter lines containing a keyword, extract a numeric field, and compute a running average. Write the code without materializing the full dataset.",
+      "referenceAnswer": "```python\ndef read_lines(path):\n    with open(path) as f:\n        yield from f\n\ndef filter_keyword(lines, keyword):\n    for line in lines:\n        if keyword in line:\n            yield line\n\ndef extract_field(lines, index):\n    for line in lines:\n        yield float(line.split()[index])\n\ndef running_avg(values):\n    total, count = 0.0, 0\n    for v in values:\n        total += v\n        count += 1\n        yield total / count\n\n# Compose lazily — no intermediate lists\npipeline = running_avg(extract_field(filter_keyword(read_lines('data.txt'), 'TRADE'), 2))\nfor avg in pipeline:\n    print(avg)\n```\nEach stage pulls one item at a time. Memory usage is O(1) regardless of file size."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "python-decorators-context-managers",
+    "python-data-structures-internals"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "Python Language Reference, §6.2.9: Yield expressions — https://docs.python.org/3/reference/expressions.html#yield-expressions",
+    "Python Standard Library, itertools — https://docs.python.org/3/library/itertools.html",
+    "PEP 380 — Syntax for Delegating to a Subgenerator (yield from) — https://peps.python.org/pep-0380/",
+    "Beazley, David. Generator Tricks for Systems Programmers. PyCon 2008."
+  ]
+}

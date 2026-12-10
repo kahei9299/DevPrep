@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "id": "python-performance-fundamentals",
+  "title": "Python Performance Fundamentals",
+  "difficulty": "beginner",
+  "domain": "python-quant",
+  "topic": "Performance Fundamentals",
+  "tags": [
+    "python",
+    "cpython-internals",
+    "gil",
+    "reference-counting",
+    "garbage-collection",
+    "profiling",
+    "timeit",
+    "free-threaded-python",
+    "pep-703"
+  ],
+  "sections": [
+    {
+      "id": "s-cpython-overview",
+      "title": "CPython Execution Model"
+    },
+    {
+      "id": "s-refcounting",
+      "title": "Reference Counting and Garbage Collection"
+    },
+    {
+      "id": "s-gil",
+      "title": "The Global Interpreter Lock"
+    },
+    {
+      "id": "s-free-threaded",
+      "title": "Free-Threaded CPython"
+    },
+    {
+      "id": "s-profiling",
+      "title": "Profiling and Benchmarking"
+    },
+    {
+      "id": "s-interview",
+      "title": "Interview Patterns"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-bytecode",
+      "sectionId": "s-cpython-overview",
+      "type": "mcq",
+      "stem": "When you run `python3 script.py`, what does CPython do with the source code before executing it?",
+      "options": [
+        "Compiles it to machine code and runs it natively",
+        "Compiles it to bytecode, then interprets the bytecode in a virtual machine",
+        "Interprets the source text directly, line by line, without any compilation step",
+        "Compiles it to C code, then compiles the C code to machine code"
+      ],
+      "correctIndex": 1,
+      "explanation": "CPython compiles Python source to bytecode (stored in .pyc files) and then executes that bytecode in the CPython virtual machine (the eval loop in ceval.c). This is distinct from ahead-of-time compilation to machine code (option A) and from pure interpretation without a compilation step (option C)."
+    },
+    {
+      "id": "q-refcount-output",
+      "sectionId": "s-refcounting",
+      "type": "code-output",
+      "stem": "What does this CPython code print?\n\n```python\nimport sys\na = [1, 2, 3]\nb = a\nprint(sys.getrefcount(a) - 1)\ndel b\nprint(sys.getrefcount(a) - 1)\n```\n\nNote: `sys.getrefcount()` returns a count that includes its own temporary reference to the argument.",
+      "options": [
+        "3\n2",
+        "1\n0",
+        "2\n1",
+        "2\n2"
+      ],
+      "correctIndex": 2,
+      "explanation": "After `a = [1,2,3]` and `b = a`, the list has 2 references (a and b). `sys.getrefcount(a)` returns 3 (a, b, and the temporary argument), so subtracting 1 gives 2. After `del b`, only `a` references the list, so `sys.getrefcount(a) - 1` gives 1. Output: 2 then 1."
+    },
+    {
+      "id": "q-integer-cache",
+      "sectionId": "s-refcounting",
+      "type": "code-output",
+      "stem": "What does this code print in CPython 3.12?\n\n```python\na = 256\nb = 256\nprint(a is b)\nc = 257\nd = 257\nprint(c is d)\n```",
+      "options": [
+        "False\nTrue",
+        "True\nFalse",
+        "False\nFalse",
+        "True\nTrue"
+      ],
+      "correctIndex": 3,
+      "explanation": "CPython caches small integers from -5 to 256, so `a is b` is True for 256. For 257, in CPython 3.12 when both assignments are in the same compilation unit (module or interactive block compiled together), the compiler may intern the constant, making `c is d` also True. When run as a script, both literals 257 appear in the same code object's constant pool, so they share the same object. This is an implementation detail — never rely on `is` for integer comparison; always use `==`."
+    },
+    {
+      "id": "q-gil-io",
+      "sectionId": "s-gil",
+      "type": "mcq",
+      "stem": "A Python program performs concurrent HTTP requests using `threading`. Each thread spends most of its time waiting for network responses. How does the GIL affect this workload?",
+      "options": [
+        "The GIL prevents any concurrency — threads run sequentially regardless of I/O",
+        "The GIL has no effect — Python threads cannot share memory",
+        "The GIL is released during I/O operations, so threads can overlap their waiting periods and achieve real concurrency for I/O-bound work",
+        "The GIL automatically converts threads to processes for I/O-bound workloads"
+      ],
+      "correctIndex": 2,
+      "explanation": "The GIL is released when a thread performs blocking I/O (network, file, sleep). While one thread waits for a network response, another thread can acquire the GIL and run Python bytecode. This makes threading effective for I/O-bound workloads. For CPU-bound workloads, however, only one thread executes Python bytecode at a time."
+    },
+    {
+      "id": "q-gil-cpu",
+      "sectionId": "s-gil",
+      "type": "perf",
+      "stem": "Consider two approaches to parallelise a CPU-bound computation (e.g., computing many Fibonacci numbers) in CPython 3.12:\n\n**Approach A:** Use `threading.Thread` to run computations in 4 threads.\n**Approach B:** Use `multiprocessing.Process` to run computations in 4 processes.\n\nWhich approach achieves actual parallel execution on a 4-core machine?",
+      "options": [
+        "Approach B — each process has its own GIL, so all 4 processes run truly in parallel on separate cores",
+        "Approach A — the GIL is released for CPU-bound work, allowing threads to use all cores",
+        "Both achieve the same parallelism — the GIL does not affect CPU-bound computations",
+        "Neither — Python cannot achieve true parallelism for CPU-bound work"
+      ],
+      "correctIndex": 0,
+      "explanation": "In CPython 3.12, the GIL prevents more than one thread from executing Python bytecode at a time, so Approach A provides no speedup for CPU-bound work (threads take turns). Approach B uses separate processes, each with its own interpreter and GIL, achieving true parallel execution on multiple cores. The trade-off is higher memory usage and IPC overhead for multiprocessing."
+    },
+    {
+      "id": "q-free-threaded",
+      "sectionId": "s-free-threaded",
+      "type": "mcq",
+      "stem": "PEP 703 introduces free-threaded CPython (available as an experimental build in Python 3.13+). What is the primary mechanism it uses instead of the GIL to ensure thread safety of reference counts?",
+      "options": [
+        "A per-object mutex that is locked on every reference count change",
+        "Biased reference counting — the owning thread updates the count without atomics, other threads use atomic operations on a separate field",
+        "Tracing garbage collection that replaces reference counting entirely",
+        "Software transactional memory (STM) for all object mutations"
+      ],
+      "correctIndex": 1,
+      "explanation": "PEP 703's free-threaded CPython uses biased reference counting: each object has a local refcount for its owning thread (updated without atomic operations) and a shared refcount for other threads (updated with atomic operations). This avoids the overhead of atomic operations on the fast path where the owning thread is the only one touching the object. Combined with per-object locks for mutable containers and other techniques, this enables true multi-threaded parallelism."
+    },
+    {
+      "id": "q-timeit-output",
+      "sectionId": "s-profiling",
+      "type": "code-output",
+      "stem": "What does this code print?\n\n```python\nimport timeit\nresult = timeit.timeit('x = sum(range(100))', number=1)\nprint(type(result).__name__)\n```",
+      "options": [
+        "int",
+        "str",
+        "timedelta",
+        "float"
+      ],
+      "correctIndex": 3,
+      "explanation": "`timeit.timeit()` returns a float representing the total elapsed time in seconds for all executions. Even with `number=1`, the return type is float, not int or timedelta."
+    },
+    {
+      "id": "q-scenario-profiling",
+      "sectionId": "s-interview",
+      "type": "scenario",
+      "stem": "A trading firm's Python price-feed handler processes 10,000 messages per second. Latency has increased from 50us to 200us per message after a recent code change. The team has verified that the network layer is unchanged. The handler is single-threaded and CPU-bound.\n\nWhich profiling approach is most appropriate as a first step to identify the regression?",
+      "options": [
+        "Use `cProfile` to identify which functions consume the most cumulative time, then drill into the top offenders",
+        "Add `time.time()` calls around every function and log the differences",
+        "Use `timeit` to benchmark the entire handler in a loop of 10,000 iterations",
+        "Switch to PyPy, which has a JIT compiler that will eliminate the bottleneck"
+      ],
+      "correctIndex": 0,
+      "explanation": "cProfile is the right first step: it instruments every function call with low overhead and reports per-function cumulative and total time, making it easy to spot which function(s) regressed. Manual timing (option B) is tedious and error-prone for many functions. timeit (option C) measures total time but does not identify which part is slow. Switching runtimes (option D) does not diagnose the problem and may introduce new issues."
+    }
+  ],
+  "activeRecall": [
+    {
+      "id": "ar-gil-explain",
+      "sectionId": "s-gil",
+      "prompt": "Without looking at the lesson, explain what the GIL is, why CPython has it, and how it affects CPU-bound vs I/O-bound multithreaded programs. Then describe one alternative (multiprocessing, free-threaded CPython, or C extensions) and its trade-offs.",
+      "referenceAnswer": "The GIL (Global Interpreter Lock) is a mutex in CPython that allows only one thread to execute Python bytecode at a time. It exists because CPython's memory management (reference counting) is not thread-safe — without the GIL, concurrent reference count updates could corrupt object state.\n\nFor CPU-bound programs, the GIL means threads cannot run in parallel — only one thread computes at a time, so threading provides no speedup. For I/O-bound programs, the GIL is released during blocking I/O, so threads can overlap their waiting periods and achieve real concurrency.\n\nAlternative: `multiprocessing` creates separate processes, each with its own GIL and memory space. It achieves true parallelism for CPU-bound work but has higher memory overhead and requires explicit IPC (queues, pipes, shared memory) for data exchange."
+    },
+    {
+      "id": "ar-profiling-workflow",
+      "sectionId": "s-profiling",
+      "prompt": "Describe a step-by-step workflow for profiling a slow Python function. Include which tools you would use at each stage and what information each tool provides.",
+      "referenceAnswer": "1. Reproduce: Isolate the slow function with a representative input. Measure baseline wall-clock time with `time.perf_counter()` or `timeit`.\n2. Function-level profiling: Run `cProfile.run('my_function()')` or `python -m cProfile script.py`. Examine the output sorted by cumulative time (`cumtime`) to find which functions consume the most time.\n3. Line-level profiling: For the top offender, use `line_profiler` (`@profile` decorator + `kernprof -l -v script.py`) to see per-line timing. This reveals whether the bottleneck is a loop, a function call, or an allocation.\n4. Memory profiling (if needed): Use `tracemalloc` or `memory_profiler` to identify excessive allocations.\n5. Micro-benchmark: Use `timeit.timeit()` to compare candidate fixes in isolation before applying them to the full code."
+    }
+  ],
+  "relatedProblems": [],
+  "relatedLessons": [
+    "python-object-semantics",
+    "python-data-structures-internals"
+  ],
+  "exerciseSlugs": [],
+  "references": [
+    "https://docs.python.org/3/reference/executionmodel.html",
+    "https://docs.python.org/3/c-api/init.html#thread-state-and-the-global-interpreter-lock",
+    "https://peps.python.org/pep-0703/",
+    "https://docs.python.org/3/library/timeit.html",
+    "https://docs.python.org/3/library/profile.html",
+    "https://devguide.python.org/internals/interpreter/"
+  ]
+}
